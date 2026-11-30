@@ -1,25 +1,13 @@
-import { mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import toIco from 'to-ico';
+import { themes } from './icon-palettes.mjs';
 
 const faviconDirectory = join(process.cwd(), 'public', 'favicon');
-const sourcePath = join(faviconDirectory, 'android-chrome-512x512.png');
-
-const sourceBase = [244, 63, 94];
-const sourceHat = [18, 52, 70];
-const softInkHat = [18, 52, 70];
-
-const themes = {
-  cyan: { base: [1, 188, 214], hat: softInkHat, themeColor: '#06b6d4' },
-  emerald: { base: [16, 185, 129], hat: softInkHat, themeColor: '#10b981' },
-  sapphire: { base: [59, 130, 246], hat: softInkHat, themeColor: '#3b82f6' },
-  amethyst: { base: [168, 85, 247], hat: softInkHat, themeColor: '#a855f7' },
-  ruby: { base: [244, 63, 94], hat: softInkHat, themeColor: '#f43f5e' },
-  amber: { base: [245, 158, 11], hat: softInkHat, themeColor: '#f59e0b' },
-  coral: { base: [248, 131, 121], hat: softInkHat, themeColor: '#f88379' },
-  blush: { base: [254, 227, 234], hat: softInkHat, themeColor: '#fee3ea' },
-  moss: { base: [75, 87, 63], hat: softInkHat, themeColor: '#4b573f' },
-};
+const sourceSvg = await readFile(new URL('./assets/icon-source.svg', import.meta.url), 'utf8');
+const hex = (channels) => '#' + channels.map(channel => channel.toString(16).padStart(2, '0')).join('');
 
 const iconSizes = {
   'favicon-16x16.png': 16,
@@ -29,56 +17,17 @@ const iconSizes = {
   'android-chrome-512x512.png': 512,
 };
 
-const sourceVector = sourceBase.map((channel, index) => channel - sourceHat[index]);
-const sourceVectorMagnitude = sourceVector.reduce((sum, channel) => sum + channel ** 2, 0);
-
-const clampByte = (value) => Math.round(Math.max(0, Math.min(255, value)));
-
-function recolor(source, theme) {
-  const result = Buffer.alloc(source.length);
-
-  for (let offset = 0; offset < source.length; offset += 4) {
-    const pixel = [source[offset], source[offset + 1], source[offset + 2]];
-    let mix = pixel.reduce(
-      (sum, channel, index) => sum + (channel - sourceHat[index]) * sourceVector[index],
-      0,
-    ) / sourceVectorMagnitude;
-
-    const reconstructed = sourceHat.map(
-      (channel, index) => channel + mix * sourceVector[index],
-    );
-    const residualLuminance = (
-      (pixel[0] - reconstructed[0]) * 0.2126
-      + (pixel[1] - reconstructed[1]) * 0.7152
-      + (pixel[2] - reconstructed[2]) * 0.0722
-    );
-
-    mix = Math.max(0, Math.min(1, mix));
-    for (let channel = 0; channel < 3; channel += 1) {
-      result[offset + channel] = clampByte(
-        theme.hat[channel]
-        + mix * (theme.base[channel] - theme.hat[channel])
-        + residualLuminance,
-      );
-    }
-    result[offset + 3] = source[offset + 3];
-  }
-
-  return result;
-}
-
-const { data: source, info } = await sharp(sourcePath)
-  .ensureAlpha()
-  .raw()
-  .toBuffer({ resolveWithObject: true });
-
 for (const [themeName, theme] of Object.entries(themes)) {
   const themeDirectory = join(faviconDirectory, 'themes', themeName);
   await mkdir(themeDirectory, { recursive: true });
 
-  const themedIcon = recolor(source, theme);
+  // Match the artwork's original fills even if the ruby palette changes.
+  const colors = { '#f43f5e': hex(theme.base), '#2d0812': hex(theme.hat) };
+  const themedSvg = sourceSvg.replace(/#f43f5e|#2d0812/g, (color) => colors[color]);
+  await writeFile(join(themeDirectory, 'icon.svg'), themedSvg);
+
   for (const [filename, size] of Object.entries(iconSizes)) {
-    await sharp(themedIcon, { raw: info })
+    await sharp(Buffer.from(themedSvg))
       .resize(size, size)
       .png({ compressionLevel: 9 })
       .toFile(join(themeDirectory, filename));
@@ -98,6 +47,11 @@ for (const [themeName, theme] of Object.entries(themes)) {
         sizes: '512x512',
         type: 'image/png',
       },
+      {
+        src: `/favicon/themes/${themeName}/icon.svg`,
+        sizes: 'any',
+        type: 'image/svg+xml',
+      },
     ],
     theme_color: theme.themeColor,
     background_color: '#fcfcf9',
@@ -112,3 +66,15 @@ for (const [themeName, theme] of Object.entries(themes)) {
     `${JSON.stringify(manifest)}\n`,
   );
 }
+
+// Legacy/direct URLs and push fallbacks use the default ruby theme too.
+const defaultDirectory = join(faviconDirectory, 'themes', 'ruby');
+for (const filename of [...Object.keys(iconSizes), 'icon.svg', 'site.webmanifest']) {
+  await copyFile(join(defaultDirectory, filename), join(faviconDirectory, filename));
+}
+const ico = await toIco(await Promise.all(
+  ['favicon-16x16.png', 'favicon-32x32.png'].map(filename => readFile(join(defaultDirectory, filename))),
+));
+await writeFile(join(faviconDirectory, 'favicon.ico'), ico);
+await sharp(join(defaultDirectory, 'icon.svg'))
+  .webp({ lossless: true }).toFile(join(process.cwd(), 'public', 'icon.webp'));

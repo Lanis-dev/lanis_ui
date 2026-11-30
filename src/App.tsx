@@ -1,6 +1,8 @@
 import BetaJoinEntry from './components/beta/BetaJoinEntry';
 import Analytics from './analytics/Analytics';
 import React from 'react';
+import AndroidRuntime from './components/android/AndroidRuntime';
+import { isAndroid } from './platform/native';
 import BrowserPushRuntime from './components/BrowserPushRuntime';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { HelmetProvider } from 'react-helmet-async';
@@ -9,6 +11,7 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { CURRENT_ONBOARDING_VERSION, PreferencesProvider, usePreferences } from './contexts/PreferencesContext';
 import Layout from './components/layout/Layout';
 import LoginForm from './components/auth/LoginForm';
+import PasswordChangeGate from './components/auth/PasswordChangeGate';
 import Dashboard from './components/dashboard/Dashboard';
 import Messages from './components/messages/Messages';
 import Courses from './components/courses/Courses';
@@ -38,20 +41,22 @@ import SchoolDirectoryPage from './components/schools/SchoolDirectoryPage';
 import TermsOfService from './components/legal/TermsOfService';
 import AgentAuthorization from './components/agents/AgentAuthorization';
 import { agentLoginPath, agentReturnPath } from './utils/agentBackend';
+import { messagesReturnPath } from './utils/messageRoutes';
 
 const LandingRoot: React.FC = () => {
   const { isAuthenticated } = useAuth();
   if (isAuthenticated) {
     return <Navigate to="/dashboard" replace />;
   }
-  return <Landingpage />;
+  return isAndroid ? <Navigate to="/login" replace /> : <Landingpage />;
 };
 
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
   if (!isAuthenticated) {
-    return <Navigate to={agentLoginPath(location.pathname + location.search)} replace />;
+    const destination = location.pathname + location.search;
+    return <Navigate to={agentLoginPath(destination)} state={{ messagesReturnTo: messagesReturnPath(destination) }} replace />;
   }
   return <>{children}</>;
 };
@@ -59,7 +64,8 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
 const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
-  const returnTo = agentReturnPath(new URLSearchParams(location.search).get('returnTo'));
+  const returnTo = agentReturnPath(new URLSearchParams(location.search).get('returnTo'))
+    || messagesReturnPath(location.state?.messagesReturnTo);
   if (isAuthenticated) {
     return <Navigate to={returnTo || "/dashboard"} replace />;
   }
@@ -68,6 +74,7 @@ const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
 const PreferencesGate: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { preferences, isLoading } = usePreferences();
+  const location = useLocation();
   if (isLoading) {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-surface-50 dark:bg-surface-950">
@@ -77,13 +84,16 @@ const PreferencesGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
   }
   const onboardingDone = preferences.onboarding.version >= CURRENT_ONBOARDING_VERSION
     && (preferences.onboarding.status === 'completed' || preferences.onboarding.status === 'skipped');
-  if (!onboardingDone) return <Navigate to="/onboarding" replace />;
+  if (!onboardingDone) {
+    return <Navigate to="/onboarding" state={{ messagesReturnTo: messagesReturnPath(location.pathname + location.search) }} replace />;
+  }
   return <>{children}</>;
 };
 
 const AppRoutes: React.FC = () => {
   return (
     <Router>
+      <AndroidRuntime />
       <Analytics />
       <BrowserPushRuntime />
       <BetaJoinEntry><Routes>
@@ -102,7 +112,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/demo" element={<DemoRoute />}>
           <Route index element={<Navigate to="/demo/dashboard" replace />} />
           <Route path="dashboard" element={<Dashboard />} />
-          <Route path="messages" element={<Messages />} />
+          <Route path="messages/:messageId?" element={<Messages />} />
           <Route path="courses" element={<Courses />} />
           <Route path="courses/submissions" element={<Submissions />} />
           <Route path="courses/submissions/:id" element={<Submissions />} />
@@ -143,7 +153,7 @@ const AppRoutes: React.FC = () => {
                 <Layout>
                   <Routes>
                     <Route path="/dashboard" element={<Dashboard />} />
-                    <Route path="/messages" element={<Messages />} />
+                    <Route path="/messages/:messageId?" element={<Messages />} />
                     <Route path="/courses" element={<Courses />} />
                     <Route path="/courses/submissions" element={<Submissions />} />
                     <Route path="/courses/submissions/:id" element={<Submissions />} />
@@ -177,9 +187,11 @@ const App: React.FC = () => {
     <HelmetProvider>
       <ThemeProvider>
         <AuthProvider>
-          <PreferencesProvider>
-            <AppRoutes />
-          </PreferencesProvider>
+          <PasswordChangeGate>
+            <PreferencesProvider>
+              <AppRoutes />
+            </PreferencesProvider>
+          </PasswordChangeGate>
         </AuthProvider>
       </ThemeProvider>
     </HelmetProvider>

@@ -1,3 +1,4 @@
+import { Select, SelectOption } from '../ui/Select';
 import { useCachedResource } from '../../hooks/useCachedResource';
 import React, { FormEvent, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
@@ -222,10 +223,10 @@ const Wahlen: React.FC = () => {
         {field.label || field.id}
       </span>
       {field.kind === 'select' ? (
-        <select className="input" value={fields[field.id] || ''} onChange={event => updateField(field, event.target.value)}>
-          <option value="">Bitte auswählen</option>
-          {(field.options || []).map(option => <option key={`${field.id}-${option.value}`} value={option.value}>{option.label}</option>)}
-        </select>
+        <Select className="input" value={fields[field.id] || ''} onValueChange={value => updateField(field, value)}>
+          <SelectOption value="">Bitte auswählen</SelectOption>
+          {(field.options || []).map(option => <SelectOption key={`${field.id}-${option.value}`} value={option.value}>{option.label}</SelectOption>)}
+        </Select>
       ) : (
         <input className="input" type={field.kind === 'email' ? 'email' : 'text'} value={fields[field.id] || ''} onChange={event => updateField(field, event.target.value)} />
       )}
@@ -237,10 +238,10 @@ const Wahlen: React.FC = () => {
       return (
         <label key={control.id} className="block max-w-2xl">
           <span className="mb-1.5 block text-sm font-medium text-surface-700 dark:text-surface-300">{control.label || 'Auswahl'}</span>
-          <select className="input" value={typeof selections[control.id] === 'string' ? selections[control.id] as string : ''} onChange={event => updateSelect(control, event.target.value)}>
-            <option value="">Bitte auswählen</option>
-            {(control.options || []).map(option => <option key={`${control.id}-${option.value}`} value={option.value} disabled={option.disabled}>{option.label}</option>)}
-          </select>
+          <Select className="input" value={typeof selections[control.id] === 'string' ? selections[control.id] as string : ''} onValueChange={value => updateSelect(control, value)}>
+            <SelectOption value="">Bitte auswählen</SelectOption>
+            {(control.options || []).map(option => <SelectOption key={`${control.id}-${option.value}`} value={option.value} disabled={option.disabled}>{option.label}</SelectOption>)}
+          </Select>
           {control.required && <span className="mt-1 block text-xs text-surface-500">Pflichtauswahl</span>}
         </label>
       );
@@ -255,10 +256,10 @@ const Wahlen: React.FC = () => {
           <span className="min-w-0 flex-1 text-sm font-medium text-surface-800 dark:text-surface-200">{control.name || control.label}</span>
         </label>
         {isChecked(value) && (control.teacher_options || []).length > 0 && (
-          <select className="input mt-3 text-sm" value={teacherValue(value)} onChange={event => updateTeacher(control, event.target.value)}>
-            <option value="">Lehrkraft optional auswählen</option>
-            {(control.teacher_options || []).map(teacher => <option key={teacher} value={teacher}>{teacher}</option>)}
-          </select>
+          <Select className="input mt-3 text-sm" aria-label="Lehrkraft auswählen" value={teacherValue(value)} onValueChange={value => updateTeacher(control, value)}>
+            <SelectOption value="">Lehrkraft optional auswählen</SelectOption>
+            {(control.teacher_options || []).map(teacher => <SelectOption key={teacher} value={teacher}>{teacher}</SelectOption>)}
+          </Select>
         )}
       </div>
     );
@@ -339,12 +340,12 @@ const Wahlen: React.FC = () => {
                 </div>
               </section>
             ))}
-            <div className="flex flex-col items-stretch justify-between gap-4 rounded-2xl border border-surface-200 bg-white p-4 dark:border-surface-800 dark:bg-surface-900 sm:flex-row sm:items-center sm:p-5"><div className="text-sm text-surface-500 dark:text-surface-400">{validationErrors.length > 0 ? `${validationErrors.length} Angaben fehlen noch.` : 'Alles ausgefüllt? Dann prüfe deine Angaben im nächsten Schritt.'}</div><button type="submit" className="btn btn-primary inline-flex justify-center gap-2" disabled={validationErrors.length > 0}><span>Angaben prüfen</span><ChevronRightIcon className="h-4 w-4" /></button></div>
+            <div className="flex flex-col items-stretch justify-between gap-4 rounded-2xl border border-surface-200 bg-white p-4 dark:border-surface-800 dark:bg-surface-900 sm:flex-row sm:items-center sm:p-5"><div className="text-sm text-surface-500 dark:text-surface-400">{validationErrors.length > 0 ? `${validationErrors.length} Angaben fehlen noch.` : 'Alles ausgefüllt? Dann prüfe deine Angaben im nächsten Schritt.'}</div><button data-analytics-action="election_review" type="submit" className="btn btn-primary inline-flex justify-center gap-2" disabled={validationErrors.length > 0}><span>Angaben prüfen</span><ChevronRightIcon className="h-4 w-4" /></button></div>
           </form>
         )}
       </div>
 
-      {reviewOpen && form && <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-950/60 p-4 backdrop-blur-sm"><div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-5 shadow-soft-lg dark:bg-surface-900 sm:p-7" role="dialog" aria-modal="true" aria-labelledby="wahlen-review-title"><div className="flex items-start gap-4"><div className="rounded-2xl bg-amber-100 p-3 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"><ExclamationTriangleIcon className="h-6 w-6" /></div><div><h2 id="wahlen-review-title" className="text-xl font-semibold">Letzte Prüfung</h2><p className="mt-1 text-sm leading-5 text-surface-500">Das Schulportal behandelt diese Wahl als einmalige Übermittlung. Prüfe jede Angabe sorgfältig.</p></div></div><div className="mt-6 space-y-4"><div className="rounded-2xl bg-surface-50 p-4 dark:bg-surface-950"><h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-surface-400">Persönliche Angaben</h3><dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">{form.personal_fields.map(field => <React.Fragment key={field.id}><dt className="text-surface-500">{field.label}</dt><dd className="font-medium text-surface-800 dark:text-surface-200">{fields[field.id]}</dd></React.Fragment>)}</dl></div>{form.blocks.filter(block => block.max !== -1).map(block => <div key={block.name} className="rounded-2xl border border-surface-200 p-4 dark:border-surface-800"><h3 className="font-semibold">{block.name}</h3><ul className="mt-3 space-y-2 text-sm">{block.controls.filter(control => control.kind === 'select' && selections[control.id]).map(control => <li key={control.id}><span className="text-surface-500">{control.label}: </span>{optionLabel(control, String(selections[control.id]))}</li>)}{block.groups.flatMap(group => group.controls).filter(control => isChecked(selections[control.id])).map(control => <li key={control.id}>{control.name || control.label}{teacherValue(selections[control.id]) ? <span className="text-surface-500"> · {teacherValue(selections[control.id])}</span> : null}</li>)}</ul></div>)}</div><label className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-100"><input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-amber-400 text-amber-600 focus:ring-amber-500" checked={confirmChecked} onChange={event => setConfirmChecked(event.target.checked)} /><span>Ich habe alle Angaben geprüft und möchte diese Wahl jetzt einmalig an das Schulportal übermitteln.</span></label><div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><button type="button" className="btn btn-secondary" onClick={() => setReviewOpen(false)} disabled={submitting}>Zurück zum Formular</button><button type="button" className="btn btn-primary" onClick={submit} disabled={!confirmChecked || submitting}>{submitting ? 'Wird übermittelt …' : 'Jetzt einmalig übermitteln'}</button></div></div></div>}
+      {reviewOpen && form && <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-950/60 p-4 backdrop-blur-sm"><div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white p-5 shadow-soft-lg dark:bg-surface-900 sm:p-7" role="dialog" aria-modal="true" aria-labelledby="wahlen-review-title"><div className="flex items-start gap-4"><div className="rounded-2xl bg-amber-100 p-3 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"><ExclamationTriangleIcon className="h-6 w-6" /></div><div><h2 id="wahlen-review-title" className="text-xl font-semibold">Letzte Prüfung</h2><p className="mt-1 text-sm leading-5 text-surface-500">Das Schulportal behandelt diese Wahl als einmalige Übermittlung. Prüfe jede Angabe sorgfältig.</p></div></div><div className="mt-6 space-y-4"><div className="rounded-2xl bg-surface-50 p-4 dark:bg-surface-950"><h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-surface-400">Persönliche Angaben</h3><dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">{form.personal_fields.map(field => <React.Fragment key={field.id}><dt className="text-surface-500">{field.label}</dt><dd className="font-medium text-surface-800 dark:text-surface-200">{fields[field.id]}</dd></React.Fragment>)}</dl></div>{form.blocks.filter(block => block.max !== -1).map(block => <div key={block.name} className="rounded-2xl border border-surface-200 p-4 dark:border-surface-800"><h3 className="font-semibold">{block.name}</h3><ul className="mt-3 space-y-2 text-sm">{block.controls.filter(control => control.kind === 'select' && selections[control.id]).map(control => <li key={control.id}><span className="text-surface-500">{control.label}: </span>{optionLabel(control, String(selections[control.id]))}</li>)}{block.groups.flatMap(group => group.controls).filter(control => isChecked(selections[control.id])).map(control => <li key={control.id}>{control.name || control.label}{teacherValue(selections[control.id]) ? <span className="text-surface-500"> · {teacherValue(selections[control.id])}</span> : null}</li>)}</ul></div>)}</div><label className="mt-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-900/70 dark:bg-amber-950/30 dark:text-amber-100"><input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-amber-400 text-amber-600 focus:ring-amber-500" checked={confirmChecked} onChange={event => setConfirmChecked(event.target.checked)} /><span>Ich habe alle Angaben geprüft und möchte diese Wahl jetzt einmalig an das Schulportal übermitteln.</span></label><div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><button type="button" className="btn btn-secondary" onClick={() => setReviewOpen(false)} disabled={submitting}>Zurück zum Formular</button><button type="button" className="btn btn-primary" data-analytics-action="election_submit" onClick={submit} disabled={!confirmChecked || submitting}>{submitting ? 'Wird übermittelt …' : 'Jetzt einmalig übermitteln'}</button></div></div></div>}
     </div>
   );
 };

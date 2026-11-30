@@ -1,5 +1,5 @@
-import { capture } from '../../analytics/client';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { capture } from '../../analytics/client';
 import { format, isToday } from 'date-fns';
 import { de } from 'date-fns/locale';
 import { Link, useNavigate } from 'react-router-dom';
@@ -20,6 +20,7 @@ import { timetableAPI } from '../../services/api';
 import { TimetableDay, TimetableLesson, TimetableResponse } from '../../types';
 import { timetableDatesForMode, weekTypeForDate } from '../../utils/timetableView';
 import SEO from '../seo/SEO';
+import SchulportalText from '../shared/SchulportalText';
 import { focusedTimetableEntry, LessonFocus } from '../../utils/timetableFocus';
 import TimetableSkeleton from './TimetableSkeleton';
 import { layoutTimetableEntries, TimetableEntry, timetableEntries } from '../../utils/timetableExams';
@@ -79,6 +80,14 @@ const Timetable: React.FC = () => {
   const timeSlots = data?.time_slots || [];
   const examsError = Boolean(data?.exams_error);
   const substitutionSources = data?.substitution_sources || [];
+  const cachedAt = data?.offline_cached_at;
+
+  useEffect(() => {
+    const refreshOnResume = () => refresh();
+    window.addEventListener('lanis:resume', refreshOnResume);
+    window.addEventListener('online', refreshOnResume);
+    return () => { window.removeEventListener('lanis:resume', refreshOnResume); window.removeEventListener('online', refreshOnResume); };
+  }, [refresh]);
 
   const weekOverride = timetableViewMode === 'week' && hasAlternatingWeeks ? selectedWeek : undefined;
   const displayedExams = preferences.timetable.show_exams ? exams : [];
@@ -133,7 +142,7 @@ const Timetable: React.FC = () => {
   };
 
   return (
-    <div className="min-h-full module-padding">
+    <div className="min-h-full overflow-x-clip module-padding">
       <SEO title="Stundenplan" description="Dein persönlicher Stundenplan im Schulportal Hessen." path="/timetable" noindex />
       <div className="mx-auto max-w-7xl">
         <header className="page-header">
@@ -172,7 +181,8 @@ const Timetable: React.FC = () => {
           )}
         </div>
 
-        <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-surface-500 dark:text-surface-400">
+        {cachedAt && <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Gespeicherter Stundenplan · Stand {new Date(cachedAt).toLocaleString('de-DE')}. Neuere Änderungen können fehlen.</p>}
+        <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-surface-500 [overflow-wrap:anywhere] dark:text-surface-400">
           {loading && <span className="skeleton inline-block h-4 w-32" aria-hidden="true" />}
           {substitutionSources.map(source => <span key={source.name} className={source.error ? 'text-amber-700 dark:text-amber-300' : ''}>
             {source.name}: {source.error ? 'nicht geladen – Änderungen können fehlen' : source.updated ? `Stand ${formatSourceDate(source.updated)}` : 'abgeglichen'}
@@ -188,7 +198,7 @@ const Timetable: React.FC = () => {
         )}
 
         {error && data && (
-          <p role="status" className="mb-4 text-sm text-amber-700 dark:text-amber-300">Aktualisierung fehlgeschlagen. Der zuletzt geladene Stand wird angezeigt. {error}</p>
+          <p role="status" className="mb-4 text-sm text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300">Aktualisierung fehlgeschlagen. Der zuletzt geladene Stand wird angezeigt. {error}</p>
         )}
         {loading ? (
           <TimetableSkeleton dates={loadingDates} layoutMode={preferences.timetable.layout_mode} />
@@ -217,13 +227,15 @@ const Timetable: React.FC = () => {
             <TimelineView days={visibleDays} entriesByDate={entriesByDate} lessonFocus={lessonFocus} timeSlots={timeSlots} onOpenCourse={openCourse} />
           </div>
         ) : (
-          <div ref={dayScrollerRef} className="scrollbar-hide -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-3 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 md:gap-4 xl:grid-cols-5">
+          <div ref={dayScrollerRef} className="scrollbar-hide -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-3 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 md:gap-4 xl:grid-cols-3 2xl:grid-cols-5">
             {visibleDays.map(day => {
               const date = new Date(`${day.date}T12:00:00`);
               const today = isToday(date);
+              const highlightToday = today && lessonFocus?.date === day.date;
+              // Keep absolutely positioned screen-reader labels inside the day card's overflow boundary.
               return (
-                <section key={day.date} data-today={today ? 'true' : undefined} className={`card min-w-[84vw] snap-center !p-0 overflow-hidden sm:min-w-0 ${today ? '!border-primary-300 dark:!border-primary-700 ring-2 ring-primary-500/10' : ''}`}>
-                  <div className={`border-b px-4 py-3 ${today ? 'bg-primary-50 dark:bg-primary-950/60' : 'bg-surface-50 dark:bg-surface-800/50'}`}>
+                <section key={day.date} data-today={today ? 'true' : undefined} className={`card relative min-w-[84vw] snap-center !p-0 overflow-hidden sm:min-w-0 ${highlightToday ? '!border-primary-300 dark:!border-primary-700 ring-2 ring-primary-500/10' : ''}`} >
+                  <div className={`border-b px-4 py-3 ${highlightToday ? 'bg-primary-50 dark:bg-primary-950/60' : 'bg-surface-50 dark:bg-surface-800/50'}`} >
                     <div className="flex items-center justify-between">
                       <h2 className="font-semibold text-surface-900 dark:text-white">{day.name || format(date, 'EEEE', { locale: de })}</h2>
                       {today && <span className="badge badge-primary">Heute</span>}
@@ -270,20 +282,22 @@ const Timetable: React.FC = () => {
                         role={lesson.course_id ? 'link' : undefined}
                         tabIndex={lesson.course_id ? 0 : undefined}
                         aria-label={lesson.course_id ? `${lesson.subject} in Mein Unterricht öffnen` : undefined}
-                        onClick={() => openCourse(lesson)}
+                        onClick={event => {
+                          if (!(event.target instanceof Element && event.target.closest('a'))) openCourse(lesson);
+                        }}
                         onKeyDown={event => {
-                          if (lesson.course_id && (event.key === 'Enter' || event.key === ' ')) {
+                          if (event.target === event.currentTarget && lesson.course_id && (event.key === 'Enter' || event.key === ' ')) {
                             event.preventDefault();
                             openCourse(lesson);
                           }
                         }}
                       >
-                        <div className="mb-2 flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0 flex-1 basis-28 break-words">
+                        <div className="mb-2 flex items-start justify-between gap-2">
+                          <div className="min-w-0 flex-1 break-words">
                             <p className={`font-semibold text-surface-900 dark:text-white ${lesson.cancelled ? 'line-through' : ''}`}>{lesson.subject}</p>
                             {lesson.class_name && <p className="text-xs text-surface-500">{lesson.class_name}</p>}
                           </div>
-                          <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-1.5">
+                          <div className="ml-auto flex shrink-0 items-center justify-end gap-1.5">
                             {lesson.week_type && <WeekBadge week={lesson.week_type} />}
                             {lesson.period != null && <span className="badge badge-surface">{lesson.period}{typeof lesson.period === 'number' ? '.' : ''} Std.</span>}
                             {lesson.course_id && <ChevronRightIcon className="h-4 w-4 shrink-0 text-primary-500" aria-hidden="true" />}
@@ -367,9 +381,11 @@ const HomeworkPreview: React.FC<{ homework?: TimetableLesson['homework']; compac
       </div>
       <div className={compact ? 'mt-0.5 space-y-0.5 sm:mt-1' : 'mt-1.5 space-y-1'}>
         {visibleHomework.map((item, index) => (
-          <p key={item.entry_id || index} className={`whitespace-pre-wrap break-words ${compact ? 'text-[8px] leading-tight sm:text-[10px]' : 'text-xs leading-relaxed'} ${item.done ? 'text-emerald-700 line-through decoration-emerald-500/60 dark:text-emerald-300' : 'text-secondary-900 dark:text-secondary-100'}`}>
-            {item.text}
-          </p>
+          <SchulportalText
+            key={item.entry_id || index}
+            content={item.text}
+            className={`${compact ? 'text-[8px] leading-tight sm:text-[10px]' : 'text-xs leading-relaxed'} ${item.done ? 'text-emerald-700 line-through decoration-emerald-500/60 dark:text-emerald-300' : 'text-secondary-900 dark:text-secondary-100'}`}
+          />
         ))}
       </div>
     </div>

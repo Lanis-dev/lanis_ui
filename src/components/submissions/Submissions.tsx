@@ -1,3 +1,6 @@
+import { startExperience } from '../../analytics/experience';
+import { useBackNavigation } from '../../hooks/useBackNavigation';
+import { saveBlob } from '../../platform/files';
 import { useCachedState } from '../../hooks/useCachedState';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -262,14 +265,7 @@ const SubmissionDetailView: React.FC<{
     setError('');
     try {
       const blob = await coursesAPI.downloadSubmissionFile(token, fileRef);
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      link.download = name;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      await saveBlob(blob, name);
     } catch {
       setError('Die Datei konnte nicht heruntergeladen werden.');
     } finally {
@@ -307,7 +303,7 @@ const SubmissionDetailView: React.FC<{
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex min-w-0 items-start gap-3">
-          <button type="button" onClick={onBack} className="mt-1 rounded-lg p-2 text-surface-500 hover:bg-surface-200 hover:text-surface-800 dark:text-surface-400 dark:hover:bg-surface-800 dark:hover:text-surface-100" aria-label="Zurück zu den Abgaben">
+          <button type="button" onClick={onBack} className="mt-1 rounded-lg p-2 text-surface-500 hover:bg-surface-200 hover:text-surface-800 dark:text-surface-400 dark:hover:bg-surface-800 dark:hover:text-surface-100" aria-label="Zurück">
             <ArrowLeftIcon className="h-5 w-5" />
           </button>
           <div className="min-w-0">
@@ -337,14 +333,14 @@ const SubmissionDetailView: React.FC<{
                 key={file.index}
                 name={file.name}
                 meta={[file.time, file.comment].filter(Boolean).join(' · ') || null}
-                action={<div className="flex shrink-0 items-center gap-1"><button type="button" className="rounded-lg p-2 text-surface-500 hover:bg-surface-100 hover:text-primary-700 dark:hover:bg-surface-800 dark:hover:text-primary-300" onClick={() => void download(file.download_ref, file.name)} disabled={Boolean(downloading)} title="Datei herunterladen"><ArrowDownTrayIcon className={clsx('h-4 w-4', downloading === file.download_ref && 'animate-bounce')} /></button>{detail.can_delete && <button type="button" className="rounded-lg p-2 text-surface-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-300" onClick={() => setDeleteTarget(file.index)} disabled={busy || refreshing || Boolean(refreshError)} aria-label={`${file.name} löschen`} title="Datei löschen"><TrashIcon className="h-4 w-4" /></button>}</div>}
+                action={<div className="flex shrink-0 items-center gap-1"><button type="button" className="rounded-lg p-2 text-surface-500 hover:bg-surface-100 hover:text-primary-700 dark:hover:bg-surface-800 dark:hover:text-primary-300" onClick={() => void download(file.download_ref, file.name)} disabled={Boolean(downloading)} title="Datei herunterladen"><ArrowDownTrayIcon className={clsx('h-4 w-4', downloading === file.download_ref && 'animate-bounce')} /></button>{detail.can_delete && <button type="button" className="rounded-lg p-2 text-surface-500 hover:bg-red-50 hover:text-red-700 dark:hover:bg-red-950/40 dark:hover:text-red-300" data-analytics-action="submission_delete" onClick={() => setDeleteTarget(file.index)} disabled={busy || refreshing || Boolean(refreshError)} aria-label={`${file.name} löschen`} title="Datei löschen"><TrashIcon className="h-4 w-4" /></button>}</div>}
               />
             ))}</div>}
 
             {uploadAllowed ? (
               <div className="space-y-4 pt-2">
                 <input ref={inputRef} type="file" className="hidden" multiple={multipleFilesAllowed} accept={accept} onChange={chooseFiles} disabled={busy || refreshing || Boolean(refreshError)} />
-                <button type="button" onClick={() => inputRef.current?.click()} disabled={busy || refreshing || Boolean(refreshError)} className="flex w-full items-center gap-3 rounded-lg border border-dashed border-surface-300 px-4 py-5 text-left text-surface-700 transition-colors hover:border-primary-400 hover:bg-surface-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed dark:border-surface-700 dark:text-surface-200 dark:hover:border-primary-500 dark:hover:bg-surface-800/50">
+                <button type="button" data-analytics-action="submission_choose" onClick={() => inputRef.current?.click()} disabled={busy || refreshing || Boolean(refreshError)} className="flex w-full items-center gap-3 rounded-lg border border-dashed border-surface-300 px-4 py-5 text-left text-surface-700 transition-colors hover:border-primary-400 hover:bg-surface-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 disabled:cursor-not-allowed dark:border-surface-700 dark:text-surface-200 dark:hover:border-primary-500 dark:hover:bg-surface-800/50">
                   <DocumentArrowUpIcon className="h-6 w-6 shrink-0 text-surface-500 dark:text-surface-400" />
                   <span className="min-w-0">
                     <span className="block font-semibold">Dateien auswählen</span>
@@ -353,7 +349,7 @@ const SubmissionDetailView: React.FC<{
                 </button>
                 {selectedFiles.length > 0 && <div>{selectedFiles.map(file => <FileRow key={`${file.name}-${file.lastModified}`} name={file.name} meta={formatBytes(file.size)} action={<button type="button" onClick={() => { setSelectedFiles(current => current.filter(item => item !== file)); if (inputRef.current) inputRef.current.value = ''; }} className="rounded-lg p-2 text-surface-500 hover:bg-surface-200 dark:hover:bg-surface-800" disabled={busy || refreshing || Boolean(refreshError)} aria-label={`${file.name} entfernen`}><XMarkIcon className="h-4 w-4" /></button>} />)}</div>}
                 <div className="flex justify-end">
-                  <button type="button" onClick={() => void upload()} disabled={!selectedFiles.length || busy || refreshing} className="btn btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy ? 'Wird hochgeladen …' : 'Hochladen'}</button>
+                  <button type="button" data-analytics-action="submission_upload" onClick={() => void upload()} disabled={!selectedFiles.length || busy || refreshing} className="btn btn-primary w-full disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto">{busy ? 'Wird hochgeladen …' : 'Hochladen'}</button>
                 </div>
               </div>
             ) : detail.status !== 'closed' ? (
@@ -418,19 +414,24 @@ const Submissions: React.FC = () => {
   }, [id]);
 
   const listPath = `${basePath}/courses/submissions`;
+  const goBack = useBackNavigation(id ? listPath : `${basePath}/courses`);
   const openSubmission = (submission: Submission) => navigate(`${listPath}/${encodeURIComponent(submission.detail_ref || submission.id)}`);
 
   const loadList = async (signal?: AbortSignal, refresh = false) => {
     if (!token || currentIdRef.current) return;
     const requestId = ++listRequestRef.current;
+    const done = startExperience('submissions', () => Boolean(signal?.aborted) || requestId !== listRequestRef.current || Boolean(currentIdRef.current));
+    if (hasSubmissions) done(submissions.length ? 'ready' : 'empty', true);
     setLoading(true);
     setError('');
     try {
       const response = await coursesAPI.getSubmissions(token, signal, refresh || hasSubmissions);
       if (requestId !== listRequestRef.current || signal?.aborted || currentIdRef.current) return;
+      done(response.success ? response.submissions?.length ? 'ready' : 'empty' : 'failed');
       if (response.success) setSubmissions(response.submissions || []);
       else setError(response.error || 'Die Abgaben konnten nicht geladen werden.');
     } catch (loadError) {
+      if (!axios.isCancel(loadError)) done('failed');
       if (requestId === listRequestRef.current && !currentIdRef.current && !axios.isCancel(loadError)) setError('Die Abgaben konnten nicht geladen werden.');
     } finally {
       if (requestId === listRequestRef.current && !currentIdRef.current && !signal?.aborted) setLoading(false);
@@ -441,14 +442,18 @@ const Submissions: React.FC = () => {
     if (!token || currentIdRef.current !== detailRef) return;
     const requestId = detailRequestRef.current + 1;
     detailRequestRef.current = requestId;
+    const done = startExperience('submission-detail', () => Boolean(signal?.aborted) || requestId !== detailRequestRef.current || currentIdRef.current !== detailRef);
+    if (hasDetail && detail) done('ready', true);
     setLoading(true);
     setError('');
     try {
       const response = await coursesAPI.getSubmission(token, detailRef, signal, refresh || hasDetail);
       if (requestId !== detailRequestRef.current || signal?.aborted || currentIdRef.current !== detailRef) return;
+      done(response.success && response.submission ? 'ready' : 'failed');
       if (response.success && response.submission) setDetail(response.submission);
       else setError(response.error || 'Die Abgabe konnte nicht geladen werden.');
     } catch (loadError) {
+      if (!axios.isCancel(loadError)) done('failed');
       if (requestId === detailRequestRef.current && currentIdRef.current === detailRef && !axios.isCancel(loadError)) {
         setError('Die Abgabe konnte nicht geladen werden.');
       }
@@ -497,7 +502,7 @@ const Submissions: React.FC = () => {
   return (
     <div className="min-h-full min-w-0 module-padding">
       {isDetail && detail && detail.detail_ref === id ? (
-        <SubmissionDetailView key={id} detail={detail} refreshError={error} refreshing={loading || detailNavigationPending} token={token} onBack={() => navigate(listPath)} onRefresh={async () => { if (id && currentIdRef.current === id) await loadDetail(id, undefined, true); }} />
+        <SubmissionDetailView key={id} detail={detail} refreshError={error} refreshing={loading || detailNavigationPending} token={token} onBack={goBack} onRefresh={async () => { if (id && currentIdRef.current === id) await loadDetail(id, undefined, true); }} />
       ) : !isDetail ? (
         <div className="mx-auto max-w-7xl space-y-6">
           <header className="page-header page-header-actions">
@@ -505,8 +510,8 @@ const Submissions: React.FC = () => {
               <button
                 type="button"
                 className="mt-0.5 rounded-lg p-2 text-surface-500 transition-colors hover:bg-surface-100 hover:text-surface-800 dark:text-surface-400 dark:hover:bg-surface-800 dark:hover:text-white"
-                onClick={() => navigate(`${basePath}/courses`)}
-                aria-label="Zurück zu Mein Unterricht"
+                onClick={goBack}
+                aria-label="Zurück"
               >
                 <ArrowLeftIcon className="h-5 w-5" />
               </button>
@@ -566,7 +571,7 @@ const Submissions: React.FC = () => {
       ) : loading || detailNavigationPending ? (
         <div className="mx-auto max-w-5xl space-y-4"><div className="h-10 w-2/3 animate-pulse rounded bg-surface-200 dark:bg-surface-800" /><div className="card h-96 animate-pulse bg-surface-100 dark:bg-surface-900" /></div>
       ) : (
-        <div className="mx-auto max-w-5xl"><div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/70 dark:bg-red-950/30 dark:text-red-200"><ExclamationCircleIcon className="mt-0.5 h-5 w-5 shrink-0" />{error || 'Die Abgabe konnte nicht geladen werden.'}</div><button type="button" className="btn btn-secondary mt-4" onClick={() => navigate(listPath)}>Zurück zu den Abgaben</button></div>
+        <div className="mx-auto max-w-5xl"><div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/70 dark:bg-red-950/30 dark:text-red-200"><ExclamationCircleIcon className="mt-0.5 h-5 w-5 shrink-0" />{error || 'Die Abgabe konnte nicht geladen werden.'}</div><button type="button" className="btn btn-secondary mt-4" onClick={goBack}>Zurück</button></div>
       )}
     </div>
   );

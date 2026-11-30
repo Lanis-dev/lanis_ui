@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools" style="@style/WidgetPreview">
+    <LinearLayout style="@style/WidgetPreviewRow" android:minHeight="48dp" android:layout_marginBottom="8dp">
+        <TextView style="@style/WidgetPreviewHeadline" android:text="@string/widget_preview_date" />
+        <!-- Launcher previews inflate framework views through RemoteViews. -->
+        <ImageView android:layout_width="48dp" android:layout_height="48dp" android:padding="12dp"
+            android:src="@drawable/ic_refresh" android:tint="@color/widget_preview_muted"
+            android:contentDescription="@null" android:importantForAccessibility="no" tools:ignore="UseAppTint" />
+    </LinearLayout>
+    <LinearLayout style="@style/WidgetPreviewLesson" android:background="@drawable/widget_preview_highlight">
+        <TextView style="@style/WidgetPreviewTimeColumn" android:text="@string/widget_preview_first_time" />
+        <LinearLayout style="@style/WidgetPreviewCell" android:orientation="vertical">
+            <TextView style="@style/WidgetPreviewSubject" android:text="@string/widget_preview_math" />
+            <TextView style="@style/WidgetPreviewDetail" android:text="@string/widget_preview_now" android:layout_marginTop="3dp" />
+        </LinearLayout>
+        <TextView style="@style/WidgetPreviewRoom" android:text="@string/widget_preview_room_1" android:textColor="@color/widget_preview_accent" />
+    </LinearLayout>
+    <LinearLayout style="@style/WidgetPreviewLesson">
+        <TextView style="@style/WidgetPreviewTimeColumn" android:text="@string/widget_preview_second_time" />
+        <LinearLayout style="@style/WidgetPreviewCell" android:orientation="vertical">
+            <TextView style="@style/WidgetPreviewSubject" android:text="@string/widget_preview_german" />
+            <TextView style="@style/WidgetPreviewDetail" android:text="@string/widget_preview_room_change" android:layout_marginTop="3dp" android:textColor="@color/widget_preview_accent" />
+        </LinearLayout>
+        <TextView style="@style/WidgetPreviewRoom" android:text="@string/widget_preview_room_2" />
+    </LinearLayout>
+    <ImageView style="@style/WidgetPreviewDivider" android:contentDescription="@null" />
+    <LinearLayout style="@style/WidgetPreviewLesson">
+        <TextView style="@style/WidgetPreviewTimeColumn" android:text="@string/widget_preview_third_time" />
+        <LinearLayout style="@style/WidgetPreviewCell" android:orientation="vertical">
+            <TextView style="@style/WidgetPreviewSubject" android:text="@string/widget_preview_english" />
+            <TextView style="@style/WidgetPreviewDetail" android:text="@string/widget_preview_english_teacher" android:layout_marginTop="3dp" />
+        </LinearLayout>
+        <TextView style="@style/WidgetPreviewRoom" android:text="@string/widget_preview_room_3" />
+    </LinearLayout>
+    <ImageView style="@style/WidgetPreviewDivider" android:contentDescription="@null" />
+    <LinearLayout style="@style/WidgetPreviewLesson">
+        <TextView style="@style/WidgetPreviewTimeColumn" android:text="@string/widget_preview_fourth_time" />
+        <LinearLayout style="@style/WidgetPreviewCell" android:orientation="vertical">
+            <TextView style="@style/WidgetPreviewSubject" android:text="@string/widget_preview_cs_cancelled" android:textColor="@color/widget_preview_muted" />
+            <TextView style="@style/WidgetPreviewDetail" android:text="@string/widget_preview_cancelled" android:layout_marginTop="3dp" />
+        </LinearLayout>
+        <TextView style="@style/WidgetPreviewRoom" android:text="@string/widget_preview_room_4" android:textColor="@color/widget_preview_muted" />
+    </LinearLayout>
+    <TextView style="@style/WidgetPreviewDetail" android:text="@string/widget_preview_more" android:layout_marginTop="6dp" />
+</LinearLayout>

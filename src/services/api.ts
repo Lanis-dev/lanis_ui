@@ -1,3 +1,6 @@
+import { canUseOfflineTimetable } from '../platform/offline';
+import { isAndroid, LanisNative } from '../platform/native';
+import { authStorage, flushAuthStorage } from '../platform/authStorage';
 import { startApiRequest, finishApiRequest } from '../analytics/requestTelemetry';
 import { captureApiFailure } from '../analytics/apiErrors';
 import {
@@ -235,6 +238,7 @@ export function clearPrefetchedData(): void {
 }
 
 export function readAPI<T = unknown>(url: string, config: AxiosRequestConfig = {}, prefetch = false): Promise<AxiosResponse<T>> {
+  config = { ...config, ...{ _lanisPurpose: prefetch ? 'prefetch' : 'foreground' } };
   const token = String(config.headers?.['X-Session-Token'] || '');
   const generation = captureAccountDataGeneration();
   const scope = `${generation}:${token}:${window.location.pathname.startsWith('/demo')}`;
@@ -311,6 +315,21 @@ const homepageClient: AxiosInstance = axios.create({
   },
 });
 
+for (const [client, purpose] of [[sessionRecoveryClient, 'recovery'], [homepageClient, 'public']] as const) {
+  client.interceptors.request.use(config => {
+    Object.assign(config, { _lanisPurpose: purpose });
+    startApiRequest(config, purpose !== 'public');
+    return config;
+  });
+  client.interceptors.response.use(response => {
+    finishApiRequest(response.config, response);
+    return response;
+  }, error => {
+    finishApiRequest(error.config, error.response, error.code);
+    return Promise.reject(error);
+  });
+}
+
 const isNonNegativeInteger = (value: unknown): value is number => (
   typeof value === 'number' && Number.isInteger(value) && value >= 0
 );
@@ -362,15 +381,15 @@ const REFRESH_TOKEN_KEY = 'auth_refresh_token';
 const TOKEN_EXPIRES_KEY = 'auth_expires_at';
 
 function getAccessToken(): string | null {
-  return localStorage.getItem(ACCESS_TOKEN_KEY);
+  return authStorage.getItem(ACCESS_TOKEN_KEY);
 }
 
 function getRefreshToken(): string | null {
-  return localStorage.getItem(REFRESH_TOKEN_KEY);
+  return authStorage.getItem(REFRESH_TOKEN_KEY);
 }
 
 function isTokenExpiringSoon(thresholdMs: number = 5 * 60 * 1000): boolean {
-  const expiresAt = localStorage.getItem(TOKEN_EXPIRES_KEY);
+  const expiresAt = authStorage.getItem(TOKEN_EXPIRES_KEY);
   if (!expiresAt) return true;
   return Date.now() > parseInt(expiresAt, 10) - thresholdMs;
 }
@@ -379,7 +398,7 @@ let refreshPromise: Promise<boolean> | null = null;
 
 async function refreshAccessToken(): Promise<boolean> {
   const writeGeneration = captureAccountDataGeneration();
-  const currentAccessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
+  const currentAccessToken = authStorage.getItem(ACCESS_TOKEN_KEY);
   if (currentAccessToken) rememberAccountToken(currentAccessToken);
   const refreshTokenValue = getRefreshToken();
   if (!refreshTokenValue) return false;
@@ -391,8 +410,9 @@ async function refreshAccessToken(): Promise<boolean> {
 
     if (!canWriteAccountData(writeGeneration) || getRefreshToken() !== refreshTokenValue) return false;
     const expiresAt = Date.now() + response.data.expires_in * 1000;
-    localStorage.setItem(ACCESS_TOKEN_KEY, response.data.access_token);
-    localStorage.setItem(TOKEN_EXPIRES_KEY, expiresAt.toString());
+    authStorage.setItem(ACCESS_TOKEN_KEY, response.data.access_token);
+    authStorage.setItem(TOKEN_EXPIRES_KEY, expiresAt.toString());
+    await flushAuthStorage();
 
     return true;
   } catch {
@@ -415,6 +435,12 @@ async function ensureValidToken(): Promise<string | null> {
 }
 
 export const authAPI = {
+  async checkPasswordChange(token: string): Promise<void> {
+    await apiClient.get('/auth/check-password-change', {
+      headers: { 'X-Session-Token': token },
+    });
+  },
+
   async recoverAccountDeletion(accessToken: string, refreshToken: string): Promise<
     { state: 'revoked' } | { state: 'cancelled'; access_token: string; expires_in: number }
   > {
@@ -567,7 +593,7 @@ export const messagesAPI = {
     signal?: AbortSignal,
   ): Promise<ConversationResponse> {
     const response = await apiClient.get<ConversationResponse>(
-      `/nachrichten/${conversationId}`,
+      `/nachrichten/${encodeURIComponent(conversationId)}`,
       {
         headers: { 'X-Session-Token': token },
         params: { last },
@@ -616,6 +642,16 @@ export const messagesAPI = {
 
 // Browser push notification API
 export const notificationsAPI = {
+  async getAndroidConfig(token: string): Promise<{ success: boolean; configured: boolean }> {
+    try {
+      const response = await apiClient.get('/notifications/android/config', { headers: { 'X-Session-Token': token } });
+      return response.data;
+    } catch (error) {
+      // Older backends can serve the app without native push support.
+      if (axios.isAxiosError(error) && error.response?.status === 404) return { success: true, configured: false };
+      throw error;
+    }
+  },
   async getConfig(token: string, signal?: AbortSignal): Promise<NotificationConfigResponse> {
     const response = await apiClient.get<NotificationConfigResponse>('/notifications/config', {
       headers: { 'X-Session-Token': token },
@@ -946,10 +982,23 @@ export const calendarAPI = {
 // Timetable API
 export const timetableAPI = {
   async getResolvedTimetable(token: string, options: { view_mode: string; plan_mode: string; show_substitutions?: boolean; week_type?: 'A' | 'B'; refresh?: boolean }, signal?: AbortSignal): Promise<TimetableResponse> {
-    const response = await readAPI<TimetableResponse>('/stundenplan/view', {
-      headers: { 'X-Session-Token': token }, params: options, signal,
-    });
-    return response.data;
+    const cacheOwner = authStorage.getItem(REFRESH_TOKEN_KEY);
+    const writeGeneration = captureAccountDataGeneration();
+    try {
+      const response = await readAPI<TimetableResponse>('/stundenplan/view', {
+        headers: { 'X-Session-Token': token }, params: options, signal,
+      });
+      if (isAndroid && !window.location.pathname.startsWith('/demo') && cacheOwner && canWriteAccountData(writeGeneration) && options.show_substitutions !== false && response.data.success && options.plan_mode === 'personal' && options.view_mode === 'rolling' && !options.week_type) {
+        void LanisNative.saveTimetable({ data: response.data, owner: cacheOwner }).catch(() => {});
+      }
+      return response.data;
+    } catch (error) {
+      if (isAndroid && !window.location.pathname.startsWith('/demo') && !axios.isCancel(error) && canUseOfflineTimetable(axios.isAxiosError(error) ? error.response?.status : undefined, options, Boolean(signal?.aborted))) {
+        const cached = await LanisNative.getTimetable();
+        if (cached.data?.success && canWriteAccountData(writeGeneration) && cacheOwner === authStorage.getItem(REFRESH_TOKEN_KEY)) return { ...cached.data, offline_cached_at: cached.updatedAt };
+      }
+      throw error;
+    }
   },
   async getTimetable(token: string, signal?: AbortSignal): Promise<TimetableResponse> {
     const response = await apiClient.get<any>('/stundenplan', {
@@ -1344,6 +1393,12 @@ apiClient.interceptors.response.use(
   async (error) => {
     if (staleRequest(error.config)) return Promise.reject(new axios.CanceledError('Session changed'));
     finishApiRequest(error.config, error.response, error.code);
+    if (error.response?.status === 403
+      && error.response?.data?.detail?.code === 'password_change_required') {
+      window.dispatchEvent(new Event('lanis:password-change-required'));
+      return Promise.reject(error);
+    }
+
     captureApiFailure(error);
     if (['/login', '/logout', '/notifications/unsubscribe'].includes(error.config?.url || '')) return Promise.reject(error);
     if (error.response?.status === 401 && localStorage.getItem('__demo_mode') !== '1') {
@@ -1370,9 +1425,10 @@ apiClient.interceptors.response.use(
               return Promise.reject(error);
             }
             const expiresAt = Date.now() + refreshResponse.data.expires_in * 1000;
-            localStorage.setItem(ACCESS_TOKEN_KEY, refreshResponse.data.access_token);
-            localStorage.setItem(TOKEN_EXPIRES_KEY, expiresAt.toString());
+            authStorage.setItem(ACCESS_TOKEN_KEY, refreshResponse.data.access_token);
+            authStorage.setItem(TOKEN_EXPIRES_KEY, expiresAt.toString());
 
+            await flushAuthStorage();
             // Retry the original request with the new token
             if (requestConfig) {
               requestConfig.headers['X-Session-Token'] = refreshResponse.data.access_token;
@@ -1404,7 +1460,8 @@ apiClient.interceptors.response.use(
         console.warn('Failed to remove push subscription after authentication loss:', cleanupError);
       }
       if (captureAccountDataGeneration() === signedOutGeneration) {
-        window.location.href = agentLoginPath(window.location.pathname + window.location.search);
+        await flushAuthStorage();
+        if (captureAccountDataGeneration() === signedOutGeneration) window.location.href = agentLoginPath(window.location.pathname + window.location.search);
       }
     }
     return Promise.reject(error);

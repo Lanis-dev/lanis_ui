@@ -1,3 +1,7 @@
+import { isAndroid } from '../../platform/native';
+import { startExperience } from '../../analytics/experience';
+import { useBackNavigation } from '../../hooks/useBackNavigation';
+import { Select, SelectOption } from '../ui/Select';
 import { capture } from '../../analytics/client';
 import { useCachedState } from '../../hooks/useCachedState';
 import { readPersonalCache, writePersonalCache } from '../../utils/accountDataWrites';
@@ -9,6 +13,8 @@ import { usePreferences } from '../../contexts/PreferencesContext';
 import { useNavigate, useParams } from 'react-router-dom';
 import { coursesAPI } from '../../services/api';
 import axios from 'axios';
+import { openBlob } from '../../platform/files';
+import SchulportalText from '../shared/SchulportalText';
 import SEO from '../seo/SEO';
 import { 
   CourseEntry,
@@ -37,7 +43,6 @@ import {
   ExclamationCircleIcon,
   ChartBarIcon,
   ListBulletIcon,
-  Squares2X2Icon,
   ArrowUpTrayIcon,
 } from '@heroicons/react/24/outline';
 import { format, parseISO } from 'date-fns';
@@ -301,21 +306,17 @@ const Courses: React.FC = () => {
         if (!course.success) throw error;
         blob = await coursesAPI.downloadFile(token, match[1]);
       }
-      const objectUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = objectUrl;
-      link.download = filename || 'download';
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      await openBlob(blob, filename || 'download');
     } catch (error) {
       console.error('Could not download course attachment', error);
-      setError('Die Datei konnte nicht geladen werden. Bitte öffne den Kurs erneut und versuche es noch einmal.');
+      setError(isAndroid ? 'Die Datei konnte nicht geöffnet werden. Versuche es erneut.' : 'Die Datei konnte nicht geladen werden. Bitte öffne den Kurs erneut und versuche es noch einmal.');
     }
   };
   const { preferences } = usePreferences();
   const navigate = useNavigate();
   const { id: courseIdFromUrl } = useParams();
   const basePath = useBasePath();
+  const navigateBack = useBackNavigation(`${basePath}/courses`);
   const [viewMode, setViewMode] = useState<ViewMode>(courseIdFromUrl ? 'course-detail' : 'overview');
   const [courses, setCourses, hasCourses] = useCachedState<CourseEntry[]>('courses', () => {
     try {
@@ -332,9 +333,7 @@ const Courses: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [filterAttendance, setFilterAttendance] = useState<string>('all');
-  const [showOnlyHomework, setShowOnlyHomework] = useState(false);
   const [sortOrder, setSortOrder] = useState<'newest' | 'oldest'>('newest');
-  const [detailViewMode, setDetailViewMode] = useState<'cards' | 'timeline'>('cards');
   const dynamicAttendanceOptions = [...new Set((selectedCourse?.entries || []).map(entry => entry.attendance.trim()).filter(Boolean))]
     .filter(att => !['anwesend', 'entschuldigt', 'unentschuldigt', 'fehlend'].includes(att.toLowerCase()));
   const [courseDetailTab, setCourseDetailTab] = useState<CourseDetailTab>('history');
@@ -384,6 +383,8 @@ const Courses: React.FC = () => {
 
   const loadCourses = async (signal?: AbortSignal) => {
     if (!token) return;
+    const done = startExperience('courses', () => signal?.aborted === true);
+    if (hasCourses || courses.length > 0) done(courses.length ? 'ready' : 'empty', true);
     const writeGeneration = captureAccountDataGeneration();
     setIsUpdating(true);
     try {
@@ -393,17 +394,20 @@ const Courses: React.FC = () => {
       if (response.success) {
         const courseList = normalizeCourseList(response);
         setCourses(courseList);
+        done(courseList.length ? 'ready' : 'empty');
         if (canWriteAccountData(writeGeneration)) {
           const cachedCourses = JSON.stringify(courseList);
           notifyDemoCacheWrite('courses_cache', cachedCourses);
           writePersonalCache('courses_cache', cachedCourses, writeGeneration);
         }
       } else {
+        done('failed');
         setError('Fehler beim Laden der Kurse.');
       }
       setIsLoading(false);
     } catch (error) {
       if (axios.isCancel(error)) return;
+      done('failed');
       console.error('Error loading courses:', error);
       setError('Fehler beim Laden der Kurse.');
       setIsLoading(false);
@@ -414,6 +418,8 @@ const Courses: React.FC = () => {
 
   const loadCourseDetails = async (courseId: string, signal?: AbortSignal) => {
     if (!token) return;
+    const done = startExperience('course-detail', () => signal?.aborted === true);
+    if (hasCourse && selectedCourse?.success) done('ready', true);
     setIsUpdating(true);
     const writeGeneration = captureAccountDataGeneration();
 
@@ -442,12 +448,15 @@ const Courses: React.FC = () => {
           }
         }
         setSelectedCourse(resolvedCourse);
+        done('ready');
       } else {
+        done('failed');
         setError('Fehler beim Laden der Kursdetails.');
       }
       setIsLoading(false);
     } catch (error) {
       if (axios.isCancel(error)) return;
+      done('failed');
       console.error('Error loading course details:', error);
       setError('Fehler beim Laden der Kursdetails.');
       setIsLoading(false);
@@ -580,7 +589,7 @@ const Courses: React.FC = () => {
     } else if (viewMode === 'weekly') {
       setViewMode('overview');
     } else {
-      navigate(`${basePath}/courses`);
+      navigateBack();
     }
   };
 
@@ -621,79 +630,31 @@ const Courses: React.FC = () => {
   );
 
   const courseFilters = (
-              <div className="card">
-                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <div className="flex items-center gap-1.5">
-                  <FunnelIcon className="h-3.5 w-3.5 text-surface-500 dark:text-surface-400" />
-                  <span className="text-xs font-medium text-surface-700 dark:text-surface-300 hidden sm:inline">Filter:</span>
-                </div>
-
-                <select
-                  value={filterAttendance}
-                  onChange={(e) => setFilterAttendance(e.target.value)}
-                  className="text-xs sm:text-sm border border-surface-300 dark:border-surface-600 rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-primary-500 bg-white dark:bg-surface-800 text-surface-700 dark:text-surface-300 min-w-0"
-                >
-                  <option value="all">Alle Einträge</option>
-                  <option value="anwesend">Anwesend</option>
-                  <option value="entschuldigt">Entschuldigt</option>
-                  <option value="unentschuldigt">Unentschuldigt</option>
-                  <option value="fehlend">Fehlend</option>
-                  {dynamicAttendanceOptions.map((option) => (
-                    <option key={option} value={option}>{option}</option>
-                  ))}
-                </select>
-
-                <button
-                  onClick={() => { void capture('course_filter_changed', { homework_only: !showOnlyHomework }); setShowOnlyHomework(!showOnlyHomework); }}
-                  className={clsx(
-                    "text-xs sm:text-sm px-2.5 py-1.5 rounded-lg transition-colors whitespace-nowrap",
-                    showOnlyHomework
-                      ? "bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300 border border-yellow-300 dark:border-yellow-700"
-                      : "bg-surface-200 dark:bg-surface-700 text-surface-600 dark:text-surface-400 border border-surface-300 dark:border-surface-600 hover:bg-surface-200 dark:hover:bg-surface-700"
-                  )}
-                >
-                  {showOnlyHomework ? '✓ ' : ''}Nur HA
-                </button>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={() => setSortOrder(sortOrder === 'newest' ? 'oldest' : 'newest')}
-                  className="text-xs sm:text-sm px-2.5 py-1.5 rounded-lg bg-surface-200 dark:bg-surface-700 text-surface-700 dark:text-surface-300 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors border border-surface-300 dark:border-surface-600 whitespace-nowrap"
-                >
-                  {sortOrder === 'newest' ? '↓ Neu' : '↑ Alt'}
-                </button>
-
-                <div className="flex border border-surface-300 dark:border-surface-600 rounded-lg overflow-hidden">
-                  <button
-                    onClick={() => { if (detailViewMode !== 'cards') void capture('course_view_changed', { view: 'cards' }); setDetailViewMode('cards'); }}
-                    className={clsx(
-                      "p-2 transition-colors",
-                      detailViewMode === 'cards'
-                        ? "bg-primary-600 text-white"
-                        : "bg-surface-50 dark:bg-surface-800 text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-700"
-                    )}
-                    title="Kartenansicht"
-                  >
-                    <Squares2X2Icon className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => { if (detailViewMode !== 'timeline') void capture('course_view_changed', { view: 'timeline' }); setDetailViewMode('timeline'); }}
-                    className={clsx(
-                      "p-2 transition-colors",
-                      detailViewMode === 'timeline'
-                        ? "bg-primary-600 text-white"
-                        : "bg-surface-50 dark:bg-surface-800 text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-700"
-                    )}
-                    title="Timeline-Ansicht"
-                  >
-                    <ListBulletIcon className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-            </div>
-            </div>
+    <div className="flex items-center gap-2" role="group" aria-label="Historieneinträge filtern und sortieren">
+      <Select
+        aria-label="Anwesenheit filtern"
+        value={filterAttendance}
+        onValueChange={(value) => setFilterAttendance(value)}
+        className="h-11 min-w-0 flex-1 px-2.5 text-sm"
+      >
+        <SelectOption value="all">Alle Einträge</SelectOption>
+        <SelectOption value="anwesend">Anwesend</SelectOption>
+        <SelectOption value="entschuldigt">Entschuldigt</SelectOption>
+        <SelectOption value="unentschuldigt">Unentschuldigt</SelectOption>
+        <SelectOption value="fehlend">Fehlend</SelectOption>
+        {dynamicAttendanceOptions.map((option) => (
+          <SelectOption key={option} value={option}>{option}</SelectOption>
+        ))}
+      </Select>
+      <button
+        type="button"
+        aria-label={sortOrder === 'newest' ? 'Neueste zuerst, Reihenfolge umkehren' : 'Älteste zuerst, Reihenfolge umkehren'}
+        onClick={() => setSortOrder(sortOrder === 'newest' ? 'oldest' : 'newest')}
+        className="inline-flex h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-2.5 text-sm font-medium text-surface-700 transition-colors hover:bg-surface-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-500 dark:text-surface-300 dark:hover:bg-surface-700"
+      >
+        {sortOrder === 'newest' ? '↓ Neu' : '↑ Alt'}
+      </button>
+    </div>
   );
 
   return (
@@ -713,6 +674,7 @@ const Courses: React.FC = () => {
             {viewMode !== 'overview' && (
               <button
                 onClick={goBack}
+                aria-label="Zurück"
                 className="mr-4 p-2 text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:text-surface-300 rounded-lg hover:bg-surface-200 dark:bg-surface-700"
               >
                 <ArrowLeftIcon className="h-5 w-5" />
@@ -774,7 +736,11 @@ const Courses: React.FC = () => {
               <div
                 key={course.book_id}
                 className="card card-hover"
-                onClick={() => { void capture('course_opened', { source: 'course_list' }); navigate(`${basePath}/courses/${course.book_id}`); }}
+                onClick={event => {
+                  if (event.target instanceof Element && event.target.closest('a')) return;
+                  void capture('course_opened', { source: 'course_list' });
+                  navigate(`${basePath}/courses/${course.book_id}`);
+                }}
               >
                 <div className="flex items-center mb-4">
                   <div className="h-12 w-12 bg-primary-600 rounded-lg flex items-center justify-center">
@@ -808,7 +774,10 @@ const Courses: React.FC = () => {
                         {course.homework_done && <CheckCircleIcon className="h-3.5 w-3.5" />}
                         Hausaufgaben{course.homework_done ? ' · Erledigt' : ''}:
                       </div>
-                      <div className={course.homework_done ? 'text-sm text-green-800 dark:text-green-200' : 'text-sm text-secondary-800 dark:text-secondary-200'}>{course.homework?.trim()}</div>
+                      <SchulportalText
+                        content={course.homework.trim()}
+                        className={course.homework_done ? 'text-sm text-green-800 dark:text-green-200' : 'text-sm text-secondary-800 dark:text-secondary-200'}
+                      />
                     </div>
                   )}
 
@@ -859,7 +828,6 @@ const Courses: React.FC = () => {
                   if (filterAttendance === 'fehlend' && lowerAtt !== 'fehlend' && lowerAtt !== 'unentschuldigt') return false;
                   if (!['anwesend', 'entschuldigt', 'unentschuldigt', 'fehlend'].includes(filterAttendance.toLowerCase()) && trimmedAttendance !== filterAttendance) return false;
                 }
-                if (showOnlyHomework && !entry.homework.trim()) return false;
                 return true;
               });
 
@@ -892,13 +860,13 @@ const Courses: React.FC = () => {
                     <FunnelIcon className="mx-auto h-12 w-12 text-surface-400 dark:text-surface-500" />
                     <h3 className="mt-2 empty-state-title">Keine passenden Einträge</h3>
                     <p className="mt-1 text-sm text-surface-500 dark:text-surface-400">
-                      Versuchen Sie, die Filter anzupassen.
+                      Wähle einen anderen Anwesenheitsfilter.
                     </p>
                   </div>
                 );
               }
 
-              return detailViewMode === 'cards' ? (
+              return (
                 <div className="space-y-4">
                   {filteredEntries.map((entry) => (
                     <div
@@ -941,8 +909,13 @@ const Courses: React.FC = () => {
                         {(entry.homework || (entry.files && entry.files.length > 0)) && (
                           <div className="flex items-center gap-2">
                             {entry.homework && (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-secondary-100 text-secondary-800 dark:bg-secondary-900 dark:text-secondary-100">
-                                <ClockIcon className="h-3 w-3 mr-1" />
+                              <span className={clsx(
+                                  "inline-flex items-center px-2 py-1 rounded-full text-xs font-medium",
+                                  entry.homework_done
+                                    ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-100'
+                                    : 'bg-secondary-100 text-secondary-800 dark:bg-secondary-900 dark:text-secondary-100'
+                                )} title={entry.homework_done ? 'Hausaufgaben erledigt' : 'Hausaufgaben offen'}>
+                                {entry.homework_done ? <CheckCircleIcon className="h-3 w-3 mr-1" /> : <ClockIcon className="h-3 w-3 mr-1" />}
                                 HA
                               </span>
                             )}
@@ -961,9 +934,10 @@ const Courses: React.FC = () => {
 
                       {/* Content / Description */}
                       {entry.content && (
-                        <div
-                          className="mb-4 text-sm text-surface-700 dark:text-surface-300 leading-relaxed [&_br]:mb-1"
-                          dangerouslySetInnerHTML={{ __html: entry.content }}
+                        <SchulportalText
+                          content={entry.content}
+                          legacyHtml
+                          className="mb-4 text-sm leading-relaxed text-surface-700 dark:text-surface-300"
                         />
                       )}
 
@@ -992,7 +966,10 @@ const Courses: React.FC = () => {
                               {entry.homework_done ? 'Erledigt' : 'Erledigt?'}
                             </button>
                           </div>
-                          <div className={entry.homework_done ? 'whitespace-pre-wrap text-sm leading-relaxed text-green-900 dark:text-green-100' : 'whitespace-pre-wrap text-sm leading-relaxed text-secondary-900 dark:text-secondary-100'}>{entry.homework?.trim()}</div>
+                          <SchulportalText
+                            content={entry.homework.trim()}
+                            className={entry.homework_done ? 'text-sm leading-relaxed text-green-900 dark:text-green-100' : 'text-sm leading-relaxed text-secondary-900 dark:text-secondary-100'}
+                          />
                         </div>
                       )}
 
@@ -1045,113 +1022,6 @@ const Courses: React.FC = () => {
                     </div>
                   ))}
                 </div>
-              ) : (
-                // Timeline view
-                <div className="relative">
-                  <div className="absolute left-8 top-0 bottom-0 w-0.5 bg-gradient-to-b from-primary-500 via-primary-300 to-transparent"></div>
-                  <div className="space-y-6">
-                    {filteredEntries.map((entry, index) => (
-                      <div key={entry.entry_id} className="relative pl-20">
-                        <div className="absolute left-5 top-6 h-6 w-6 rounded-full bg-primary-600 border-4 border-white dark:border-surface-900 shadow-md flex items-center justify-center">
-                          <div className="h-2 w-2 rounded-full bg-white dark:bg-surface-300"></div>
-                        </div>
-                        
-                        <div className="card bg-transparent hover:shadow-lg transition-shadow duration-200">
-                          <div className="flex items-start justify-between mb-3">
-                            <div>
-                              <div className="text-xs text-surface-500 mb-1">
-                                Eintrag #{filteredEntries.length - index}
-                              </div>
-                              <div className="text-sm font-semibold text-surface-900 dark:text-surface-100">{formatDate(entry.date) || entry.hours}</div>
-                              {entry.attendance && (
-                                <span className={clsx(
-                                  "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium mt-1",
-                                  entry.attendance.trim().toLowerCase() === 'anwesend' || entry.attendance.trim().toLowerCase() === 'entschuldigt' ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' :
-                                  entry.attendance.trim().toLowerCase() === 'fehlend' || entry.attendance.trim().toLowerCase() === 'unentschuldigt' ? 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' :
-                                  'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300'
-                                )}>
-                                  {entry.attendance}
-                                </span>
-                              )}
-                            </div>
-                            
-                            <div className="flex items-center gap-2">
-                              {entry.homework && (
-                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-secondary-100 dark:bg-secondary-900/40 text-secondary-800 dark:text-secondary-100">
-                                  HA
-                                </span>
-                              )}
-                              {entry.files && entry.files.length > 0 && (
-                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300">
-                                  {entry.files.length} <PaperClipIcon className="h-3 w-3 ml-1" />
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          
-                          <h4 className="item-title mb-3">{entry.thema}</h4>
-
-                          {entry.content && (
-                            <div
-                              className="mb-3 text-sm text-surface-700 dark:text-surface-300 leading-relaxed [&_br]:mb-1"
-                              dangerouslySetInnerHTML={{ __html: entry.content }}
-                            />
-                          )}
-
-                          {entry.homework && (
-                            <div className={entry.homework_done ? 'mb-3 rounded border-l-4 border-green-400 bg-green-50/60 p-3 dark:border-green-500 dark:bg-green-950/25' : 'mb-3 rounded border-l-4 border-secondary-400 bg-secondary-50/60 p-3 dark:border-secondary-500 dark:bg-secondary-950/25'}>
-                              <div className="flex items-center gap-2 mb-1">
-                                <ClockIcon className={entry.homework_done ? 'h-4 w-4 text-green-700 dark:text-green-300' : 'h-4 w-4 text-secondary-700 dark:text-secondary-300'} />
-                                <span className={entry.homework_done ? 'text-xs font-semibold text-green-900 dark:text-green-100' : 'text-xs font-semibold text-secondary-900 dark:text-secondary-100'}>Hausaufgaben</span>
-                                <button
-                                  disabled={isUpdating}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    toggleHomework(selectedCourse.course_id, entry.entry_id, entry.homework_done);
-                                  }}
-                                  className="focus:outline-none"
-                                  title={entry.homework_done ? 'Als nicht erledigt markieren' : 'Als erledigt markieren'}
-                                >
-                                  <CheckCircleIcon className={clsx(
-                                    "h-4 w-4 transition-colors",
-                                    entry.homework_done
-                                      ? "text-green-600 dark:text-green-400"
-                                      : "text-surface-300 dark:text-surface-600 hover:text-green-600 dark:hover:text-green-400"
-                                  )} />
-                                </button>
-                              </div>
-                              <div className={entry.homework_done ? 'whitespace-pre-wrap text-xs text-green-900 dark:text-green-100' : 'whitespace-pre-wrap text-xs text-secondary-900 dark:text-secondary-100'}>{entry.homework?.trim()}</div>
-                            </div>
-                          )}
-                          
-                          {entry.files && entry.files.length > 0 && (
-                            <div className="flex flex-wrap gap-2 mt-3">
-                              {entry.files.map((file, fileIndex) => (
-                                <a
-                                  key={fileIndex}
-                                  href={file.url !== '#' ? file.url : undefined}
-                                  onClick={(event) => downloadCourseAttachment(event, file.url, file.name)}
-                                  className={clsx(
-                                    "inline-flex items-center px-3 py-1.5 rounded-lg text-xs border",
-                                    file.url !== '#'
-                                      ? "border-primary-200 text-primary-700 cursor-pointer"
-                                      : "border-surface-200 dark:border-surface-700 text-surface-400 dark:text-surface-500 cursor-not-allowed"
-                                  )}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  <DocumentTextIcon className="h-3 w-3 mr-1" />
-                                  {file.name}
-                                </a>
-                              ))}
-                            </div>
-                          )}
-                          <UploadButtons uploads={entry.uploads} onOpen={openUpload} />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
               );
             })()
           )}
@@ -1185,7 +1055,7 @@ const Courses: React.FC = () => {
             </div>
 
             <div className="prose max-w-none mb-6">
-              <div dangerouslySetInnerHTML={{ __html: selectedEntry.content }} />
+              <SchulportalText content={selectedEntry.content} legacyHtml />
             </div>
 
             {selectedEntry.attachments && selectedEntry.attachments.length > 0 && (
@@ -1199,6 +1069,7 @@ const Courses: React.FC = () => {
                     <a
                       key={index}
                       href={attachment.url}
+                      onClick={isAndroid ? (event) => downloadCourseAttachment(event, attachment.url, attachment.name) : undefined}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center p-3 border border-surface-200 dark:border-surface-700 rounded-lg transition-colors"

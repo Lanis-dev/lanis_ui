@@ -1,3 +1,6 @@
+import { XMarkIcon } from '@heroicons/react/24/outline';
+import { useDialogFocus } from '../../hooks/useDialogFocus';
+import { searchText, rankSearchResults, messageSearchData, compactSearchResults, recipientSearchLabels } from '../../utils/search';
 import { resultCountBucket, searchCategory } from '../../analytics/policy';
 import { capture } from '../../analytics/client';
 import { readPersonalCache } from '../../utils/accountDataWrites';
@@ -9,6 +12,7 @@ import type { SemanticSearchResult } from '../../services/api';
 import { readModulesCache } from '../../utils/moduleCache';
 import type { CachedModule } from '../../utils/moduleCache';
 import { normalizeCourseList } from '../../utils/courseNormalization';
+import { conversationPath, legacyMessagePath } from '../../utils/messageRoutes';
 import {
   MagnifyingGlassIcon,
   HomeIcon,
@@ -32,6 +36,7 @@ interface SearchItem {
   category: string;
   icon: React.ComponentType<{ className?: string }>;
   href?: string;
+  senderId?: string;
   action?: () => void;
 }
 
@@ -66,6 +71,15 @@ function moduleInAppHref(
 ): string | undefined {
   const moduleLinks = `${module.url || ''} ${module.direct_url || ''}`.toLowerCase();
   const moduleName = String(module.name || '').toLowerCase();
+  const nativePages = [
+    ['nachrichten', 'messages'], ['meinunterricht', 'courses'], ['kalender', 'calendar'],
+    ['stundenplan', 'timetable'], ['lerngruppen', 'study-groups'],
+  ];
+  for (const [applet, route] of nativePages) {
+    if (moduleLinks.includes(`/${applet}.php`) || moduleName.replace(/\s+/g, '').includes(applet)) {
+      return `${basePath}/${route}`;
+    }
+  }
   const isDateispeicher = moduleName.includes('dateispeicher') || moduleLinks.includes('/dateispeicher.php');
   const isDateiverteilung = moduleName.includes('dateiverteilung') || moduleLinks.includes('/dateiverteilung.php');
   const isVideokonferenz = moduleName.includes('videokonferenz') || moduleLinks.includes('/videokonferenz.php');
@@ -104,31 +118,18 @@ const CATEGORY_ICONS: Record<string, React.ComponentType<{ className?: string }>
   Suche: MagnifyingGlassIcon,
 };
 
-function fuzzyMatch(query: string, text: string): boolean {
-  if (!query || !text) return false;
-  return text.toLowerCase().includes(query.toLowerCase().trim());
-}
-
-function collectTexts(obj: unknown, depth: number = 0): string {
-  if (depth > 4) return '';
-  if (typeof obj === 'string') return obj + ' ';
-  if (typeof obj === 'number') return String(obj) + ' ';
-  if (Array.isArray(obj)) {
-    return obj.map(item => collectTexts(item, depth + 1)).join(' ');
-  }
-  if (obj && typeof obj === 'object') {
-    return Object.values(obj).map(v => collectTexts(v, depth + 1)).join(' ');
-  }
-  return '';
-}
-
-function searchText(query: string, obj: unknown): boolean {
-  return fuzzyMatch(query, collectTexts(obj));
-}
-
 function htmlToText(value: unknown): string {
   if (typeof value !== 'string') return '';
   return new DOMParser().parseFromString(value, 'text/html').body.textContent?.replace(/\s+/g, ' ').trim() || '';
+}
+
+function readSenderNames(basePath: string): Record<string, string> {
+  if (basePath === '/demo') return {};
+  try {
+    const parsed = JSON.parse(readPersonalCache('username_cache') || '{}');
+    const data = parsed?.data || parsed;
+    return Object.fromEntries(Object.entries(data).filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+  } catch { return {}; }
 }
 
 // ── Tier 1: cache search ──────────────────────────────────────────
@@ -141,6 +142,7 @@ function searchCacheData(
 ): SearchItem[] {
   if (!query || query.length < 1) return [];
   const results: SearchItem[] = [];
+  const senderNames = readSenderNames(basePath);
 
   try {
     const raw = basePath === '/demo' ? null : readPersonalCache('messages_cache_v2');
@@ -148,9 +150,10 @@ function searchCacheData(
       const msgs = JSON.parse(raw);
       if (Array.isArray(msgs)) {
         for (const m of msgs) {
-          if (searchText(query, m)) {
-            const subj = m.Betreff || '';
-            const sender = m.Sender || '';
+          const fields = messageSearchData(m, senderNames);
+          if (searchText(query, fields)) {
+            const subj = htmlToText(fields.subject);
+            const sender = htmlToText(fields.sender);
             const empf = Array.isArray(m.empf) ? m.empf.join(', ') : '';
             let sub = sender ? `Von: ${sender}` : '';
             if (empf) sub += sub ? `  An: ${empf}` : `An: ${empf}`;
@@ -161,7 +164,7 @@ function searchCacheData(
               subtitle: sub || 'Nachricht',
               category: 'Nachrichten',
               icon: ChatBubbleLeftRightIcon,
-              href: `/messages?conversation=${encodeURIComponent(m.Uniquid || m.Id)}`,
+              href: conversationPath(m.id || m.Uniquid || m.Id),
             });
           }
         }
@@ -195,10 +198,10 @@ function searchCacheData(
       results.push({
         id: `mod-${module.url || module.name}`,
         title: module.name,
-        subtitle: module.url || module.folders?.join(', ') || '',
+        subtitle: module.folders?.join(' · ') || 'Modul',
         category: 'Module',
         icon: HomeIcon,
-        href: moduleInAppHref(module, planNavigation, basePath) || '/dashboard',
+        href: moduleInAppHref(module, planNavigation, basePath) || `${basePath}/dashboard?module=${encodeURIComponent(module.name)}`,
       });
     }
   }
@@ -228,12 +231,12 @@ function searchCacheData(
       const p = JSON.parse(raw);
       const data = p?.data || p;
       for (const [k, v] of Object.entries(data)) {
-        if (k === 'ts') continue;
-        if (fuzzyMatch(query, k) || fuzzyMatch(query, v as string)) {
+        if (k === 'ts' || typeof v !== 'string') continue;
+        if (searchText(query, [/^\d+$/.test(k) ? '' : k, v])) {
           results.push({
             id: `user-${k}`,
             title: (v as string) || k,
-            subtitle: `Username: ${k}`,
+            subtitle: /^\d+$/.test(k) ? 'Nutzer' : `Username: ${k}`,
             category: 'Nutzer',
             icon: UserIcon,
             href: '/messages',
@@ -252,7 +255,7 @@ function searchCacheData(
         results.push({
           id: 'profile',
           title: 'Dein Profil',
-          subtitle: typeof fv === 'string' ? fv : '',
+          subtitle: typeof fv === 'string' && !/^\d+$/.test(fv) ? fv : 'Profildaten',
           category: 'Profil',
           icon: UserIcon,
           href: '/profile',
@@ -273,13 +276,12 @@ function searchCacheData(
     { name: 'Einstellungen', href: '/settings', icon: Cog6ToothIcon, cat: 'Einstellungen' },
   ];
   for (const n of nav) {
-    if (fuzzyMatch(query, n.name)) {
+    if (searchText(query, n.name)) {
       results.push({ id: `nav-${n.name}`, title: n.name, subtitle: 'Seite', category: n.cat, icon: n.icon, href: n.href });
     }
   }
 
-  results.sort((a, b) => (a.title.toLowerCase().startsWith(query.toLowerCase()) ? 0 : 1) - (b.title.toLowerCase().startsWith(query.toLowerCase()) ? 0 : 1));
-  return results.slice(0, 30);
+  return results;
 }
 
 export default function GlobalSearch({
@@ -295,15 +297,24 @@ export default function GlobalSearch({
   const { token, user } = useAuth();
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useDialogFocus(isOpen, dialogRef, onClose);
   const listRef = useRef<HTMLDivElement>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout>>();
   const abortedRef = useRef(false);
+  const senderNamesRef = useRef<Record<string, string>>({});
 
-  const [query, setQuery] = useState('');
-  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [input, setQuery] = useState('');
+  const query = input.trim().replace(/\s+/g, ' ');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [tier, setTier] = useState<0 | 1 | 2 | 3>(0);
   const [apiResults, setApiResults] = useState<SearchItem[]>([]);
   const [semanticResults, setSemanticResults] = useState<SearchItem[]>([]);
+  const [semanticLoading, setSemanticLoading] = useState(false);
+  const [semanticFailed, setSemanticFailed] = useState(false);
+  const [semanticAttempt, setSemanticAttempt] = useState(0);
+  const [relatedQuery, setRelatedQuery] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
   const planNavigation = useMemo<NavigationItem[]>(() => {
     const moduleItems: NavigationItem[] = [
@@ -325,55 +336,69 @@ export default function GlobalSearch({
       : moduleItems;
   }, [basePath, hasDsbModule, hasNativeDateispeicher, hasNativeDateiverteilung, hasNativeSubstitutionPlan, hasVideokonferenzModule]);
 
-  const cachedModules = readModulesCache(user);
+  const cachedModules = useMemo(
+    () => basePath === '/demo' || !isOpen ? [] : readModulesCache(user),
+    [basePath, user, isOpen],
+  );
   const cacheResults = useMemo(
     () => searchCacheData(query, planNavigation, basePath, cachedModules),
     [basePath, cachedModules, planNavigation, query],
   );
 
-  const combinedResults = useMemo(() => {
-    const seen = new Set<string>();
-    const all: SearchItem[] = [];
-    // First: keyword results (cache + API)
-    for (const r of [...cacheResults, ...apiResults]) {
-      const key = r.id + r.title;
-      if (!seen.has(key)) { seen.add(key); all.push(r); }
-    }
-    // Second: semantic results that weren't already found by keyword
-    for (const r of semanticResults) {
-      const key = r.id + r.title;
-      if (!seen.has(key)) { seen.add(key); all.push(r); }
-    }
-    return all;
-  }, [cacheResults, apiResults, semanticResults]);
+  const combinedResults = useMemo(
+    () => rankSearchResults(query, [...apiResults, ...cacheResults], semanticResults),
+    [query, cacheResults, apiResults, semanticResults],
+  );
+
+  const relatedItems = useMemo(() => new Set(semanticResults), [semanticResults]);
+  const keywordResults = useMemo(() => combinedResults.filter(item => !relatedItems.has(item)), [combinedResults, relatedItems]);
+  const visibleKeywordResults = useMemo(() => compactSearchResults(keywordResults, expanded), [keywordResults, expanded]);
 
   const groupedResults = useMemo(() => {
-    const groups: Record<string, SearchItem[]> = {};
-    for (const item of combinedResults) {
-      (groups[item.category] ??= []).push(item);
+    const groups = new Map<string, SearchItem[]>();
+    for (const item of [...visibleKeywordResults, ...combinedResults.filter(item => relatedItems.has(item))]) {
+      const group = relatedItems.has(item) ? 'Ähnliche Inhalte' : item.category;
+      const items = groups.get(group) ?? [];
+      items.push(item);
+      groups.set(group, items);
     }
-    return Object.entries(groups);
-  }, [combinedResults]);
+    return [...groups];
+  }, [visibleKeywordResults, combinedResults, relatedItems]);
+
+  // Keyboard selection follows the same order as the displayed groups.
+  const displayedResults = useMemo(() => groupedResults.flatMap(([, items]) => items), [groupedResults]);
+  const selectedIndex = Math.max(0, displayedResults.findIndex(item => item.id === selectedId));
+  const activeResult = displayedResults[selectedIndex];
+  useEffect(() => {
+    if (isOpen) listRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [isOpen, activeResult?.id, selectedIndex]);
 
   // reset on open
   useEffect(() => {
     if (isOpen) {
       setQuery('');
-      setSelectedIndex(0);
+      setRelatedQuery(null);
+      setExpanded(false);
+      setSelectedId(null);
       setApiResults([]);
       setSemanticResults([]);
       setTier(0);
       abortedRef.current = false;
-      setTimeout(() => inputRef.current?.focus(), 50);
+      const timer = setTimeout(() => inputRef.current?.focus(), 50);
+      return () => clearTimeout(timer);
     }
   }, [isOpen]);
 
-  useEffect(() => { setSelectedIndex(0); }, [query]);
+  useEffect(() => {
+    setSelectedId(null);
+    setExpanded(false);
+    setRelatedQuery(null);
+  }, [query]);
 
   // ── Tier 2: auto API search (debounced) ─────────────────────────
 
   useEffect(() => {
-    if (!token || query.length < 1) {
+    if (!isOpen || !token || query.length < 1) {
       setTier(0);
       setApiResults([]);
       return;
@@ -388,25 +413,54 @@ export default function GlobalSearch({
       setTier(2);
       setApiResults([]);
 
-      const tasks: Array<Promise<SearchItem[]>> = [
-        messagesAPI.searchRecipients(token, query, controller.signal).then(res =>
-          !res.success ? [] : res.results.map(user => ({
-            id: `api-usr-${user.id}`,
-            title: user.name || user.username,
-            subtitle: user.type ? `${user.type} · ${user.username}` : user.username,
-            category: 'Nutzer', icon: UserIcon,
-            href: `/messages?compose=1&recipient=${encodeURIComponent(user.id)}&recipientName=${encodeURIComponent(user.name || user.username)}&recipientUsername=${encodeURIComponent(user.username || '')}`,
-          }))),
-        messagesAPI.getMessageHeaders(token, 'All', 0, controller.signal).then(res =>
-          !res.success ? [] : res.conversations.filter(message => searchText(query, message)).map(message => ({
+      const senderNames = readSenderNames(basePath);
+      const senderUsernames: Record<string, string> = {};
+      senderNamesRef.current = senderNames;
+      const recipientRequest = messagesAPI.searchRecipients(token, query, controller.signal).then(res => {
+        if (res.success && !controller.signal.aborted) {
+          for (const person of res.results) {
+            senderUsernames[person.id] = person.username;
+            const name = person.name || person.username;
+            if (name) { senderNames[person.id] = name; senderNames[person.username] = name; }
+          }
+          setSemanticResults(previous => previous.map(item => item.senderId && senderNames[item.senderId]
+            ? { ...item, subtitle: `Von: ${htmlToText(senderNames[item.senderId])}` }
+            : item));
+        }
+        return res;
+      });
+      const headers = messagesAPI.getMessageHeaders(token, 'All', 0, controller.signal);
+      const matchingHeaders = (res: Awaited<typeof headers>): SearchItem[] => {
+        if (!res.success) return [];
+        return res.conversations.flatMap(message => {
+          const fields = messageSearchData(message, senderNames, senderUsernames);
+          if (!searchText(query, fields)) return [];
+          const sender = htmlToText(fields.sender);
+          return [{
             id: `api-msg-${message.Uniquid || message.Id}`,
-            title: message.Betreff || 'Kein Betreff',
-            subtitle: htmlToText(message.SenderName) || message.Sender || 'Nachricht',
+            title: htmlToText(fields.subject) || 'Kein Betreff',
+            subtitle: sender ? `Von: ${sender}` : 'Nachricht · Absender unbekannt',
             category: 'Nachrichten', icon: ChatBubbleLeftRightIcon,
-            href: `/messages?conversation=${encodeURIComponent(message.Uniquid || message.Id)}`,
+            href: conversationPath(message.id || message.Uniquid || message.Id),
+          }];
+        });
+      };
+      const tasks: Array<Promise<SearchItem[]>> = [
+        recipientRequest.then(res =>
+          !res.success ? [] : res.results.filter(user => searchText(query, [user.name, user.username])).map(user => ({
+            id: `api-usr-${user.id}`,
+            ...recipientSearchLabels(user.name, user.type, user.username),
+            category: 'Nutzer', icon: UserIcon,
+            href: `/messages/draft?${new URLSearchParams({
+              recipient: user.id,
+              recipientName: user.name || user.username,
+              recipientUsername: user.username || '',
+            })}`,
           }))),
-        calendarAPI.getEvents(token, { search: query }, controller.signal).then(res =>
-          !res.success ? [] : res.events.map(event => ({
+        headers.then(matchingHeaders),
+        Promise.all([headers, recipientRequest]).then(([res]) => matchingHeaders(res)),
+        calendarAPI.getEvents(token, {}, controller.signal).then(res =>
+          !res.success ? [] : res.events.filter(event => searchText(query, event)).map(event => ({
             id: `api-ev-${event.id}`, title: event.title,
             subtitle: event.start ? new Date(event.start).toLocaleDateString('de-DE') : event.category_name || '',
             category: 'Kalender', icon: CalendarDaysIcon,
@@ -421,7 +475,7 @@ export default function GlobalSearch({
         appsAPI.getModules(token, controller.signal).then(res =>
           !res.success ? [] : res.modules.filter(module => searchText(query, module)).map(module => ({
             id: `api-mod-${module.url}`, title: module.name, subtitle: module.folders?.join(' · ') || 'Modul',
-            category: 'Module', icon: HomeIcon, href: moduleInAppHref(module, planNavigation, basePath) || '/dashboard',
+            category: 'Module', icon: HomeIcon, href: moduleInAppHref(module, planNavigation, basePath) || `${basePath}/dashboard?module=${encodeURIComponent(module.name)}`,
           }))),
         timetableAPI.getTimetable(token, controller.signal).then(res => {
           if (!res.success) return [];
@@ -464,11 +518,18 @@ export default function GlobalSearch({
         }),
       ];
 
-      const settled = await Promise.allSettled(tasks);
-      const r = settled.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+      await Promise.allSettled(tasks.map(async task => {
+        const results = await task;
+        if (!abortedRef.current && !controller.signal.aborted) {
+          setApiResults(previous => {
+            const merged = new Map(previous.map(item => [item.id, item]));
+            for (const item of results) merged.set(item.id, item);
+            return [...merged.values()];
+          });
+        }
+      }));
 
       if (!abortedRef.current && !controller.signal.aborted) {
-        setApiResults(r);
         setTier(3);
         // at this point totalResults = cacheResults + apiResults
       }
@@ -478,52 +539,72 @@ export default function GlobalSearch({
       controller.abort();
       if (timerRef.current) clearTimeout(timerRef.current);
     };
-  }, [basePath, hasNativeDateiverteilung, planNavigation, query, token]);
+  }, [isOpen, basePath, hasNativeDateiverteilung, planNavigation, query, token]);
 
-  // ── Semantic search (parallel to Tier 2) ────────────────────────
+  // ── Related content (requested explicitly) ────────────────────────
 
   const semanticTimerRef = useRef<ReturnType<typeof setTimeout>>();
 
   useEffect(() => {
-    if (!token || query.length < 2) {
+    if (!isOpen || !token || query.length < 3 || relatedQuery !== query) {
       setSemanticResults([]);
+      setSemanticLoading(false);
+      setSemanticFailed(false);
       return;
     }
 
+    setSemanticResults([]);
+    setSemanticLoading(true);
+    setSemanticFailed(false);
+    const controller = new AbortController();
     if (semanticTimerRef.current) clearTimeout(semanticTimerRef.current);
     semanticTimerRef.current = setTimeout(async () => {
       if (abortedRef.current) return;
       try {
-        const res = await searchAPI.semanticSearch(token, query, 15);
-        if (!abortedRef.current && res.success && res.results) {
-          const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
-            ChatBubbleLeftRightIcon,
-            AcademicCapIcon,
-            CalendarDaysIcon,
-            HomeIcon,
-            ClipboardDocumentListIcon,
-            UserIcon,
-            Cog6ToothIcon,
-            ClockIcon,
-            UserGroupIcon,
-          };
-          const mapped: SearchItem[] = res.results.map((r: SemanticSearchResult) => ({
+        const res = await searchAPI.semanticSearch(token, query, 15, controller.signal);
+        if (abortedRef.current || controller.signal.aborted) return;
+        if (!res.success || !res.results) { setSemanticFailed(true); return; }
+        const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+          ChatBubbleLeftRightIcon,
+          AcademicCapIcon,
+          CalendarDaysIcon,
+          HomeIcon,
+          ClipboardDocumentListIcon,
+          UserIcon,
+          Cog6ToothIcon,
+          ClockIcon,
+          UserGroupIcon,
+        };
+        const mapped: SearchItem[] = res.results.map((r: SemanticSearchResult) => {
+          const label = htmlToText(r.subtitle);
+          const senderId = r.category === 'Nachrichten' ? /^(?:Von:\s*)?(\d+)$/i.exec(label)?.[1] : undefined;
+          const name = senderId ? senderNamesRef.current[senderId] : '';
+          let href = r.href;
+          if (r.category === 'Module') href = moduleInAppHref({ name: r.title }, planNavigation, basePath) || href;
+          if (href?.startsWith('/messages?')) href = legacyMessagePath(new URLSearchParams(href.slice('/messages?'.length))) || href;
+          return {
             id: r.id,
             title: r.title,
-            subtitle: r.subtitle,
+            subtitle: senderId ? (name ? `Von: ${htmlToText(name)}` : 'Nachricht · Absender unbekannt') : label,
+            senderId,
             category: r.category,
             icon: iconMap[r.icon] || MagnifyingGlassIcon,
-            href: r.href,
-          }));
-          setSemanticResults(mapped);
-        }
+            href,
+          };
+        });
+        setSemanticResults(mapped);
       } catch {
-        // Semantic search is optional — fail silently
+        if (!controller.signal.aborted) setSemanticFailed(true);
+      } finally {
+        if (!controller.signal.aborted) setSemanticLoading(false);
       }
     }, 600);
 
-    return () => { if (semanticTimerRef.current) clearTimeout(semanticTimerRef.current); };
-  }, [query, token]);
+    return () => {
+      controller.abort();
+      if (semanticTimerRef.current) clearTimeout(semanticTimerRef.current);
+    };
+  }, [isOpen, query, token, planNavigation, basePath, relatedQuery, semanticAttempt]);
 
   const wasOpen = useRef(false);
   const reportedSearch = useRef(false);
@@ -557,59 +638,73 @@ export default function GlobalSearch({
     reportSearch('selected');
     void capture('search_result_selected', { category: searchCategory(item.category) });
     onClose();
-    if (item.href) navigate(item.href);
+    if (item.href) navigate(basePath && !item.href.startsWith(`${basePath}/`) ? `${basePath}${item.href}` : item.href);
     item.action?.();
-  }, [onClose, navigate, query, combinedResults.length, tier, token]);
+  }, [onClose, navigate, basePath, query, combinedResults.length, tier, token]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Escape') { e.preventDefault(); onClose(); return; }
+    const flat = displayedResults;
 
-    const flat = [...combinedResults];
-
-    if (e.key === 'ArrowDown') { e.preventDefault(); setSelectedIndex(prev => Math.min(prev + 1, flat.length - 1)); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); setSelectedIndex(prev => Math.max(prev - 1, 0)); }
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSelectedId(flat[Math.min(selectedIndex + 1, flat.length - 1)]?.id ?? null); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setSelectedId(flat[Math.max(selectedIndex - 1, 0)]?.id ?? null); }
     else if (e.key === 'Enter') {
       e.preventDefault();
       const sel = flat[selectedIndex];
       if (sel) executeAction(sel);
     }
-  }, [onClose, combinedResults, selectedIndex, executeAction]);
+  }, [displayedResults, selectedIndex, executeAction]);
 
   if (!isOpen) return null;
 
-  const showLoading = tier === 2;
-  const showEmpty = tier >= 3 && query.length >= 1 && combinedResults.length === 0;
+  const showLoading = tier === 1 || tier === 2 || semanticLoading;
+  const showEmpty = !showLoading && (!token || tier >= 3) && query.length >= 1 && combinedResults.length === 0;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh] sm:pt-[20vh] px-4">
-      <div className="fixed inset-0 bg-surface-950/50 backdrop-blur-md" onClick={onClose} />
-      <div className="relative w-full max-w-xl backdrop-blur-xl bg-white/80 dark:bg-surface-900/80 rounded-2xl shadow-soft-lg border border-white/30 dark:border-surface-700/40 overflow-hidden animate-scale-in" style={{ boxShadow: '0 4px 40px -8px rgba(0, 0, 0, 0.12), 0 12px 50px -12px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.5)' }}>
-        <div className="flex items-center gap-3 px-4 py-3 border-b border-surface-100/80 dark:border-surface-800/60">
+    <div ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Suche" className="fixed inset-0 z-[100] flex items-start justify-center px-3 pt-3 sm:px-4 sm:pt-[12vh]">
+      <div aria-hidden="true" className="fixed inset-0 bg-surface-950/50 backdrop-blur-md" onClick={onClose} />
+      <div className="relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white shadow-soft-lg dark:bg-surface-900 sm:max-h-[76dvh]">
+        <div className="flex shrink-0 items-center gap-3 border-b border-surface-100 px-4 py-2 dark:border-surface-800">
           <MagnifyingGlassIcon className="h-5 w-5 text-primary-500 dark:text-primary-400 flex-shrink-0" />
           <input
             ref={inputRef}
             type="text"
-            value={query}
+            role="combobox"
+            aria-label="LANIS durchsuchen"
+            aria-autocomplete="list"
+            aria-expanded={displayedResults.length > 0}
+            aria-controls="global-search-results"
+            aria-activedescendant={displayedResults[selectedIndex] ? `global-search-result-${selectedIndex}` : undefined}
+            autoComplete="off"
+            autoCapitalize="none"
+            data-dialog-initial-focus=""
+            value={input}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Suchen..."
-            className="flex-1 bg-transparent text-surface-900 dark:text-surface-100 text-[15px] placeholder:text-surface-400 dark:placeholder:text-surface-500 focus:outline-none"
+            placeholder="Suchen"
+            className="min-h-11 min-w-0 flex-1 bg-transparent text-base text-surface-900 placeholder:text-surface-500 focus:outline-none dark:text-surface-100 dark:placeholder:text-surface-400"
           />
-          <kbd className="hidden sm:inline-flex items-center justify-center min-w-[20px] h-[20px] px-1 rounded text-[11px] font-medium text-surface-400 bg-surface-100 dark:bg-surface-800/80 dark:text-surface-500 border border-surface-200/60 dark:border-surface-700/60">esc</kbd>
+          <button type="button" aria-label={input ? 'Suche leeren' : 'Suche schließen'} onClick={() => {
+            if (input) { setQuery(''); inputRef.current?.focus(); }
+            else onClose();
+          }} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-surface-500 hover:bg-surface-100 dark:text-surface-400 dark:hover:bg-surface-800"><XMarkIcon className="h-5 w-5" /></button>
         </div>
 
-        <div ref={listRef} className="max-h-80 overflow-y-auto p-2">
+        <div ref={listRef} className="min-h-0 overflow-y-auto overscroll-contain p-2">
           {query.length === 0 && (
             <div className="py-12 text-center">
               <MagnifyingGlassIcon className="h-8 w-8 text-surface-300 dark:text-surface-600 mx-auto mb-3 opacity-60" />
-              <p className="text-sm text-surface-400 dark:text-surface-500">Tippe um die Suche zu starten</p>
+              <p className="text-sm text-surface-400 dark:text-surface-500">Seiten, Nachrichten und Unterricht</p>
             </div>
           )}
 
-          {showLoading && (
+          {showLoading && combinedResults.length === 0 && (
             <div role="status" aria-busy="true" aria-label="Suchergebnisse werden geladen">
               {[0, 1, 2].map(i => <div key={i} className="flex items-center gap-3 rounded-xl px-3 py-2.5" aria-hidden="true"><div className="skeleton h-8 w-8 shrink-0 rounded-lg" /><div className="min-w-0 flex-1"><div className="skeleton h-5 w-3/4" /><div className="skeleton mt-1 h-4 w-1/2" /></div></div>)}
             </div>
+          )}
+
+          {showLoading && combinedResults.length > 0 && (
+            <p role="status" className="px-3 py-2 text-xs text-surface-500">Weitere Ergebnisse werden gesucht…</p>
           )}
 
           {showEmpty && (
@@ -620,46 +715,75 @@ export default function GlobalSearch({
             </div>
           )}
 
-          {groupedResults.map(([category, items]) => {
-            const CatIcon = CATEGORY_ICONS[category] || MagnifyingGlassIcon;
-            let before = 0;
-            for (const g of groupedResults) {
-              if (g[0] === category) break;
-              before += g[1].length;
-            }
-            return (
-              <div key={category} className="mb-1">
-                <div className="flex items-center gap-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-400 dark:text-surface-500">
-                  <CatIcon className="h-3.5 w-3.5 text-primary-500 dark:text-primary-400" />
-                  {category}
-                  <span className="ml-auto text-[10px] opacity-60">{items.length}</span>
+          <div id="global-search-results" role="listbox" aria-label="Suchergebnisse">
+            {groupedResults.map(([category, items], groupIndex) => {
+              const CatIcon = CATEGORY_ICONS[category] || MagnifyingGlassIcon;
+              let before = 0;
+              for (const g of groupedResults) {
+                if (g[0] === category) break;
+                before += g[1].length;
+              }
+              return (
+                <div key={category} role="group" aria-labelledby={`global-search-category-${groupIndex}`} className="mb-1">
+                  <div id={`global-search-category-${groupIndex}`} className="flex items-center gap-2 px-3 py-2 text-[11px] font-semibold uppercase tracking-wider text-surface-400 dark:text-surface-500">
+                    <CatIcon className="h-3.5 w-3.5 text-primary-500 dark:text-primary-400" />
+                    {category}
+                    <span className="ml-auto text-[10px] opacity-60">{items.length}</span>
+                  </div>
+                  {items.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      id={`global-search-result-${before + idx}`}
+                      role="option"
+                      tabIndex={-1}
+                      aria-selected={before + idx === selectedIndex}
+                      onMouseEnter={() => setSelectedId(item.id)}
+                      onClick={() => executeAction(item)}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all duration-150 text-sm ${
+                        before + idx === selectedIndex
+                          ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 shadow-sm'
+                          : 'text-surface-700 dark:text-surface-300 hover:bg-surface-100/80 dark:hover:bg-surface-800/60'
+                      }`}
+                    >
+                      <item.icon className={`h-[18px] w-[18px] flex-shrink-0 transition-colors ${
+                        before + idx === selectedIndex ? 'text-primary-500 dark:text-primary-400' : 'text-surface-400 dark:text-surface-500'
+                      }`} />
+                      <div className="flex-1 min-w-0">
+                        <div className="truncate font-medium">{item.title}</div>
+                        <div className="text-[13px] text-surface-400 dark:text-surface-500 mt-0.5 truncate leading-snug">{item.subtitle}</div>
+                      </div>
+                    </button>
+                  ))}
                 </div>
-                {items.map((item, idx) => (
-                  <button
-                    key={item.id}
-                    onClick={() => executeAction(item)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all duration-150 text-sm ${
-                      before + idx === selectedIndex
-                        ? 'bg-primary-50 dark:bg-primary-950/60 text-primary-700 dark:text-primary-300 shadow-sm'
-                        : 'text-surface-700 dark:text-surface-300 hover:bg-surface-100/80 dark:hover:bg-surface-800/60'
-                    }`}
-                  >
-                    <item.icon className={`h-[18px] w-[18px] flex-shrink-0 transition-colors ${
-                      before + idx === selectedIndex ? 'text-primary-500 dark:text-primary-400' : 'text-surface-400 dark:text-surface-500'
-                    }`} />
-                    <div className="flex-1 min-w-0">
-                      <div className="truncate font-medium">{item.title}</div>
-                      <div className="text-[13px] text-surface-400 dark:text-surface-500 mt-0.5 truncate leading-snug">{item.subtitle}</div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
 
         </div>
 
-        <div className="flex items-center justify-center gap-4 px-5 py-2 border-t border-surface-100/80 dark:border-surface-800/60 text-[11px] text-surface-400 dark:text-surface-500">
+        {query && (keywordResults.length > visibleKeywordResults.length || (token && query.length >= 3)) && (
+          <div className="flex shrink-0 flex-wrap items-center justify-center gap-3 px-4 py-2 border-t border-surface-100/80 dark:border-surface-800/60">
+            {keywordResults.length > visibleKeywordResults.length && !expanded && (
+              <button type="button" onClick={() => { setExpanded(true); inputRef.current?.focus(); }} className="text-xs text-primary-600 dark:text-primary-400 hover:underline">
+                Weitere Treffer anzeigen
+              </button>
+            )}
+            {token && query.length >= 3 && (relatedQuery !== query || semanticFailed) && (
+              <button type="button" onClick={() => {
+                setRelatedQuery(query);
+                if (semanticFailed) setSemanticAttempt(attempt => attempt + 1);
+                inputRef.current?.focus();
+              }} className="text-xs text-primary-600 dark:text-primary-400 hover:underline">
+                {semanticFailed ? 'Ähnliche Suche erneut versuchen' : 'Ähnliche Inhalte suchen'}
+              </button>
+            )}
+            {relatedQuery === query && !semanticLoading && !semanticFailed && (
+              <span role="status" className="text-xs text-surface-500">Suche nach ähnlichen Inhalten abgeschlossen</span>
+            )}
+          </div>
+        )}
+
+        <div className="hidden shrink-0 items-center justify-center gap-4 px-5 py-2 sm:flex border-t border-surface-100/80 dark:border-surface-800/60 text-[11px] text-surface-400 dark:text-surface-500">
           <span className="flex items-center gap-1"><kbd className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded text-[10px] font-medium bg-surface-100 dark:bg-surface-800/80 border border-surface-200/60 dark:border-surface-700/60">↑↓</kbd> navigieren</span>
           <span className="flex items-center gap-1"><kbd className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded text-[10px] font-medium bg-surface-100 dark:bg-surface-800/80 border border-surface-200/60 dark:border-surface-700/60">↵</kbd> wählen</span>
           <span className="flex items-center gap-1"><kbd className="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded text-[10px] font-medium bg-surface-100 dark:bg-surface-800/80 border border-surface-200/60 dark:border-surface-700/60">esc</kbd> schließen</span>
