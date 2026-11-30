@@ -14,6 +14,11 @@ object WidgetModel {
         fun endInstant(): Instant? = try { date.atTime(LocalTime.parse(end)).atZone(zone).toInstant() } catch (_: Exception) { null }
         fun startInstant(): Instant? = try { date.atTime(LocalTime.parse(start)).atZone(zone).toInstant() } catch (_: Exception) { null }
     }
+    internal fun hasSubstitutionSourceError(data: JSONObject?): Boolean {
+        val sources = data?.optJSONArray("substitution_sources") ?: return false
+        return (0 until sources.length()).any { sources.optJSONObject(it)?.optBoolean("error") == true }
+    }
+
     fun lessons(data: JSONObject?, showSubstitutions: Boolean = true): List<Lesson> {
         val result = mutableListOf<Lesson>()
         val days = data?.optJSONArray("days") ?: return result
@@ -33,7 +38,7 @@ object WidgetModel {
                     }
                 } else resolved
                 val period = lesson.text("period")
-                val periods = Regex("\\d+").findAll(period).map { it.value.toInt() }.toList()
+                val periods = Regex("\\d+").findAll(period).mapNotNull { it.value.toIntOrNull() }.toList()
                 fun slotTime(periodNumber: Int?, field: String): String {
                     if (periodNumber == null || slots == null) return ""
                     for (i in 0 until slots.length()) {
@@ -52,7 +57,7 @@ object WidgetModel {
                     if (showSubstitutions) substitution?.text("kind", "") ?: "" else "")
             }
         }
-        return result.sortedWith(compareBy<Lesson> { it.date }.thenBy { it.start.ifEmpty { "99:99" } }.thenBy { Regex("\\d+").find(it.period)?.value?.toInt() ?: 999 })
+        return result.sortedWith(compareBy<Lesson> { it.date }.thenBy { it.start.ifEmpty { "99:99" } }.thenBy { Regex("\\d+").find(it.period)?.value?.toIntOrNull() ?: 999 })
     }
     fun next(lessons: List<Lesson>, now: Instant): Lesson? {
         val today = now.atZone(zone).toLocalDate()

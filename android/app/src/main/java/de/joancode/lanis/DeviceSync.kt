@@ -35,6 +35,9 @@ object DeviceSync {
         .callTimeout(30, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
     private val json = "application/json; charset=utf-8".toMediaType()
     private const val PERIODIC = "lanis-background-sync"
+    private const val SYNC_NOW = "lanis-sync-now"
+    private const val FORCE_SYNC_NOW = "lanis-force-sync-now"
+    internal const val FORCE_TIMETABLE_REFRESH = "forceTimetableRefresh"
 
     fun validBackend(value: String): Boolean = try {
         val uri = URI(value)
@@ -74,6 +77,10 @@ object DeviceSync {
         }
     }
 
+    @Volatile private var refreshing: Session? = null
+
+    internal fun isRefreshing(state: JSONObject): Boolean = refreshing?.owns(state) == true
+
     private class SessionChanged : Exception()
 
     private fun updateOwned(context: Context, owner: Session, update: (JSONObject) -> Boolean) {
@@ -108,14 +115,24 @@ object DeviceSync {
         return refreshed
     }
 
-    fun sync(context: Context): Boolean = synchronized(networkLock) sync@{
+    fun sync(
+        context: Context,
+        forceTimetableRefresh: Boolean = false,
+        retrying: Boolean = false
+    ): Boolean = synchronized(networkLock) sync@{
         val snapshot = NativeStore.read(context)
         var session = Session.read(snapshot) ?: return@sync true
+        val retryingIncompleteTimetable = retrying && snapshot.optString("syncError").isEmpty() &&
+            WidgetModel.hasSubstitutionSourceError(snapshot.optJSONObject("timetable"))
         val initialTimestamp = snapshot.optLong("lastUpdated")
         val initialPreferences = snapshot.optJSONObject("widgetPreferences")?.toString()
+        refreshing = session
         try {
+            // Rendering the cached widget must not prevent fetching its replacement.
+            runCatching { Widgets.renderAll(context) }
             session = accessToken(context, session)
-            val path = "/stundenplan/view?view_mode=rolling&plan_mode=personal"
+            val path = "/stundenplan/view?view_mode=rolling&plan_mode=personal" +
+                if (forceTimetableRefresh) "&refresh=true" else ""
             val data = try { request(session.backend, path, session.access) }
             catch (error: SyncFailure) {
                 if (error.status != 401) throw error
@@ -123,11 +140,17 @@ object DeviceSync {
                 request(session.backend, path, session.access)
             }
             if (!data.optBoolean("success") || data.optJSONArray("days") == null) throw SyncFailure()
+            var sourceError = WidgetModel.hasSubstitutionSourceError(data)
             updateOwned(context, session) { current ->
-                if (current.optLong("lastUpdated") != initialTimestamp) return@updateOwned false
+                if (current.optLong("lastUpdated") != initialTimestamp) {
+                    sourceError = WidgetModel.hasSubstitutionSourceError(current.optJSONObject("timetable"))
+                    return@updateOwned false
+                }
                 current.put("timetable", data).put("lastUpdated", System.currentTimeMillis()).put("syncError", "")
                 true
             }
+            refreshing = null
+            runCatching { Widgets.renderAll(context) }
             // Settings and push failures must leave the cached timetable available.
             val preferences = runCatching { request(session.backend, "/settings/preferences", session.access) }.getOrNull()
             if (preferences != null) updateOwned(context, session) { current ->
@@ -138,11 +161,15 @@ object DeviceSync {
             if (!session.owns(push)) throw SessionChanged()
             val fcmToken = push.optString("fcmToken")
             val binding = push.optString("pushBinding")
-            if (push.optBoolean("notificationsEnabled") && fcmToken.isNotEmpty() && binding.isNotEmpty()) {
+            val registeredToken = push.optString("registeredToken")
+            // A timetable retry need not replay a successful registration for the same token.
+            val alreadyRegistered = retryingIncompleteTimetable && registeredToken == fcmToken &&
+                push.optString("pushError").isEmpty()
+            if (push.optBoolean("notificationsEnabled") && fcmToken.isNotEmpty() && binding.isNotEmpty() && !alreadyRegistered) {
                 val registration = runCatching {
                     request(session.backend, "/notifications/android", session.access,
                         JSONObject().put("token", fcmToken).put("binding", binding)
-                            .put("previous_token", push.optString("registeredToken").ifEmpty { null }), "POST")
+                            .put("previous_token", registeredToken.ifEmpty { null }), "POST")
                 }
                 updateOwned(context, session) { current ->
                     if (current.optString("pushBinding") != binding) return@updateOwned false
@@ -155,8 +182,7 @@ object DeviceSync {
             synchronized(NativeStore.lock) {
                 if (session.owns(NativeStore.read(context))) WidgetTickWorker.schedule(context)
             }
-            Widgets.updateAll(context)
-            true
+            !sourceError
         } catch (_: SessionChanged) {
             true
         } catch (error: Exception) {
@@ -178,8 +204,10 @@ object DeviceSync {
                     NativeStore.write(context, current)
                 }
             }
-            Widgets.updateAll(context)
-            false
+            invalidSession // An invalid session needs sign-in before another sync.
+        } finally {
+            refreshing = null
+            runCatching { Widgets.updateAll(context) }
         }
     }
 
@@ -206,22 +234,36 @@ object DeviceSync {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, periodic)
     }
-    fun enqueue(context: Context) {
+    fun enqueue(context: Context, forceTimetableRefresh: Boolean = false) {
         val request = OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setInputData(workDataOf(FORCE_TIMETABLE_REFRESH to forceTimetableRefresh))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
-        WorkManager.getInstance(context).enqueueUniqueWork("lanis-sync-now", ExistingWorkPolicy.KEEP, request)
+        // WorkManager coalesces each kind separately. The network lock serializes both.
+        val name = if (forceTimetableRefresh) FORCE_SYNC_NOW else SYNC_NOW
+        WorkManager.getInstance(context).enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, request)
     }
     fun cancel(context: Context) {
         LessonProgress.stop(context)
-        WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
-        WorkManager.getInstance(context).cancelUniqueWork("lanis-sync-now")
-        WorkManager.getInstance(context).cancelUniqueWork("lanis-widget-tick")
+        val workManager = WorkManager.getInstance(context)
+        workManager.cancelUniqueWork(PERIODIC)
+        workManager.cancelUniqueWork(SYNC_NOW)
+        workManager.cancelUniqueWork(FORCE_SYNC_NOW)
+        workManager.cancelUniqueWork("lanis-widget-tick")
     }
 }
 
 class SyncWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
-    override fun doWork(): Result = try {
-        if (DeviceSync.sync(applicationContext)) Result.success()
-        else if (runAttemptCount < 3) Result.retry() else Result.failure()
-    } catch (_: Exception) { if (runAttemptCount < 3) Result.retry() else Result.failure() }
+    override fun doWork(): Result {
+        val forceRefresh = inputData.getBoolean(DeviceSync.FORCE_TIMETABLE_REFRESH, false)
+        val synced = try {
+            DeviceSync.sync(applicationContext, forceRefresh, retrying = runAttemptCount > 0)
+        } catch (_: Exception) {
+            false
+        }
+        return when {
+            synced -> Result.success()
+            runAttemptCount < 3 -> Result.retry()
+            else -> Result.failure()
+        }
+    }
 }

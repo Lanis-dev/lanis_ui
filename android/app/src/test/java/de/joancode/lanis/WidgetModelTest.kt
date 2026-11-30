@@ -19,6 +19,12 @@ class WidgetModelTest {
         val lessons = WidgetModel.lessons(plan("""{"subject":"Mathe","period":1,"cancelled":true},{"subject":"Deutsch","period":2}"""))
         assertEquals("Deutsch", WidgetModel.next(lessons, Instant.parse("2026-10-16T05:00:00Z"))?.subject)
     }
+    @Test fun outOfRangePeriodInCachedTimetableDoesNotBreakRendering() {
+        val lessons = WidgetModel.lessons(plan("""{"subject":"Mathematik","period":"2147483648"},{"subject":"Deutsch","period":2}"""))
+        assertEquals(listOf("Deutsch", "Mathematik"), lessons.map { it.subject })
+        assertEquals("08:45", lessons.first().start)
+        assertEquals("", lessons.last().start)
+    }
     @Test fun doubleLessonUsesEndOfLastPeriod() {
         val lesson = WidgetModel.lessons(plan("""{"subject":"Mathe","period":"1–2"}""")).single()
         assertEquals("08:00", lesson.start)
@@ -39,6 +45,17 @@ class WidgetModelTest {
     @Test fun malformedDaysDoNotCrashRendering() {
         assertTrue(WidgetModel.lessons(JSONObject("""{"days":[null,{"date":"invalid","lessons":[]}]}""")).isEmpty())
         assertTrue(WidgetModel.lessons(null).isEmpty())
+    }
+
+    @Test fun aFailedSubstitutionSourceMakesAnOtherwiseSuccessfulTimetableIncomplete() {
+        val data = JSONObject("""{"success":true,"days":[],"substitution_sources":[
+            {"name":"Schulportal","error":false},{"name":"DSB","error":true}
+        ]}""")
+        assertTrue(WidgetModel.hasSubstitutionSourceError(data))
+        data.getJSONArray("substitution_sources").getJSONObject(1).put("error", false)
+        assertFalse(WidgetModel.hasSubstitutionSourceError(data))
+        data.remove("substitution_sources")
+        assertFalse(WidgetModel.hasSubstitutionSourceError(data))
     }
 
     private fun week() = JSONObject("""{"days":[

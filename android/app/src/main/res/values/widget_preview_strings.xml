@@ -1,0 +1,28 @@
+<resources>
+    <string name="widget_preview_date">Montag, 30. Nov.</string>
+    <string name="widget_preview_today">Heute</string>
+    <string name="widget_preview_math">Mathematik</string>
+    <string name="widget_preview_german">Deutsch</string>
+    <string name="widget_preview_english">Englisch</string>
+    <string name="widget_preview_cs">Informatik</string>
+    <string name="widget_preview_cs_cancelled"><strike>Informatik</strike></string>
+    <string name="widget_preview_now">Jetzt · WEB</string>
+    <string name="widget_preview_room_change">Raum geändert</string>
+    <string name="widget_preview_room_change_kind">Raumwechsel</string>
+    <string name="widget_preview_room_change_value">A204 → B112</string>
+    <string name="widget_preview_cancelled">Entfällt</string>
+    <string name="widget_preview_count">2 Änderungen</string>
+    <string name="widget_preview_more">+1 weiterer im Plan</string>
+    <string name="widget_preview_first_time">08:00\n08:45</string>
+    <string name="widget_preview_second_time">08:45\n09:30</string>
+    <string name="widget_preview_third_time">09:50\n10:35</string>
+    <string name="widget_preview_fourth_time">10:35\n11:20</string>
+    <string name="widget_preview_room_1">A105</string>
+    <string name="widget_preview_room_2">B112</string>
+    <string name="widget_preview_room_3">A207</string>
+    <string name="widget_preview_room_4">—</string>
+    <string name="widget_preview_english_teacher">KLE</string>
+    <string name="widget_preview_change_1_time">08:45</string>
+    <string name="widget_preview_change_2_time">10:35</string>
+    <string name="widget_preview_cs_time">10:35–11:20</string>
+</resources>

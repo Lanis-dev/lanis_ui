@@ -23,7 +23,14 @@ object Widgets {
     // Keep the old provider alive for already-placed widgets; it renders the timetable now.
     private val providers = listOf(NextLessonWidget::class.java, TodayWidget::class.java, ChangesWidget::class.java)
     fun updateAll(context: Context) {
-        LessonProgress.update(context)
+        try {
+            LessonProgress.update(context)
+        } finally {
+            renderAll(context)
+        }
+    }
+
+    internal fun renderAll(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
         for (provider in providers) for (id in manager.getAppWidgetIds(ComponentName(context, provider))) update(context, manager, id, provider)
     }
@@ -48,10 +55,13 @@ object Widgets {
             ?.optString("auth_refresh_token")?.ifBlank { null }
         val sessionOwner = owner(state)
         val locked = AppLock.enabled(context)
+        val refreshing = DeviceSync.isRefreshing(state)
         fun publish(views: RemoteViews) = synchronized(NativeStore.lock) {
             val current = runCatching { NativeStore.read(context) }.getOrNull()
             if (owner(current) == sessionOwner && current?.optString("backend").orEmpty() == state.optString("backend")
-                && AppLock.enabled(context) == locked) {
+                && (current?.optLong("lastUpdated") ?: 0L) == state.optLong("lastUpdated")
+                && current?.optString("syncError").orEmpty() == state.optString("syncError")
+                && (current?.let(DeviceSync::isRefreshing) == true) == refreshing && AppLock.enabled(context) == locked) {
                 manager.updateAppWidget(id, views)
             }
         }
@@ -71,10 +81,8 @@ object Widgets {
         views.setTextColor(R.id.widget_headline, foreground)
         views.setTextColor(R.id.widget_detail, muted)
         views.setTextColor(R.id.widget_empty, foreground)
-        views.setTextColor(R.id.widget_notice, brand)
         views.setTextColor(R.id.widget_more, muted)
         views.setTextColor(R.id.widget_count, brand)
-        views.setInt(R.id.widget_refresh, "setColorFilter", muted)
         views.setOnClickPendingIntent(R.id.widget_root, open(context, id))
         views.setOnClickPendingIntent(R.id.widget_refresh, PendingIntent.getBroadcast(context, id,
             Intent(context, provider).setAction("de.joancode.lanis.REFRESH"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
@@ -86,17 +94,32 @@ object Widgets {
         val data = state.optJSONObject("timetable")
         val lessons = WidgetModel.lessons(data, changes || preferences?.optBoolean("showSubstitutions", true) != false)
         val date = if (changes) WidgetModel.changesDay(data, lessons, now) else WidgetModel.schoolDay(lessons, now)
-        val sourceError = data?.optJSONArray("substitution_sources")?.let { sources ->
-            (0 until sources.length()).any { sources.optJSONObject(it)?.optBoolean("error") == true }
-        } ?: false
-        val unavailable = state.optString("syncError").isNotEmpty() || sourceError
+        val unavailable = state.optString("syncError").isNotEmpty() || WidgetModel.hasSubstitutionSourceError(data)
+        val refreshIcon = when {
+            refreshing && unavailable -> R.drawable.ic_refresh_warning_badge
+            refreshing -> 0
+            unavailable -> R.drawable.ic_refresh_warning
+            else -> R.drawable.ic_refresh
+        }
+        val refreshLabel = when {
+            refreshing && unavailable -> R.string.widget_refresh_retrying
+            refreshing -> R.string.widget_refresh_loading
+            unavailable -> R.string.widget_refresh_warning
+            else -> R.string.widget_refresh
+        }
+        val warningColor = readable(Color.parseColor(if (dark) "#FBBF24" else "#92400E"), surface)
+        views.setImageViewResource(R.id.widget_refresh, refreshIcon)
+        views.setContentDescription(R.id.widget_refresh, context.getString(refreshLabel))
+        views.setInt(R.id.widget_refresh, "setColorFilter", if (unavailable) warningColor else muted)
+        views.setViewVisibility(R.id.widget_refresh_progress, if (refreshing) View.VISIBLE else View.GONE)
+        views.setInt(R.id.widget_changes_warning, "setColorFilter", warningColor)
+        views.setViewVisibility(R.id.widget_changes_warning,
+            if (changes && signedIn && !locked && unavailable) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.widget_count, View.GONE)
         views.setViewVisibility(R.id.widget_detail, View.GONE)
         views.setViewVisibility(R.id.widget_empty, View.GONE)
         views.setViewVisibility(R.id.widget_more, View.GONE)
-        views.setViewVisibility(R.id.widget_notice, if (unavailable) View.VISIBLE else View.GONE)
-        views.setTextViewText(R.id.widget_notice, "Aktualisierung nicht möglich · Neuere Änderungen können fehlen.")
-        views.setViewVisibility(R.id.widget_refresh, if (signedIn && !changes) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.widget_refresh_control, if (signedIn && !changes) View.VISIBLE else View.GONE)
         fun message(title: String, detail: String) {
             views.setTextViewText(R.id.widget_headline, title)
             views.setTextViewText(R.id.widget_detail, detail)
@@ -105,18 +128,20 @@ object Widgets {
         when {
             locked -> {
                 message("LANIS gesperrt", "Zum Entsperren tippen")
-                views.setViewVisibility(R.id.widget_refresh, View.GONE)
-                views.setViewVisibility(R.id.widget_notice, View.GONE)
+                views.setViewVisibility(R.id.widget_refresh_control, View.GONE)
             }
             !signedIn -> {
                 message("Noch nicht angemeldet", "Zum Anmelden tippen")
-                views.setViewVisibility(R.id.widget_notice, View.GONE)
             }
             widgetHeight < 170 -> {
-                views.setViewVisibility(R.id.widget_refresh, View.GONE)
+                views.setViewVisibility(R.id.widget_refresh_control, View.GONE)
                 message("Widget vergrößern", "Für den Stundenplan mehr Höhe wählen.")
             }
-            data == null -> message("Stundenplan wird geladen", "Zum Öffnen tippen oder aktualisieren.")
+            data == null -> if (unavailable) {
+                message("Stundenplan nicht verfügbar", "Zum Öffnen tippen oder aktualisieren.")
+            } else {
+                message("Stundenplan wird geladen", "Zum Öffnen tippen oder aktualisieren.")
+            }
             date == null -> message("Kein weiterer Schultag", "Im gespeicherten Plan ist kein weiterer Unterricht eingetragen.")
             else -> {
                 val selected = lessons.filter { it.date == date }
@@ -127,12 +152,11 @@ object Widgets {
                 val rowHeight = (if (changes) 118 else 60) * fontScale
                 val totalRows = if (changes) count else selected.size
                 val headerHeight = 88 * fontScale
-                val warningHeight = if (unavailable) 48 * fontScale else 0f
-                val overflowHeight = if (totalRows * rowHeight + warningHeight > widgetHeight - headerHeight) 24 * fontScale else 0f
-                val available = widgetHeight - headerHeight - overflowHeight - warningHeight
+                val overflowHeight = if (totalRows * rowHeight > widgetHeight - headerHeight) 24 * fontScale else 0f
+                val available = widgetHeight - headerHeight - overflowHeight
                 val maxRows = (available / rowHeight).toInt().coerceIn(0, 10)
                 if (maxRows == 0 && totalRows > 0) {
-                    views.setViewVisibility(R.id.widget_refresh, View.GONE)
+                    views.setViewVisibility(R.id.widget_refresh_control, View.GONE)
                     message("Widget vergrößern", "Für deine Schriftgröße wird mehr Höhe benötigt.")
                     publish(views)
                     return
@@ -230,7 +254,7 @@ open class LanisWidgetProvider : AppWidgetProvider() {
     }
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
-        if (intent.action == "de.joancode.lanis.REFRESH") DeviceSync.enqueue(context)
+        if (intent.action == "de.joancode.lanis.REFRESH") DeviceSync.enqueue(context, forceTimetableRefresh = true)
         if (intent.action == Intent.ACTION_CONFIGURATION_CHANGED) Widgets.updateAll(context)
     }
 }
