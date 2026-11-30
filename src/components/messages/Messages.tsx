@@ -612,8 +612,8 @@ const Messages: React.FC = () => {
             event.preventDefault();
             void sendMessage();
           }}>
-            <header className="shrink-0 border-b border-surface-100 bg-white px-4 py-3 dark:border-surface-800 dark:bg-surface-900">
-              <div className="flex items-center gap-2 sm:gap-3">
+            <header className="shrink-0 border-b border-surface-100 bg-white px-4 py-3 dark:border-surface-800 dark:bg-surface-900 sm:px-6">
+              <div className="mx-auto flex max-w-3xl items-center gap-2 sm:gap-3">
                 <button
                   type="button"
                   aria-label="Entwurf verwerfen"
@@ -630,7 +630,7 @@ const Messages: React.FC = () => {
                   {isSending ? 'Wird gesendet …' : 'Senden'}
                 </button>
               </div>
-              {composeError && <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">{composeError}</p>}
+              {composeError && <p role="alert" className="mx-auto mt-2 max-w-3xl text-sm text-red-600 dark:text-red-400">{composeError}</p>}
             </header>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6 sm:py-6">
