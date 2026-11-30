@@ -23,8 +23,11 @@ object Widgets {
     // Keep the old provider alive for already-placed widgets; it renders the timetable now.
     private val providers = listOf(NextLessonWidget::class.java, TodayWidget::class.java, ChangesWidget::class.java)
     fun updateAll(context: Context) {
-        LessonProgress.update(context)
-        renderAll(context)
+        try {
+            LessonProgress.update(context)
+        } finally {
+            renderAll(context)
+        }
     }
 
     internal fun renderAll(context: Context) {

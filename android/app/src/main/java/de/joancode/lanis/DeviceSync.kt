@@ -115,9 +115,15 @@ object DeviceSync {
         return refreshed
     }
 
-    fun sync(context: Context, forceTimetableRefresh: Boolean = false): Boolean = synchronized(networkLock) sync@{
+    fun sync(
+        context: Context,
+        forceTimetableRefresh: Boolean = false,
+        retrying: Boolean = false
+    ): Boolean = synchronized(networkLock) sync@{
         val snapshot = NativeStore.read(context)
         var session = Session.read(snapshot) ?: return@sync true
+        val retryingIncompleteTimetable = retrying && snapshot.optString("syncError").isEmpty() &&
+            WidgetModel.hasSubstitutionSourceError(snapshot.optJSONObject("timetable"))
         val initialTimestamp = snapshot.optLong("lastUpdated")
         val initialPreferences = snapshot.optJSONObject("widgetPreferences")?.toString()
         refreshing = session
@@ -155,11 +161,15 @@ object DeviceSync {
             if (!session.owns(push)) throw SessionChanged()
             val fcmToken = push.optString("fcmToken")
             val binding = push.optString("pushBinding")
-            if (push.optBoolean("notificationsEnabled") && fcmToken.isNotEmpty() && binding.isNotEmpty()) {
+            val registeredToken = push.optString("registeredToken")
+            // A timetable retry need not replay a successful registration for the same token.
+            val alreadyRegistered = retryingIncompleteTimetable && registeredToken == fcmToken &&
+                push.optString("pushError").isEmpty()
+            if (push.optBoolean("notificationsEnabled") && fcmToken.isNotEmpty() && binding.isNotEmpty() && !alreadyRegistered) {
                 val registration = runCatching {
                     request(session.backend, "/notifications/android", session.access,
                         JSONObject().put("token", fcmToken).put("binding", binding)
-                            .put("previous_token", push.optString("registeredToken").ifEmpty { null }), "POST")
+                            .put("previous_token", registeredToken.ifEmpty { null }), "POST")
                 }
                 updateOwned(context, session) { current ->
                     if (current.optString("pushBinding") != binding) return@updateOwned false
@@ -246,7 +256,7 @@ class SyncWorker(context: Context, params: WorkerParameters) : Worker(context, p
     override fun doWork(): Result {
         val forceRefresh = inputData.getBoolean(DeviceSync.FORCE_TIMETABLE_REFRESH, false)
         val synced = try {
-            DeviceSync.sync(applicationContext, forceRefresh)
+            DeviceSync.sync(applicationContext, forceRefresh, retrying = runAttemptCount > 0)
         } catch (_: Exception) {
             false
         }
