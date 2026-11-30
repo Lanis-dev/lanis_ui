@@ -109,6 +109,9 @@ object Widgets {
         views.setContentDescription(R.id.widget_refresh, context.getString(refreshLabel))
         views.setInt(R.id.widget_refresh, "setColorFilter", if (unavailable) warningColor else muted)
         views.setViewVisibility(R.id.widget_refresh_progress, if (refreshing) View.VISIBLE else View.GONE)
+        views.setInt(R.id.widget_changes_warning, "setColorFilter", warningColor)
+        views.setViewVisibility(R.id.widget_changes_warning,
+            if (changes && signedIn && !locked && unavailable) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.widget_count, View.GONE)
         views.setViewVisibility(R.id.widget_detail, View.GONE)
         views.setViewVisibility(R.id.widget_empty, View.GONE)

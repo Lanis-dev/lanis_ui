@@ -35,6 +35,8 @@ object DeviceSync {
         .callTimeout(30, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
     private val json = "application/json; charset=utf-8".toMediaType()
     private const val PERIODIC = "lanis-background-sync"
+    private const val SYNC_NOW = "lanis-sync-now"
+    private const val FORCE_SYNC_NOW = "lanis-force-sync-now"
     internal const val FORCE_TIMETABLE_REFRESH = "forceTimetableRefresh"
 
     fun validBackend(value: String): Boolean = try {
@@ -120,7 +122,8 @@ object DeviceSync {
         val initialPreferences = snapshot.optJSONObject("widgetPreferences")?.toString()
         refreshing = session
         try {
-            Widgets.renderAll(context)
+            // Rendering the cached widget must not prevent fetching its replacement.
+            runCatching { Widgets.renderAll(context) }
             session = accessToken(context, session)
             val path = "/stundenplan/view?view_mode=rolling&plan_mode=personal" +
                 if (forceTimetableRefresh) "&refresh=true" else ""
@@ -141,7 +144,7 @@ object DeviceSync {
                 true
             }
             refreshing = null
-            Widgets.renderAll(context)
+            runCatching { Widgets.renderAll(context) }
             // Settings and push failures must leave the cached timetable available.
             val preferences = runCatching { request(session.backend, "/settings/preferences", session.access) }.getOrNull()
             if (preferences != null) updateOwned(context, session) { current ->
@@ -194,7 +197,7 @@ object DeviceSync {
             invalidSession // An invalid session needs sign-in before another sync.
         } finally {
             refreshing = null
-            Widgets.updateAll(context)
+            runCatching { Widgets.updateAll(context) }
         }
     }
 
@@ -225,13 +228,17 @@ object DeviceSync {
         val request = OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setInputData(workDataOf(FORCE_TIMETABLE_REFRESH to forceTimetableRefresh))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
-        WorkManager.getInstance(context).enqueueUniqueWork("lanis-sync-now", ExistingWorkPolicy.KEEP, request)
+        // WorkManager coalesces each kind separately. The network lock serializes both.
+        val name = if (forceTimetableRefresh) FORCE_SYNC_NOW else SYNC_NOW
+        WorkManager.getInstance(context).enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, request)
     }
     fun cancel(context: Context) {
         LessonProgress.stop(context)
-        WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
-        WorkManager.getInstance(context).cancelUniqueWork("lanis-sync-now")
-        WorkManager.getInstance(context).cancelUniqueWork("lanis-widget-tick")
+        val workManager = WorkManager.getInstance(context)
+        workManager.cancelUniqueWork(PERIODIC)
+        workManager.cancelUniqueWork(SYNC_NOW)
+        workManager.cancelUniqueWork(FORCE_SYNC_NOW)
+        workManager.cancelUniqueWork("lanis-widget-tick")
     }
 }
 

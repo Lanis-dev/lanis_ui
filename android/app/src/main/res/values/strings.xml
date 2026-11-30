@@ -8,6 +8,7 @@
     <string name="widget_next_description">Dein nächster Unterricht mit Raum und Uhrzeit.</string>
     <string name="widget_today_description">Dein Stundenplan mit Ausfällen und Änderungen. Nach Schulschluss erscheint der nächste Schultag.</string>
     <string name="widget_changes_description">Änderungen und Hinweise aus deinem persönlichen Stundenplan.</string>
+    <string name="widget_changes_warning">Neuere Änderungen können fehlen.</string>
     <string name="widget_refresh">Stundenplan aktualisieren</string>
     <string name="widget_refresh_loading">Stundenplan wird aktualisiert</string>
     <string name="widget_refresh_retrying">Stundenplan wird erneut aktualisiert</string>
