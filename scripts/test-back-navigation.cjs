@@ -57,13 +57,24 @@ const puppeteer = require('puppeteer-core');
         if (mobile) await page.click(paneBack);
         else await page.goBack();
       };
+      const expectConversationAtBottom = async () => {
+        await page.waitForFunction(() => {
+          const history = document.querySelector('main article')?.closest('.overflow-y-auto');
+          if (!history) return false;
+          const bottom = history.scrollHeight - history.clientHeight;
+          return bottom > 0 && Math.abs(bottom - history.scrollTop) <= 1;
+        });
+      };
       await open('/demo/messages');
+      await page.addStyleTag({ content: 'main article { min-height: 550px; }' });
       await follow('/demo/messages/uq-1');
-      await page.waitForSelector('article');
+      await expectConversationAtBottom();
+      await page.$eval('main article', article => { article.closest('.overflow-y-auto').scrollTop = 0; });
       await page.goBack();
       await expectPath('/demo/messages');
       await page.goForward();
       await expectPath('/demo/messages/uq-1');
+      await expectConversationAtBottom();
       await messageBack();
       await expectPath('/demo/messages');
       await follow('/demo/messages/draft');

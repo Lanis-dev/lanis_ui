@@ -44,6 +44,9 @@ const htmlToText = (value: unknown): string => {
 
 const displayName = (value: unknown, fallback = ''): string => htmlToText(value) || fallback;
 
+const isHistoryAtBottom = (history: HTMLDivElement) =>
+  history.scrollHeight - history.clientHeight - history.scrollTop <= 1;
+
 const formatInboxDate = (value: string) => {
   const date = parseISO(value);
   if (!isValid(date)) return value;
@@ -134,6 +137,7 @@ const Messages: React.FC = () => {
   const replyComposer = useRef<HTMLDivElement>(null);
   const replyPill = useRef<HTMLDivElement>(null);
   const messageHistory = useRef<HTMLDivElement>(null);
+  const followHistory = useRef(true);
 
   useLayoutEffect(() => {
     const composer = replyComposer.current;
@@ -141,8 +145,9 @@ const Messages: React.FC = () => {
     const pill = replyPill.current;
     if (!composer || !history || !pill) return;
 
+    followHistory.current = true;
     const reserveComposerSpace = () => {
-      const wasAtBottom = history.scrollHeight - history.clientHeight - history.scrollTop <= 1;
+      const wasAtBottom = isHistoryAtBottom(history);
       const pillBounds = pill.getBoundingClientRect();
       const bottomInset = composer.offsetHeight - pillBounds.height / 2;
       history.style.setProperty('--reply-history-inset', `${bottomInset}px`);
@@ -156,6 +161,11 @@ const Messages: React.FC = () => {
     observer.observe(pill);
     return () => observer.disconnect();
   }, [selectedConversation, isConversationLoading, conversationError]);
+
+  useLayoutEffect(() => {
+    const history = messageHistory.current;
+    if (history && followHistory.current) history.scrollTop = history.scrollHeight;
+  }, [selectedConversation, isConversationLoading, conversationError, savedConversation]);
 
   const USERNAME_CACHE_KEY = 'username_cache';
   const USERNAME_CACHE_TTL = 365 * 24 * 60 * 60 * 1000;
@@ -787,6 +797,7 @@ const Messages: React.FC = () => {
               <div className="relative min-h-0 flex-1">
               <div
                 ref={messageHistory}
+                onScroll={event => { followHistory.current = isHistoryAtBottom(event.currentTarget); }}
                 className="absolute inset-x-0 top-0 bottom-[var(--reply-history-inset,30px)] overflow-y-auto px-4 pt-4 pb-[calc(var(--reply-history-overlap,22px)+1rem)] sm:px-6"
               >
                 <div className="mx-auto max-w-3xl space-y-3">
