@@ -12,7 +12,7 @@ export function recipientSearchLabels(name: string, type?: string, username?: st
       && !normalizedTitle.endsWith(`(${normalizedShortName})`);
     return {
       title: showShortName ? `${title} (${shortName})` : title,
-      subtitle: 'Lehrer',
+      subtitle: 'Lehrkraft',
     };
   }
 
