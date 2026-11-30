@@ -35,6 +35,7 @@ object DeviceSync {
         .callTimeout(30, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build()
     private val json = "application/json; charset=utf-8".toMediaType()
     private const val PERIODIC = "lanis-background-sync"
+    internal const val FORCE_TIMETABLE_REFRESH = "forceTimetableRefresh"
 
     fun validBackend(value: String): Boolean = try {
         val uri = URI(value)
@@ -74,6 +75,10 @@ object DeviceSync {
         }
     }
 
+    @Volatile private var refreshing: Session? = null
+
+    internal fun isRefreshing(state: JSONObject): Boolean = refreshing?.owns(state) == true
+
     private class SessionChanged : Exception()
 
     private fun updateOwned(context: Context, owner: Session, update: (JSONObject) -> Boolean) {
@@ -108,14 +113,17 @@ object DeviceSync {
         return refreshed
     }
 
-    fun sync(context: Context): Boolean = synchronized(networkLock) sync@{
+    fun sync(context: Context, forceTimetableRefresh: Boolean = false): Boolean = synchronized(networkLock) sync@{
         val snapshot = NativeStore.read(context)
         var session = Session.read(snapshot) ?: return@sync true
         val initialTimestamp = snapshot.optLong("lastUpdated")
         val initialPreferences = snapshot.optJSONObject("widgetPreferences")?.toString()
+        refreshing = session
         try {
+            Widgets.renderAll(context)
             session = accessToken(context, session)
-            val path = "/stundenplan/view?view_mode=rolling&plan_mode=personal"
+            val path = "/stundenplan/view?view_mode=rolling&plan_mode=personal" +
+                if (forceTimetableRefresh) "&refresh=true" else ""
             val data = try { request(session.backend, path, session.access) }
             catch (error: SyncFailure) {
                 if (error.status != 401) throw error
@@ -123,11 +131,17 @@ object DeviceSync {
                 request(session.backend, path, session.access)
             }
             if (!data.optBoolean("success") || data.optJSONArray("days") == null) throw SyncFailure()
+            var sourceError = WidgetModel.hasSubstitutionSourceError(data)
             updateOwned(context, session) { current ->
-                if (current.optLong("lastUpdated") != initialTimestamp) return@updateOwned false
+                if (current.optLong("lastUpdated") != initialTimestamp) {
+                    sourceError = WidgetModel.hasSubstitutionSourceError(current.optJSONObject("timetable"))
+                    return@updateOwned false
+                }
                 current.put("timetable", data).put("lastUpdated", System.currentTimeMillis()).put("syncError", "")
                 true
             }
+            refreshing = null
+            Widgets.renderAll(context)
             // Settings and push failures must leave the cached timetable available.
             val preferences = runCatching { request(session.backend, "/settings/preferences", session.access) }.getOrNull()
             if (preferences != null) updateOwned(context, session) { current ->
@@ -155,8 +169,7 @@ object DeviceSync {
             synchronized(NativeStore.lock) {
                 if (session.owns(NativeStore.read(context))) WidgetTickWorker.schedule(context)
             }
-            Widgets.updateAll(context)
-            true
+            !sourceError
         } catch (_: SessionChanged) {
             true
         } catch (error: Exception) {
@@ -178,8 +191,10 @@ object DeviceSync {
                     NativeStore.write(context, current)
                 }
             }
+            invalidSession // An invalid session needs sign-in before another sync.
+        } finally {
+            refreshing = null
             Widgets.updateAll(context)
-            false
         }
     }
 
@@ -206,8 +221,9 @@ object DeviceSync {
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
         WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, periodic)
     }
-    fun enqueue(context: Context) {
+    fun enqueue(context: Context, forceTimetableRefresh: Boolean = false) {
         val request = OneTimeWorkRequestBuilder<SyncWorker>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+            .setInputData(workDataOf(FORCE_TIMETABLE_REFRESH to forceTimetableRefresh))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS).build()
         WorkManager.getInstance(context).enqueueUniqueWork("lanis-sync-now", ExistingWorkPolicy.KEEP, request)
     }
@@ -220,8 +236,17 @@ object DeviceSync {
 }
 
 class SyncWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
-    override fun doWork(): Result = try {
-        if (DeviceSync.sync(applicationContext)) Result.success()
-        else if (runAttemptCount < 3) Result.retry() else Result.failure()
-    } catch (_: Exception) { if (runAttemptCount < 3) Result.retry() else Result.failure() }
+    override fun doWork(): Result {
+        val forceRefresh = inputData.getBoolean(DeviceSync.FORCE_TIMETABLE_REFRESH, false)
+        val synced = try {
+            DeviceSync.sync(applicationContext, forceRefresh)
+        } catch (_: Exception) {
+            false
+        }
+        return when {
+            synced -> Result.success()
+            runAttemptCount < 3 -> Result.retry()
+            else -> Result.failure()
+        }
+    }
 }

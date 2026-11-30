@@ -14,6 +14,11 @@ object WidgetModel {
         fun endInstant(): Instant? = try { date.atTime(LocalTime.parse(end)).atZone(zone).toInstant() } catch (_: Exception) { null }
         fun startInstant(): Instant? = try { date.atTime(LocalTime.parse(start)).atZone(zone).toInstant() } catch (_: Exception) { null }
     }
+    internal fun hasSubstitutionSourceError(data: JSONObject?): Boolean {
+        val sources = data?.optJSONArray("substitution_sources") ?: return false
+        return (0 until sources.length()).any { sources.optJSONObject(it)?.optBoolean("error") == true }
+    }
+
     fun lessons(data: JSONObject?, showSubstitutions: Boolean = true): List<Lesson> {
         val result = mutableListOf<Lesson>()
         val days = data?.optJSONArray("days") ?: return result

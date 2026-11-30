@@ -9,6 +9,9 @@
     <string name="widget_today_description">Dein Stundenplan mit Ausfällen und Änderungen. Nach Schulschluss erscheint der nächste Schultag.</string>
     <string name="widget_changes_description">Änderungen und Hinweise aus deinem persönlichen Stundenplan.</string>
     <string name="widget_refresh">Stundenplan aktualisieren</string>
+    <string name="widget_refresh_loading">Stundenplan wird aktualisiert</string>
+    <string name="widget_refresh_retrying">Stundenplan wird erneut aktualisiert</string>
+    <string name="widget_refresh_warning">Aktualisierung unvollständig. Zum Wiederholen tippen.</string>
     <string name="widget_welcome">Dein Schultag beginnt hier.</string>
     <string name="widget_sign_in">Zum Anmelden tippen</string>
 </resources>

@@ -1,0 +1,8 @@
+<resources>
+    <color name="widget_preview_surface">#171717</color>
+    <color name="widget_preview_text">#f5f5f5</color>
+    <color name="widget_preview_muted">#a3a3a3</color>
+    <color name="widget_preview_line">#262626</color>
+    <color name="widget_preview_accent">#fa9dac</color>
+    <color name="widget_preview_highlight">#360e15</color>
+</resources>

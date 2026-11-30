@@ -41,6 +41,17 @@ class WidgetModelTest {
         assertTrue(WidgetModel.lessons(null).isEmpty())
     }
 
+    @Test fun aFailedSubstitutionSourceMakesAnOtherwiseSuccessfulTimetableIncomplete() {
+        val data = JSONObject("""{"success":true,"days":[],"substitution_sources":[
+            {"name":"Schulportal","error":false},{"name":"DSB","error":true}
+        ]}""")
+        assertTrue(WidgetModel.hasSubstitutionSourceError(data))
+        data.getJSONArray("substitution_sources").getJSONObject(1).put("error", false)
+        assertFalse(WidgetModel.hasSubstitutionSourceError(data))
+        data.remove("substitution_sources")
+        assertFalse(WidgetModel.hasSubstitutionSourceError(data))
+    }
+
     private fun week() = JSONObject("""{"days":[
         {"date":"2026-11-13","lessons":[{"subject":"Mathe","period":1,"start_time":"08:00","end_time":"08:45"}]},
         {"date":"2026-11-14","lessons":[]},

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" style="@style/WidgetPreview">
+    <LinearLayout style="@style/WidgetPreviewRow">
+        <TextView style="@style/WidgetPreviewHeadline" android:text="@string/widget_preview_today" />
+        <TextView style="@style/WidgetPreviewDetail" android:text="@string/widget_preview_count" android:textColor="@color/widget_preview_accent" />
+    </LinearLayout>
+    <TextView style="@style/WidgetPreviewDetail" android:text="@string/widget_preview_date" android:layout_marginTop="5dp" android:layout_marginBottom="8dp" android:textSize="12sp" />
+    <LinearLayout style="@style/WidgetPreviewChange">
+        <LinearLayout style="@style/WidgetPreviewRow">
+            <TextView style="@style/WidgetPreviewSubject" android:text="@string/widget_preview_german" android:layout_width="0dp" android:layout_weight="1" />
+            <TextView style="@style/WidgetPreviewDetail" android:text="@string/widget_preview_change_1_time" android:layout_marginStart="8dp" android:textSize="12sp" />
+        </LinearLayout>
+        <TextView style="@style/WidgetPreviewDetail" android:text="@string/widget_preview_room_change_kind" android:layout_marginTop="4dp" />
+        <TextView style="@style/WidgetPreviewSubject" android:text="@string/widget_preview_room_change_value" android:layout_marginTop="7dp" android:textColor="@color/widget_preview_accent" />
+    </LinearLayout>
+    <ImageView style="@style/WidgetPreviewDivider" android:contentDescription="@null" />
+    <LinearLayout style="@style/WidgetPreviewChange">
+        <LinearLayout style="@style/WidgetPreviewRow">
+            <TextView style="@style/WidgetPreviewSubject" android:text="@string/widget_preview_cs" android:layout_width="0dp" android:layout_weight="1" />
+            <TextView style="@style/WidgetPreviewDetail" android:text="@string/widget_preview_change_2_time" android:layout_marginStart="8dp" android:textSize="12sp" />
+        </LinearLayout>
+        <TextView style="@style/WidgetPreviewSubject" android:text="@string/widget_preview_cancelled" android:layout_marginTop="7dp" android:textColor="@color/widget_preview_accent" />
+        <TextView style="@style/WidgetPreviewDetail" android:text="@string/widget_preview_cs_time" android:layout_marginTop="4dp" />
+    </LinearLayout>
+</LinearLayout>
