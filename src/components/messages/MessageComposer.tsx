@@ -142,7 +142,7 @@ export default function MessageComposer(props: ComposerProps) {
       <div
         ref={reply ? props.pillRef : undefined}
         className={reply
-          ? 'pointer-events-auto flex items-end gap-1 rounded-[1.5rem] bg-surface-100 px-1 text-sm text-surface-900 dark:bg-surface-800 dark:text-surface-100'
+          ? 'pointer-events-auto flex items-end gap-1 rounded-[1.5rem] bg-surface-100 px-1 text-sm text-surface-900 dark:bg-surface-800 dark:text-surface-100 has-[textarea:focus-visible:not(.opacity-0)]:outline has-[textarea:focus-visible:not(.opacity-0)]:outline-1 has-[textarea:focus-visible:not(.opacity-0)]:-outline-offset-1 has-[textarea:focus-visible:not(.opacity-0)]:outline-primary-500/60'
           : 'flex min-h-32 flex-1'}
       >
         {reply && (
@@ -210,7 +210,7 @@ export default function MessageComposer(props: ComposerProps) {
             rows={reply ? 1 : 5}
             className={clsx(
               reply
-                ? 'min-h-11 w-full max-h-36 resize-none bg-transparent py-3 leading-5 outline-none placeholder:text-surface-600 dark:placeholder:text-surface-400 [field-sizing:content] [vertical-align:top]'
+                ? 'min-h-11 w-full max-h-36 resize-none bg-transparent py-3 leading-5 !outline-none placeholder:text-surface-600 dark:placeholder:text-surface-400 [field-sizing:content] [vertical-align:top]'
                 : 'input peer absolute inset-0 h-full resize-none leading-relaxed',
               preview && 'pointer-events-none opacity-0',
               preview && reply && 'self-start [grid-area:1/1]',
