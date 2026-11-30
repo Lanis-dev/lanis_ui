@@ -700,7 +700,6 @@ const Settings: React.FC = () => {
     return () => { cancelled = true; };
   }, []);
 
-
   useEffect(() => {
     if (!savedCustomColor || localStorage.getItem(CUSTOM_THEME_COLOR_KEY) === savedCustomColor) return;
     const generation = captureAccountDataGeneration();
@@ -739,6 +738,7 @@ const Settings: React.FC = () => {
     && 'Notification' in window
     && 'serviceWorker' in navigator
     && 'PushManager' in window;
+  const notificationsActive = notificationPrefs.enabled && notificationBrowserReady;
   const notificationTypesSelected = notificationPrefs.messages_enabled
     || notificationPrefs.vertretungsplan_enabled;
 
@@ -970,7 +970,6 @@ const Settings: React.FC = () => {
   const handleNotificationsToggle = async () => {
     setNotificationError('');
     setNotificationMessage('');
-    const notificationsActive = notificationPrefs.enabled && notificationBrowserReady;
     if (!notificationsActive) {
       const activationPreferences = notificationTypesSelected
         ? notificationPrefs
@@ -1336,7 +1335,7 @@ const Settings: React.FC = () => {
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-start gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                {notificationPrefs.enabled && notificationBrowserReady ? (
+                {notificationsActive ? (
                   <BellAlertIcon className="h-5 w-5" />
                 ) : (
                   <BellIcon className="h-5 w-5" />
@@ -1351,7 +1350,7 @@ const Settings: React.FC = () => {
               </div>
             </div>
             <SettingsSwitch
-              checked={notificationPrefs.enabled && notificationBrowserReady}
+              checked={notificationsActive}
               onChange={handleNotificationsToggle}
               disabled={notificationsLoading || notificationsSaving || !notificationSettingsLoaded || !notificationConfigured || !pushSupported}
               label="Push-Benachrichtigungen"
@@ -1359,12 +1358,12 @@ const Settings: React.FC = () => {
           </div>
 
           <div className="mt-5 space-y-4 border-t border-surface-100 pt-5 dark:border-surface-800">
-            {isBrave && pushSupported && (
+            {isBrave && pushSupported && notificationConfigured && !notificationsLoading
+              && notificationPermission !== 'denied' && !notificationsActive && (
               <p className="rounded-xl bg-surface-50 p-3 text-xs text-surface-600 dark:bg-surface-800 dark:text-surface-300">
-                <strong>Brave:</strong> Push-Benachrichtigungen sind in Brave standardmäßig deaktiviert.
-                Aktiviere unter Einstellungen → Datenschutz und Sicherheit die Option
-                „Google-Dienste für Push-Nachrichten verwenden“. Starte Brave anschließend neu
-                und aktiviere die Benachrichtigungen hier erneut.
+                <strong>Brave:</strong> Web-Push benötigt die Option „Google-Dienste für Push-Nachrichten verwenden“
+                unter Einstellungen → Datenschutz und Sicherheit. Falls sie deaktiviert ist, schalte sie ein
+                und starte Brave neu. Aktiviere dann die Benachrichtigungen hier über den Schalter.
               </p>
             )}
             {!notificationConfigured && (
