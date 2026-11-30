@@ -506,14 +506,12 @@ const Messages: React.FC = () => {
         path="/messages"
         noindex
       />
-      <div className={`${hasDetail ? 'hidden lg:flex' : 'flex'} relative min-h-0 w-full lg:w-80 xl:w-1/3 border-r border-surface-100 dark:border-surface-800 flex-col bg-surface-50 dark:bg-surface-950 lg:bg-white lg:dark:bg-surface-900`}>
+      <div className={`${isDraft ? 'hidden' : hasDetail ? 'hidden lg:flex' : 'flex'} relative min-h-0 w-full lg:w-80 xl:w-1/3 border-r border-surface-100 dark:border-surface-800 flex-col bg-surface-50 dark:bg-surface-950 lg:bg-white lg:dark:bg-surface-900`}>
         <div className="shrink-0 md:shrink p-4 sm:p-6 lg:p-4 border-b border-surface-100 dark:border-surface-800">
           <div className="flex items-center justify-between mb-4">
-            {isDraft ? <h2 className="page-title">Nachrichten</h2> : <h1 className="page-title">Nachrichten</h1>}
+            <h1 className="page-title">Nachrichten</h1>
             <Link
               to={draftPath}
-              replace={isDraft}
-              aria-current={isDraft ? 'page' : undefined}
               className="btn btn-primary hidden h-9 px-3 text-xs md:inline-flex"
             >
               <PlusIcon className="h-4 w-4 mr-1.5" />
