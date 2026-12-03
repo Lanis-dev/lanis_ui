@@ -88,8 +88,9 @@ export default function NotificationSettings() {
         if (!isAndroid && config.configured && response.preferences.enabled) await refreshDevice(true);
         if (!active) return;
         setPrefs(response.preferences);
-        setConfigured(config.configured && (isAndroid ? Boolean(device?.pushConfigured) : 'public_key' in config && Boolean(config.public_key)));
-        if ('public_key' in config) setPublicKey(config.public_key);
+        const key = 'public_key' in config && typeof config.public_key === 'string' ? config.public_key : '';
+        setConfigured(config.configured && (isAndroid ? Boolean(device?.pushConfigured) : Boolean(key)));
+        setPublicKey(key);
       } catch {
         if (active) setError('Die Einstellungen konnten nicht geladen werden. Prüfe deine Verbindung.');
       } finally {
