@@ -6,6 +6,7 @@ import {
   AcademicCapIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
+  BellAlertIcon,
   BookOpenIcon,
   CalendarDaysIcon,
   CheckIcon,
@@ -20,8 +21,11 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { OnboardingStep, ThemeColor, ThemeMode, TimetableViewMode, UserPreferences, UserPreferencesPatch } from '../../types';
 import SEO from '../seo/SEO';
 import AppIcon from '../AppIcon';
+import NotificationSettings from '../settings/NotificationSettings';
 
-const baseSteps: Array<{ id: Exclude<OnboardingStep, 'complete'>; label: string }> = [
+type Step = { id: Exclude<OnboardingStep, 'complete'> | 'notifications'; label: string };
+
+const baseSteps: Step[] = [
   { id: 'welcome', label: 'Start' },
   { id: 'appearance', label: 'Aussehen' },
   { id: 'timetable', label: 'Stundenplan' },
@@ -52,9 +56,11 @@ const Onboarding: React.FC = () => {
   const destination = messagesReturnPath(location.state?.messagesReturnTo) || '/dashboard';
   const { user } = useAuth();
   // Keep the persisted guide ID compatible with onboarding already in progress.
-  const steps = user?.is_first_school_user === 'true'
-    ? [...baseSteps, { id: 'guide' as const, label: 'Deine Schule' }]
-    : baseSteps;
+  const steps: Step[] = [
+    ...baseSteps,
+    ...(user?.is_first_school_user === 'true' ? [{ id: 'guide' as const, label: 'Deine Schule' }] : []),
+    { id: 'notifications', label: 'Benachrichtigungen' },
+  ];
   const { preferences, updatePreferences, isLoading, syncError } = usePreferences();
   const { setThemeColor, setThemeMode } = useTheme();
   const resumeStepIndex = (step: OnboardingStep) => {
@@ -120,7 +126,9 @@ const Onboarding: React.FC = () => {
 
   const saveCurrentStep = (nextIndex: number) => {
     void capture('onboarding_step_completed', { step: activeStep.id });
-    const nextStep = steps[nextIndex]?.id || 'complete';
+    const nextStep = steps[nextIndex]?.id;
+    // In-progress onboarding uses the existing terminal checkpoint for the last screen.
+    const checkpoint = nextStep === 'notifications' ? 'complete' : nextStep;
     const patch: UserPreferencesPatch = activeStep.id === 'appearance'
       ? { appearance: { theme_mode: themeMode, ...(themeColor ? { theme_color: themeColor } : {}) } }
       : activeStep.id === 'timetable'
@@ -140,7 +148,7 @@ const Onboarding: React.FC = () => {
       onboarding: {
         version: CURRENT_ONBOARDING_VERSION,
         status: 'in_progress',
-        last_step: nextStep,
+        last_step: checkpoint,
       },
     });
     setStepIndex(nextIndex);
@@ -149,7 +157,9 @@ const Onboarding: React.FC = () => {
   const goBack = () => {
     if (stepIndex === 0) return;
     const previous = stepIndex - 1;
-    void updatePreferences({ onboarding: { last_step: steps[previous].id, status: 'in_progress' } });
+    const previousStep = steps[previous].id;
+    if (previousStep === 'notifications') return;
+    void updatePreferences({ onboarding: { last_step: previousStep, status: 'in_progress' } });
     setStepIndex(previous);
   };
 
@@ -311,6 +321,21 @@ const Onboarding: React.FC = () => {
             {activeStep.id === 'guide' && (
               <div className="max-w-2xl">
                 <StepHeading icon={AcademicCapIcon} eyebrow="Deine Schule" title="Du machst den Anfang." description="Du bist der erste Nutzer an deiner Schule. Deshalb läuft vielleicht noch nicht alles rund. Melde später Probleme und Feedback über „Feedback geben“ in der Seitenleiste." />
+              </div>
+            )}
+
+            {activeStep.id === 'notifications' && (
+              <div className="max-w-2xl sm:grid sm:max-w-none sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] sm:items-start sm:gap-8 min-[900px]:gap-16 xl:gap-24">
+                <StepHeading
+                  icon={BellAlertIcon}
+                  eyebrow="Benachrichtigungen"
+                  title="Was gibt’s Neues in der Schule?"
+                  description="Erhalte neue Schulportal-Nachrichten und Änderungen im Vertretungsplan auch bei geschlossener App. Wenn du sie aktivierst, fragt dein Gerät nach deiner Erlaubnis."
+                />
+                <div className="mt-7 space-y-3 sm:mt-0">
+                  <NotificationSettings />
+                  <p className="text-sm text-surface-500">Du kannst direkt zum Dashboard gehen und Benachrichtigungen später in den Einstellungen aktivieren.</p>
+                </div>
               </div>
             )}
 
