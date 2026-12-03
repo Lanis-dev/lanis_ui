@@ -1,11 +1,9 @@
 import BackButton from '../BackButton';
-import { TimeInput } from '../ui/TimeInput';
 import { ThemeColorPicker } from './ThemeColorPicker';
 import { authStorage, flushAuthStorage } from '../../platform/authStorage';
 import { saveBlob } from '../../platform/files';
 import AndroidSettings from '../android/AndroidSettings';
 import { androidPresentation } from '../../platform/native';
-import { capture } from '../../analytics/client';
 import { AnalyticsControls } from '../../analytics/Analytics';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -36,21 +34,18 @@ import {
   normalizeThemeColor,
   SECONDARY_THEME_COLOR_KEY,
 } from '../../utils/themeAssets';
-import { authAPI, notificationsAPI } from '../../services/api';
-import { NotificationPreferences, PushSubscriptionPayload } from '../../types';
+import { authAPI } from '../../services/api';
 import {
   ArrowDownTrayIcon,
   ArrowLeftIcon,
   ArrowPathIcon,
   Bars3Icon,
   BellAlertIcon,
-  BellIcon,
   CalendarDaysIcon,
   CheckIcon,
   ChevronRightIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  ClockIcon,
   DevicePhoneMobileIcon,
   EyeIcon,
   EyeSlashIcon,
@@ -66,6 +61,7 @@ import TimetableSettings from './TimetableSettings';
 import VertretungsplanSettings from './VertretungsplanSettings';
 import AgentsSettings from './AgentsSettings';
 import AndroidBeta from '../beta/AndroidBeta';
+import NotificationSettings from './NotificationSettings';
 import DashboardSettings from './DashboardSettings';
 import SettingsSwitch from './SettingsSwitch';
 import {
@@ -94,49 +90,6 @@ const secondaryThemeColors: { key: string; label: string; hex: ThemeColor }[] = 
   { key: 'green', label: 'Grün', hex: '#047857' },
 ];
 
-const defaultNotificationPreferences: NotificationPreferences = {
-  enabled: false,
-  messages_enabled: true,
-  vertretungsplan_enabled: false,
-  vertretungsplan_class_mode: 'own',
-  vertretungsplan_classes: [],
-  start_time: '07:00',
-  end_time: '21:00',
-  poll_interval_minutes: 15,
-  timezone: 'Europe/Berlin',
-  show_preview: true,
-};
-
-const getBrowserTimezone = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Berlin';
-  } catch {
-    return 'Europe/Berlin';
-  }
-};
-
-const base64ToArrayBuffer = (value: string): ArrayBuffer => {
-  const padding = '='.repeat((4 - (value.length % 4)) % 4);
-  const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const rawData = window.atob(base64);
-  const bytes = Uint8Array.from([...rawData].map(char => char.charCodeAt(0)));
-  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-};
-
-const pushSubscriptionToPayload = (subscription: PushSubscription): PushSubscriptionPayload => {
-  const json = subscription.toJSON();
-  if (!json.endpoint || !json.keys?.p256dh || !json.keys.auth) {
-    throw new Error('Die Browser-Subscription ist unvollständig.');
-  }
-  return {
-    endpoint: json.endpoint,
-    keys: {
-      p256dh: json.keys.p256dh,
-      auth: json.keys.auth,
-    },
-  };
-};
-
 type SettingsSection = 'android' | 'home' | 'appearance' | 'timetable' | 'notifications' | 'navigation' | 'connections' | 'help' | 'privacy';
 
 const settingsSections: Array<{
@@ -161,7 +114,7 @@ const settingsSections: Array<{
   {
     id: 'notifications',
     title: 'Benachrichtigungen',
-    description: 'Verwalte Hinweisbanner im Dashboard und Web-Push-Benachrichtigungen.',
+    description: 'Erhalte neue Nachrichten und Änderungen im Vertretungsplan auf deinem Gerät.',
     icon: BellAlertIcon,
   },
   {
@@ -195,7 +148,7 @@ const sectionMeta: Record<SettingsSection, { title: string; subtitle: string }> 
   home: { title: 'Einstellungen', subtitle: 'Passe Lanis an deinen Schulalltag an.' },
   appearance: { title: 'Erscheinungsbild', subtitle: 'Wähle ein Design sowie Primär- und Hausaufgabenfarbe.' },
   timetable: { title: 'Stundenplan & Vertretungsplan', subtitle: 'Lege deine Klasse und deine Stundenplan-Einstellungen fest.' },
-  notifications: { title: 'Benachrichtigungen', subtitle: 'Verwalte Hinweisbanner im Dashboard und Web-Push-Benachrichtigungen.' },
+  notifications: { title: 'Benachrichtigungen', subtitle: 'Erhalte neue Nachrichten und Änderungen im Vertretungsplan auf deinem Gerät.' },
   navigation: { title: 'Navigation', subtitle: 'Ordne die Seitenleiste und blende Einträge nach Bedarf ein oder aus.' },
   connections: { title: 'Verbindungen', subtitle: 'Verwalte die mit deinem Lanis-Konto verbundenen Agenten.' },
   help: { title: 'App & Hilfe', subtitle: 'Installiere Lanis oder starte die Einführung erneut.' },
@@ -648,7 +601,6 @@ const Settings: React.FC = () => {
     normalizeThemeColor(localStorage.getItem(CUSTOM_SECONDARY_THEME_COLOR_KEY))
   ));
   const secondaryCustomColorDialogRef = useRef<HTMLDialogElement>(null);
-  const { token } = useAuth();
   const location = useLocation();
   const basePath = useBasePath();
   const isDemo = basePath === '/demo';
@@ -659,7 +611,6 @@ const Settings: React.FC = () => {
   ));
   const requestedSection = location.pathname.slice(settingsRoot.length).split('/').filter(Boolean)[0];
   const sectionAliases: Record<string, SettingsSection> = {
-    dashboard: 'notifications',
     homework: 'appearance',
     vertretungsplan: 'timetable',
     sidebar: 'navigation',
@@ -674,32 +625,6 @@ const Settings: React.FC = () => {
     : 'home';
   const isPresetColor = themeColors.some(color => color.hex === themeColor);
   const isPresetSecondaryColor = secondaryThemeColors.some(color => color.hex === secondaryThemeColor);
-  const [notificationPrefs, setNotificationPrefs] = useState<NotificationPreferences>(defaultNotificationPreferences);
-  const [notificationConfigured, setNotificationConfigured] = useState(false);
-  const [notificationBrowserReady, setNotificationBrowserReady] = useState(false);
-  const [notificationSettingsLoaded, setNotificationSettingsLoaded] = useState(false);
-  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>('default');
-  const [notificationsLoading, setNotificationsLoading] = useState(true);
-  const [notificationsSaving, setNotificationsSaving] = useState(false);
-  const [notificationTestSending, setNotificationTestSending] = useState(false);
-  const [notificationError, setNotificationError] = useState('');
-  const [notificationClassSyncFailed, setNotificationClassSyncFailed] = useState(false);
-  const [notificationMessage, setNotificationMessage] = useState('');
-  const [isBrave, setIsBrave] = useState(false);
-
-  useEffect(() => {
-    let cancelled = false;
-    const brave = (navigator as Navigator & {
-      brave?: { isBrave?: () => Promise<boolean> };
-    }).brave;
-    void brave?.isBrave?.().then((result) => {
-      if (!cancelled) setIsBrave(result === true);
-    }).catch(() => {
-      // Keep the browser-specific notice hidden if detection is unavailable.
-    });
-    return () => { cancelled = true; };
-  }, []);
-
   useEffect(() => {
     if (!savedCustomColor || localStorage.getItem(CUSTOM_THEME_COLOR_KEY) === savedCustomColor) return;
     const generation = captureAccountDataGeneration();
@@ -733,332 +658,6 @@ const Settings: React.FC = () => {
     if (secondaryCustomColorOpen && !dialog.open) dialog.showModal();
     else if (!secondaryCustomColorOpen && dialog.open) dialog.close();
   }, [secondaryCustomColorOpen]);
-
-  const pushSupported = typeof window !== 'undefined'
-    && 'Notification' in window
-    && 'serviceWorker' in navigator
-    && 'PushManager' in window;
-  const notificationsActive = notificationPrefs.enabled && notificationBrowserReady;
-  const notificationTypesSelected = notificationPrefs.messages_enabled
-    || notificationPrefs.vertretungsplan_enabled;
-
-  const withSelectedClass = (next: NotificationPreferences): NotificationPreferences => {
-    const selectedClass = preferences.vertretungsplan.class_override.trim();
-    return {
-      ...next,
-      vertretungsplan_class_mode: selectedClass ? 'selected' : 'own',
-      vertretungsplan_classes: selectedClass ? [selectedClass] : [],
-    };
-  };
-
-  useEffect(() => {
-    setNotificationConfigured(false);
-    setNotificationPrefs(defaultNotificationPreferences);
-    setNotificationBrowserReady(false);
-    setNotificationSettingsLoaded(false);
-    setNotificationPermission('default');
-    setNotificationsSaving(false);
-    setNotificationTestSending(false);
-    setNotificationError('');
-    setNotificationClassSyncFailed(false);
-    setNotificationMessage('');
-    if (androidPresentation || section !== 'notifications') {
-      setNotificationsLoading(false);
-      return;
-    }
-
-    if (!token) {
-      setNotificationsLoading(false);
-      return;
-    }
-
-    setNotificationsLoading(true);
-    const controller = new AbortController();
-    const loadNotificationSettings = async () => {
-      try {
-        const [config, preferences] = await Promise.all([
-          notificationsAPI.getConfig(token, controller.signal),
-          notificationsAPI.getPreferences(token, controller.signal),
-        ]);
-        if (controller.signal.aborted) return;
-        if (!config.success || !preferences.success) {
-          throw new Error('Notification settings response was unsuccessful.');
-        }
-
-        const loadedPreferences = {
-          ...defaultNotificationPreferences,
-          ...preferences.preferences,
-        };
-        const classScopedPreferences = withSelectedClass(loadedPreferences);
-        setNotificationConfigured(config.configured);
-        setNotificationPrefs(classScopedPreferences);
-        setNotificationSettingsLoaded(true);
-        if (loadedPreferences.vertretungsplan_enabled && (
-          loadedPreferences.vertretungsplan_class_mode !== classScopedPreferences.vertretungsplan_class_mode
-          || JSON.stringify(loadedPreferences.vertretungsplan_classes) !== JSON.stringify(classScopedPreferences.vertretungsplan_classes)
-        )) {
-          try {
-            const response = await notificationsAPI.updatePreferences(token, classScopedPreferences);
-            if (!response.success) throw new Error('Substitution notification class could not be synced.');
-          } catch (syncError) {
-            if (controller.signal.aborted) return;
-            console.error('Failed to sync substitution notification class:', syncError);
-            setNotificationClassSyncFailed(true);
-          }
-        }
-        if (pushSupported) {
-          setNotificationPermission(Notification.permission);
-          if (config.configured && loadedPreferences.enabled && Notification.permission === 'granted') {
-            try {
-              const subscription = await getBrowserSubscription(config.public_key, false);
-              if (controller.signal.aborted) return;
-              if (subscription) {
-                const response = await notificationsAPI.registerSubscription(token, pushSubscriptionToPayload(subscription));
-                if (!response.success) {
-                  throw new Error('Die Browser-Subscription konnte nicht registriert werden.');
-                }
-                if (controller.signal.aborted) return;
-                setNotificationBrowserReady(true);
-              } else {
-                setNotificationMessage('Benachrichtigungen sind für dein Konto aktiv. Aktiviere sie auf diesem Gerät über den Schalter.');
-              }
-            } catch (error) {
-              if (!controller.signal.aborted) {
-                console.error('Failed to register existing push subscription:', error);
-                setNotificationMessage('Aktiviere Benachrichtigungen auf diesem Gerät über den Schalter.');
-              }
-            }
-          } else if (config.configured && loadedPreferences.enabled && Notification.permission !== 'denied') {
-            setNotificationMessage('Benachrichtigungen sind für dein Konto aktiv. Aktiviere sie auf diesem Gerät über den Schalter.');
-          }
-        }
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          console.error('Failed to load notification settings:', error);
-          setNotificationError('Benachrichtigungseinstellungen konnten nicht geladen werden.');
-        }
-      } finally {
-        if (!controller.signal.aborted) setNotificationsLoading(false);
-      }
-    };
-
-    void loadNotificationSettings();
-    return () => controller.abort();
-  }, [token, pushSupported, section, preferences.vertretungsplan.class_override]);
-
-  const getPushRegistration = async () => {
-    if (!pushSupported) throw new Error('Dieser Browser unterstützt keine Push-Benachrichtigungen.');
-    const existing = await navigator.serviceWorker.getRegistration();
-    if (!existing) await navigator.serviceWorker.register('/sw.js');
-    return navigator.serviceWorker.ready;
-  };
-
-  const buffersEqual = (left: ArrayBuffer | null, right: ArrayBuffer) => {
-    if (!left) return false;
-    const leftBytes = new Uint8Array(left);
-    const rightBytes = new Uint8Array(right);
-    return leftBytes.length === rightBytes.length
-      && leftBytes.every((value, index) => value === rightBytes[index]);
-  };
-
-  const getBrowserSubscription = async (publicKey: string, createIfMissing: boolean) => {
-    const registration = await getPushRegistration();
-    const configuredKey = base64ToArrayBuffer(publicKey);
-    let subscription = await registration.pushManager.getSubscription();
-    if (subscription && !buffersEqual(subscription.options.applicationServerKey, configuredKey)) {
-      await subscription.unsubscribe();
-      subscription = null;
-    }
-    if (!subscription && createIfMissing) {
-      subscription = await registration.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: configuredKey,
-      });
-    }
-    return subscription;
-  };
-
-  const registerBrowserSubscription = async (
-    onEndpointReady?: (endpoint: string) => void,
-  ): Promise<PushSubscriptionPayload> => {
-    if (!token || !notificationConfigured) {
-      throw new Error('Push-Benachrichtigungen sind auf dem Server nicht eingerichtet.');
-    }
-    if (Notification.permission === 'denied') {
-      throw new Error('Benachrichtigungen sind im Browser blockiert. Bitte erlaube sie in den Website-Einstellungen.');
-    }
-
-    const permission = Notification.permission === 'granted'
-      ? 'granted'
-      : await Notification.requestPermission();
-    setNotificationPermission(permission);
-    if (permission !== 'granted') {
-      throw new Error('Die Browser-Berechtigung für Benachrichtigungen wurde nicht erteilt.');
-    }
-
-    const config = await notificationsAPI.getConfig(token);
-    if (!config.success || !config.configured || !config.public_key) {
-      throw new Error('Push-Benachrichtigungen sind auf dem Server nicht eingerichtet.');
-    }
-    const subscription = await getBrowserSubscription(config.public_key, true);
-    if (!subscription) throw new Error('Die Browser-Subscription konnte nicht erstellt werden.');
-
-    const payload = pushSubscriptionToPayload(subscription);
-    onEndpointReady?.(payload.endpoint);
-    const response = await notificationsAPI.registerSubscription(token, payload);
-    if (!response.success) {
-      throw new Error('Die Browser-Subscription konnte nicht registriert werden.');
-    }
-    setNotificationBrowserReady(true);
-    return payload;
-  };
-
-  const unregisterBrowserSubscription = async () => {
-    if (!token) return;
-    const registration = await getPushRegistration();
-    const subscription = await registration.pushManager.getSubscription();
-    if (!subscription) {
-      setNotificationBrowserReady(false);
-      return;
-    }
-
-    const payload = pushSubscriptionToPayload(subscription);
-    const response = await notificationsAPI.unregisterSubscription(token, payload.endpoint);
-    if (!response.success) {
-      throw new Error('Die Browser-Subscription konnte nicht entfernt werden.');
-    }
-    try {
-      await subscription.unsubscribe();
-    } catch (error) {
-      console.warn('Failed to unsubscribe this browser locally:', error);
-    }
-    setNotificationBrowserReady(false);
-  };
-
-  const saveNotificationSettings = async (nextPrefs: NotificationPreferences) => {
-    if (!token) return;
-    if (nextPrefs.enabled && !nextPrefs.messages_enabled && !nextPrefs.vertretungsplan_enabled) {
-      setNotificationError('Wähle mindestens eine Benachrichtigungsart aus.');
-      return;
-    }
-    const scopedPreferences = withSelectedClass(nextPrefs);
-    setNotificationsSaving(true);
-    setNotificationError('');
-    setNotificationMessage('');
-    try {
-      const response = await notificationsAPI.updatePreferences(token, {
-        ...scopedPreferences,
-        timezone: scopedPreferences.timezone || getBrowserTimezone(),
-      });
-      if (!response.success || !response.preferences) {
-        throw new Error('Benachrichtigungseinstellungen konnten nicht gespeichert werden.');
-      }
-      void capture('settings_updated', { section: 'notifications' });
-      const savedPreferences = withSelectedClass({ ...defaultNotificationPreferences, ...response.preferences });
-      setNotificationPrefs(savedPreferences);
-      setNotificationClassSyncFailed(false);
-      if (!response.preferences.enabled) setNotificationBrowserReady(false);
-      setNotificationMessage('Benachrichtigungseinstellungen gespeichert.');
-    } catch (error) {
-      console.error('Failed to save notification settings:', error);
-      setNotificationError('Benachrichtigungseinstellungen konnten nicht gespeichert werden.');
-    } finally {
-      setNotificationsSaving(false);
-    }
-  };
-
-  const handleNotificationsToggle = async () => {
-    setNotificationError('');
-    setNotificationMessage('');
-    if (!notificationsActive) {
-      const activationPreferences = notificationTypesSelected
-        ? notificationPrefs
-        : { ...notificationPrefs, messages_enabled: true };
-      setNotificationPrefs(activationPreferences);
-      setNotificationsSaving(true);
-      let registeredEndpoint: string | null = null;
-      try {
-        const subscription = await registerBrowserSubscription(endpoint => {
-          registeredEndpoint = endpoint;
-        });
-        const response = await notificationsAPI.updatePreferences(token!, {
-          ...withSelectedClass(activationPreferences),
-          enabled: true,
-          timezone: getBrowserTimezone(),
-        });
-        if (!response.success || !response.preferences) {
-          throw new Error('Benachrichtigungseinstellungen konnten nicht aktiviert werden.');
-        }
-        void capture('settings_updated', { section: 'notifications' });
-        const savedPreferences = withSelectedClass({ ...defaultNotificationPreferences, ...response.preferences });
-        setNotificationPrefs(savedPreferences);
-        setNotificationClassSyncFailed(false);
-        setNotificationMessage('Benachrichtigungen sind jetzt aktiv.');
-      } catch (error) {
-        let rollbackError: Error | null = null;
-        if (registeredEndpoint && token) {
-          try {
-            const response = await notificationsAPI.unregisterSubscription(token, registeredEndpoint);
-            if (!response.success) {
-              throw new Error('Die fehlgeschlagene Aktivierung konnte serverseitig nicht zurückgerollt werden.');
-            }
-            const registration = await getPushRegistration();
-            const subscription = await registration.pushManager.getSubscription();
-            if (subscription?.endpoint === registeredEndpoint) {
-              try {
-                await subscription.unsubscribe();
-              } catch (unsubscribeError) {
-                console.warn('Failed to unsubscribe rolled-back push subscription locally:', unsubscribeError);
-              }
-            }
-          } catch (cleanupError) {
-            console.warn('Failed to roll back push subscription registration:', cleanupError);
-            rollbackError = cleanupError instanceof Error
-              ? cleanupError
-              : new Error('Push-Subscription konnte nicht zurückgerollt werden.');
-          }
-        }
-        setNotificationBrowserReady(false);
-        setNotificationError(
-          rollbackError?.message
-            || (error instanceof Error ? error.message : 'Benachrichtigungen konnten nicht aktiviert werden.'),
-        );
-      } finally {
-        setNotificationsSaving(false);
-      }
-      return;
-    }
-
-    setNotificationsSaving(true);
-    try {
-      await unregisterBrowserSubscription();
-      await saveNotificationSettings({ ...notificationPrefs, enabled: false });
-    } catch (error) {
-      setNotificationError(error instanceof Error ? error.message : 'Benachrichtigungen konnten nicht deaktiviert werden.');
-    } finally {
-      setNotificationsSaving(false);
-    }
-  };
-
-  const sendTestNotification = async () => {
-    if (!token) return;
-    if (!notificationPrefs.enabled || !notificationBrowserReady) {
-      setNotificationError('Aktiviere Benachrichtigungen auf diesem Gerät zuerst.');
-      return;
-    }
-    setNotificationTestSending(true);
-    setNotificationError('');
-    setNotificationMessage('');
-    try {
-      const response = await notificationsAPI.sendTest(token);
-      if (!response.success) throw new Error('Testbenachrichtigung konnte nicht gesendet werden.');
-      setNotificationMessage('Testbenachrichtigung wurde gesendet.');
-    } catch (error) {
-      setNotificationError(error instanceof Error ? error.message : 'Testbenachrichtigung konnte nicht gesendet werden.');
-    } finally {
-      setNotificationTestSending(false);
-    }
-  };
 
   const handleOpenInstall = () => {
     void requestInstall('settings');
@@ -1099,7 +698,7 @@ const Settings: React.FC = () => {
         {sectionMeta[section].subtitle && <p className="page-subtitle">{sectionMeta[section].subtitle}</p>}
       </div>
 
-      {section === 'home' && <SettingsIndex basePath={basePath} sections={visibleSettingsSections} />}
+      {section === 'home' && <div className="space-y-6"><SettingsIndex basePath={basePath} sections={visibleSettingsSections} /><DashboardSettings /></div>}
 
       {syncError && section !== 'notifications' && section !== 'home' && (
         <p className="mb-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{syncError}</p>
@@ -1112,7 +711,7 @@ const Settings: React.FC = () => {
         </div>
       )}
       {section === 'android' && <AndroidSettings />}
-      {section === 'notifications' && androidPresentation && <><DashboardSettings /><AndroidSettings notificationsOnly /></>}
+      {section === 'notifications' && <NotificationSettings />}
       {section === 'navigation' && <SidebarSettings />}
       {section === 'connections' && <AgentsSettings />}
       {section === 'privacy' && <div className="space-y-6"><AnalyticsControls /><AccountSettings /></div>}
@@ -1325,155 +924,6 @@ const Settings: React.FC = () => {
         </section>
 
           </>
-        )}
-
-        {/* Push-Benachrichtigungen */}
-        {section === 'notifications' && !androidPresentation && (
-        <>
-        <DashboardSettings />
-        <div className="card">
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-start gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                {notificationsActive ? (
-                  <BellAlertIcon className="h-5 w-5" />
-                ) : (
-                  <BellIcon className="h-5 w-5" />
-                )}
-              </div>
-              <div>
-                <h3 className="item-title">Push-Benachrichtigungen</h3>
-                <p className="text-sm text-surface-500 mt-0.5">Web-Push – auch, wenn Lanis geschlossen ist.</p>
-                {notificationPrefs.enabled && !notificationBrowserReady && (
-                  <p className="mt-1 text-xs text-surface-500">Für dieses Gerät noch nicht eingerichtet.</p>
-                )}
-              </div>
-            </div>
-            <SettingsSwitch
-              checked={notificationsActive}
-              onChange={handleNotificationsToggle}
-              disabled={notificationsLoading || notificationsSaving || !notificationSettingsLoaded || !notificationConfigured || !pushSupported}
-              label="Push-Benachrichtigungen"
-            />
-          </div>
-
-          <div className="mt-5 space-y-4 border-t border-surface-100 pt-5 dark:border-surface-800">
-            {isBrave && pushSupported && notificationConfigured && !notificationsLoading
-              && notificationPermission !== 'denied' && !notificationsActive && (
-              <p className="rounded-xl bg-surface-50 p-3 text-xs text-surface-600 dark:bg-surface-800 dark:text-surface-300">
-                <strong>Brave:</strong> Web-Push benötigt die Option „Google-Dienste für Push-Nachrichten verwenden“
-                unter Einstellungen → Datenschutz und Sicherheit. Falls sie deaktiviert ist, schalte sie ein
-                und starte Brave neu. Aktiviere dann die Benachrichtigungen hier über den Schalter.
-              </p>
-            )}
-            {!notificationConfigured && (
-              <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                Push-Benachrichtigungen sind auf diesem Server noch nicht eingerichtet.
-              </p>
-            )}
-            {notificationConfigured && !pushSupported && (
-              <p className="rounded-xl bg-surface-50 p-3 text-xs text-surface-600 dark:bg-surface-800 dark:text-surface-300">
-                Dieser Browser unterstützt keine Web-Push-Benachrichtigungen. Installiere Lanis oder verwende einen aktuellen Browser.
-              </p>
-            )}
-            {pushSupported && notificationPermission === 'denied' && (
-              <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                Dein Browser blockiert Benachrichtigungen. Erlaube sie in den Website-Einstellungen und versuche es erneut.
-              </p>
-            )}
-            {notificationPrefs.enabled && !notificationBrowserReady && pushSupported && notificationPermission !== 'denied' && (
-              <p className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                Push ist für dein Konto aktiviert, aber dieser Browser ist noch nicht eingerichtet. Aktiviere den Schalter, um ihn zu verbinden.
-              </p>
-            )}
-
-            {notificationPrefs.enabled && <fieldset className="space-y-3">
-              <legend className="item-title mb-3">Was soll gesendet werden?</legend>
-              <label className="flex cursor-pointer items-center gap-3">
-                <input type="checkbox" className="h-4 w-4 rounded border-surface-300 text-primary-600 focus:ring-primary-500"
-                  checked={notificationPrefs.messages_enabled}
-                  onChange={event => setNotificationPrefs(previous => ({ ...previous, messages_enabled: event.target.checked }))}
-                  disabled={notificationsLoading || notificationsSaving} />
-                <span className="text-sm font-medium">Neue Nachrichten</span>
-              </label>
-              <div>
-                <label className="flex cursor-pointer items-center gap-3">
-                  <input type="checkbox" className="h-4 w-4 rounded border-surface-300 text-primary-600 focus:ring-primary-500"
-                    checked={notificationPrefs.vertretungsplan_enabled}
-                    onChange={event => setNotificationPrefs(previous => ({ ...previous, vertretungsplan_enabled: event.target.checked }))}
-                    disabled={notificationsLoading || notificationsSaving} />
-                  <span className="text-sm font-medium">Änderungen im Vertretungsplan</span>
-                </label>
-                {notificationPrefs.vertretungsplan_enabled && (
-                  <p className="ml-7 mt-1 text-xs text-surface-500">
-                    Es wird die Klasse „{preferences.vertretungsplan.class_override.trim() || 'automatisch erkannte Klasse'}“ aus „Stundenplan &amp; Vertretungsplan“ verwendet. DSBmobile wird von 07:00 bis 16:00 Uhr (Berlin) alle fünf Minuten geprüft.
-                  </p>
-                )}
-              </div>
-            </fieldset>}
-
-            {notificationPrefs.enabled && <fieldset>
-              <legend className="item-title mb-3">Zeiten für Nachrichten und Schulportal-Vertretungen</legend>
-              <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                  <TimeInput
-                    id="notification-start" label="Von"
-                    className="input text-sm"
-                    value={notificationPrefs.start_time}
-                    onValueChange={value => setNotificationPrefs(previous => ({ ...previous, start_time: value }))}
-                    disabled={notificationsLoading || notificationsSaving}
-                  />
-              </div>
-              <div>
-                  <TimeInput
-                    id="notification-end" label="Bis"
-                    className="input text-sm"
-                    value={notificationPrefs.end_time}
-                    onValueChange={value => setNotificationPrefs(previous => ({ ...previous, end_time: value }))}
-                    disabled={notificationsLoading || notificationsSaving}
-                  />
-              </div>
-              </div>
-            </fieldset>}
-
-            {notificationPrefs.enabled && <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={sendTestNotification}
-              disabled={notificationsLoading || notificationsSaving || notificationTestSending || !notificationSettingsLoaded || !notificationPrefs.enabled || !notificationBrowserReady || !notificationConfigured || !pushSupported}
-                  className="btn btn-secondary disabled:opacity-50"
-                >
-                  {notificationTestSending ? 'Wird gesendet …' : 'Test senden'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => saveNotificationSettings({ ...notificationPrefs, timezone: notificationPrefs.timezone || getBrowserTimezone() })}
-                  disabled={notificationsLoading || notificationsSaving || !notificationSettingsLoaded || !token || !notificationTypesSelected}
-                  className="btn btn-primary disabled:opacity-50"
-                >
-                  {notificationsSaving ? 'Wird gespeichert …' : 'Speichern'}
-                </button>
-            </div>}
-
-            {notificationClassSyncFailed && (
-              <div role="alert" className="space-y-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                <p>Der Klassenfilter konnte nicht synchronisiert werden. Push-Benachrichtigungen verwenden möglicherweise noch die bisherige Klasse.</p>
-                <button type="button" className="btn btn-secondary" onClick={() => void saveNotificationSettings(notificationPrefs)}
-                  disabled={notificationsLoading || notificationsSaving || !notificationSettingsLoaded || !token}>
-                  {notificationsSaving ? 'Wird gespeichert …' : 'Erneut versuchen'}
-                </button>
-              </div>
-            )}
-            {notificationError && (
-              <p className="rounded-xl bg-red-50 p-3 text-xs text-red-700 dark:bg-red-950/40 dark:text-red-300">{notificationError}</p>
-            )}
-            {notificationMessage && (
-              <p className="rounded-xl bg-emerald-50 p-3 text-xs text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">{notificationMessage}</p>
-            )}
-          </div>
-        </div>
-
-        </>
         )}
 
         {section === 'help' && !isDemo && <AndroidBeta manual />}

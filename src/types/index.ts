@@ -384,10 +384,6 @@ export interface NotificationPreferences {
   vertretungsplan_enabled: boolean;
   vertretungsplan_class_mode: 'own' | 'selected' | 'all';
   vertretungsplan_classes: string[];
-  start_time: string;
-  end_time: string;
-  poll_interval_minutes: number;
-  timezone: string;
   show_preview: boolean;
 }
 

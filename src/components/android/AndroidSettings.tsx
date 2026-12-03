@@ -1,117 +1,49 @@
-import { TimeInput } from '../ui/TimeInput';
 import { Select, SelectOption } from '../ui/Select';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { App } from '@capacitor/app';
 import { toggleLessonProgress } from '../../platform/lessonProgress';
-import { ArrowUpIcon, ArrowDownIcon, XMarkIcon, ArrowTopRightOnSquareIcon, BellIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
+import { ArrowUpIcon, ArrowDownIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { ANDROID_TAB_IDS, DEFAULT_ANDROID_TABS, useAndroidTabLabels, useAndroidTabs } from '../../platform/androidNavigation';
 import { getSidebarLabel } from '../../utils/sidebarNavigation';
-import { useAuth } from '../../contexts/AuthContext';
-import { usePreferences } from '../../contexts/PreferencesContext';
-import { notificationsAPI } from '../../services/api';
 import { isAndroid, LanisNative, type DeviceStatus } from '../../platform/native';
-import type { NotificationPreferences } from '../../types';
 import SettingsSwitch from '../settings/SettingsSwitch';
 import AppLockSettings from './AppLockSettings';
 
-const defaults: NotificationPreferences = { enabled: false, messages_enabled: true, vertretungsplan_enabled: false, vertretungsplan_class_mode: 'own', vertretungsplan_classes: [], start_time: '07:00', end_time: '21:00', timezone: 'Europe/Berlin', poll_interval_minutes: 15, show_preview: false };
-
-export default function AndroidSettings({ notificationsOnly = false }: { notificationsOnly?: boolean }) {
-  const { token } = useAuth();
-  const { preferences } = usePreferences();
-  const selectedClass = preferences.vertretungsplan.class_override.trim();
-  const withSelectedClass = (next: NotificationPreferences): NotificationPreferences => ({
-    ...next,
-    vertretungsplan_class_mode: selectedClass ? 'selected' : 'own',
-    vertretungsplan_classes: selectedClass ? [selectedClass] : [],
-  });
+export default function AndroidSettings() {
   const [tabs, setTabs] = useAndroidTabs();
   const [showLabels, setShowLabels] = useAndroidTabLabels();
   const nativeAvailable = isAndroid && !window.location.pathname.startsWith('/demo');
   const [status, setStatus] = useState<DeviceStatus | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
   const [error, setError] = useState('');
-  const [prefs, setPrefs] = useState<NotificationPreferences>(defaults);
-  const [serverPush, setServerPush] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const load = useCallback(async () => {
-    if (!nativeAvailable || !token) return;
-    const [native, remote] = await Promise.allSettled([
-      LanisNative.getStatus(),
-      Promise.all([notificationsAPI.getAndroidConfig(token), notificationsAPI.getPreferences(token)]),
-    ]);
-    if (native.status === 'rejected') throw native.reason;
-    const device = native.value;
-    setStatus(device);
-    if (remote.status === 'fulfilled' && remote.value[1].success) {
-      const [config, preferences] = remote.value;
-      setServerPush(config.configured); setPrefs(preferences.preferences); setLoaded(true);
-    } else {
-      setServerPush(false); setLoaded(false);
-      setError('Benachrichtigungen nicht erreichbar.');
-    }
-
-  }, [token, nativeAvailable]);
+  const load = async () => {
+    if (nativeAvailable) setStatus(await LanisNative.getStatus());
+  };
   useEffect(() => {
     if (!nativeAvailable) return;
     let active = true;
     const refresh = () => { void LanisNative.getStatus().then(device => { if (active) setStatus(device); }).catch(() => {}); };
+    void LanisNative.getStatus().then(device => { if (active) setStatus(device); }).catch(() => {
+      if (active) setError('Einstellungen konnten nicht geladen werden.');
+    });
     const listener = App.addListener('appStateChange', ({ isActive }) => { if (isActive) refresh(); });
     window.addEventListener('focus', refresh);
     return () => { active = false; window.removeEventListener('focus', refresh); void listener.then(handle => handle.remove()); };
   }, [nativeAvailable]);
-  useEffect(() => { void load().catch(() => setError('Einstellungen nicht geladen. Prüfe deine Verbindung.')); }, [load]);
-
-  useEffect(() => {
-    if (!message) return;
-    const timeout = window.setTimeout(() => setMessage(''), 5000);
-    return () => window.clearTimeout(timeout);
-  }, [message]);
-
   const run = async (action: () => Promise<void>) => {
-    setBusy(true); setError(''); setMessage('');
-    try { await action(); } catch (error) { setError(error instanceof Error ? error.message : 'Die Aktion konnte nicht abgeschlossen werden.'); }
-    finally { setBusy(false); }
-  };
-
-  const toggleDeviceNotifications = async (enabled: boolean) => {
-    if (!enabled) {
-      setStatus(await LanisNative.setNotifications({ enabled: false }));
-      setMessage('Benachrichtigungen auf diesem Gerät deaktiviert.');
-      return;
-    }
-    if (!token || !loaded) return;
-    if (!prefs.messages_enabled && !prefs.vertretungsplan_enabled) throw new Error('Wähle mindestens eine Benachrichtigungsart.');
-    const saveEnabledPreferences = async () => {
-      const response = await notificationsAPI.updatePreferences(token, withSelectedClass({ ...prefs, enabled: true }));
-      if (!response.success) throw new Error('Die Benachrichtigungen konnten nicht gespeichert werden.');
-      setPrefs(response.preferences);
-    };
-
-    // For an active account, save the selected categories before adding the device.
-    if (prefs.enabled) await saveEnabledPreferences();
+    setBusy(true);
+    setError('');
     try {
-      const result = await LanisNative.setNotifications({ enabled: true });
-      if (!result.notificationsAllowed) throw new Error('Erlaube Benachrichtigungen in den Android-Einstellungen.');
-      // A new device can register before account-wide delivery is enabled.
-      if (!prefs.enabled) await saveEnabledPreferences();
-      setStatus(result);
-      setMessage('Benachrichtigungen auf diesem Gerät aktiviert.');
+      await action();
     } catch (error) {
-      try {
-        setStatus(await LanisNative.setNotifications({ enabled: false }));
-      } catch {
-        // Keep the original registration error.
-      }
-      throw error;
+      setError(error instanceof Error ? error.message : 'Die Aktion konnte nicht abgeschlossen werden.');
+    } finally {
+      setBusy(false);
     }
   };
 
-  const deviceNotificationsEnabled = Boolean(status?.notificationsEnabled);
-  const buttonClass = 'btn btn-secondary inline-flex min-h-11 items-center justify-center gap-2 disabled:opacity-50';
   return <div className="space-y-6">
-    {!notificationsOnly && <section id="navigation" className="card scroll-mt-6">
+    <section id="navigation" className="card scroll-mt-6">
       <h2 className="text-base font-semibold">Navigationsleiste</h2>
       <p className="mt-1 text-sm text-surface-500">Wähle deine Verknüpfungen und ihre Reihenfolge.</p>
       <div className="mt-4 flex items-center justify-between gap-4">
@@ -138,12 +70,11 @@ export default function AndroidSettings({ notificationsOnly = false }: { notific
         setTabs(DEFAULT_ANDROID_TABS);
         setShowLabels(true);
       }}>Zurücksetzen</button></div>
-    </section>}
+    </section>
     {!nativeAvailable && <p role="status" className="rounded-2xl border border-primary-200 bg-primary-50 p-4 text-sm text-primary-900 dark:border-primary-800 dark:bg-primary-950 dark:text-primary-200">Vorschau · Geräteeinstellungen sind in der Android-App verfügbar.</p>}
     {error && <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">{error}<button className="ml-2 underline" disabled={busy} onClick={() => void run(load)}>Erneut versuchen</button></div>}
-    {message && <p role="status" className="flex items-center gap-2 rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200"><CheckCircleIcon className="h-5 w-5 shrink-0" />{message}</p>}
-    {nativeAvailable && !notificationsOnly && <AppLockSettings />}
-    {nativeAvailable && !notificationsOnly && status?.lessonProgressSupported && <section className="card">
+    {nativeAvailable && <AppLockSettings />}
+    {nativeAvailable && status?.lessonProgressSupported && <section className="card">
       <h2 className="section-title">Unterrichtsfortschritt</h2>
       <div className="mt-4 flex items-center justify-between gap-4">
         <div><p className="text-sm font-medium">Unterricht anzeigen</p><p className="mt-1 text-sm text-surface-500">Verbleibende Unterrichtszeit als Live-Update.</p></div>
@@ -170,20 +101,6 @@ export default function AndroidSettings({ notificationsOnly = false }: { notific
       </div>}
     </section>}
 
-
-    <section className="card"><div className="flex items-start gap-3"><div className="rounded-xl bg-primary-50 p-2.5 text-primary-600 dark:bg-primary-950 dark:text-primary-400"><BellIcon className="h-5 w-5" /></div><div className="min-w-0 flex-1"><h2 className="section-title break-words">Benachrichtigungen</h2><p className="mt-1 text-sm text-surface-500 dark:text-surface-400">Nachrichten und Vertretungen direkt auf deinem Handy.</p></div></div>
-      {nativeAvailable && loaded && (!serverPush || !status?.pushConfigured) && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Benachrichtigungen sind noch nicht eingerichtet.</p>}
-      <div className="mt-5 flex items-center justify-between gap-4 border-b border-surface-200 pb-4 dark:border-surface-700"><p className="text-sm font-medium">Auf diesem Gerät aktivieren</p><SettingsSwitch label="Benachrichtigungen aktivieren" checked={deviceNotificationsEnabled} disabled={busy || (!deviceNotificationsEnabled && (!loaded || !serverPush || !status?.pushConfigured))} onChange={() => void run(() => toggleDeviceNotifications(!deviceNotificationsEnabled))} /></div>
-      <div className="mt-4 space-y-4">{([{ key: 'messages_enabled', label: 'Neue Nachrichten' }, { key: 'vertretungsplan_enabled', label: 'Vertretungen' }, { key: 'show_preview', label: 'Inhaltsvorschau' }] as const).map(({ key, label }) => <div key={key} className="flex min-h-11 items-center justify-between gap-4 text-sm text-surface-800 dark:text-surface-200"><span>{label}</span><SettingsSwitch label={label} disabled={busy || !loaded} checked={prefs[key]} onChange={() => setPrefs(current => ({ ...current, [key]: !current[key] }))} /></div>)}
-        {prefs.vertretungsplan_enabled && <p className="text-xs text-surface-500">DSBmobile wird von 07:00 bis 16:00 Uhr (Berlin) alle fünf Minuten geprüft.</p>}
-        <p className="text-sm font-medium">Zeiten für Nachrichten und Schulportal-Vertretungen</p>
-        <div className="grid grid-cols-2 gap-3"><div className="min-w-0 text-xs text-surface-500">Ab<TimeInput aria-label="Benachrichtigungen ab" className="input mt-1 w-full min-w-0" value={prefs.start_time} disabled={busy || !loaded} onValueChange={value => setPrefs({ ...prefs, start_time: value })} /></div><div className="min-w-0 text-xs text-surface-500">Bis<TimeInput aria-label="Benachrichtigungen bis" className="input mt-1 w-full min-w-0" value={prefs.end_time} disabled={busy || !loaded} onValueChange={value => setPrefs({ ...prefs, end_time: value })} /></div></div>
-        <p className="text-xs text-surface-500">{prefs.timezone}</p>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2"><button className="btn btn-primary min-h-11 disabled:opacity-50" disabled={busy || !loaded || !token} onClick={() => void run(async () => { const result = await notificationsAPI.updatePreferences(token!, withSelectedClass(prefs)); if (!result.success) throw new Error('Einstellungen konnten nicht gespeichert werden.'); setPrefs(result.preferences); setMessage('Einstellungen gespeichert.'); })}>Speichern</button>
-        <button className={buttonClass} disabled={busy || !loaded || !prefs.enabled || !status?.notificationsEnabled || !status.notificationsAllowed} onClick={() => void run(async () => { const result = await notificationsAPI.sendTest(token!); if (!result.success) throw new Error('Test konnte nicht gesendet werden.'); setMessage('Testbenachrichtigung gesendet.'); })}>Test senden</button></div>
-        <button className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary-600 disabled:opacity-50 dark:text-primary-400" disabled={!nativeAvailable} onClick={() => void run(() => LanisNative.openNotificationSettings())}><ArrowTopRightOnSquareIcon className="h-4 w-4" />Android-Einstellungen</button>
-      </div>
-    </section>
 
   </div>;
 }
