@@ -197,7 +197,7 @@ async function notificationToggle({ accountEnabled, deviceEnabled, registrationF
     return tree;
   };
   const target = changeCategory ? 'Änderungen im Vertretungsplan'
-    : deviceEnabled ? 'Auf diesem Gerät deaktivieren' : 'Benachrichtigungen aktivieren';
+    : 'Push auf diesem Gerät';
   const findControl = node => {
     if (Array.isArray(node)) return node.map(findControl).find(Boolean);
     if (node?.props?.label === target || (node?.type === 'button' && node.props.children === target)) return node.props;
@@ -208,6 +208,7 @@ async function notificationToggle({ accountEnabled, deviceEnabled, registrationF
   const control = findControl(render());
   assert.ok(control);
   assert.notEqual(control.disabled, true);
+  if (!changeCategory) assert.equal(control.checked, deviceEnabled);
   (control.onClick ?? control.onChange)();
   await settle();
   return actions;
