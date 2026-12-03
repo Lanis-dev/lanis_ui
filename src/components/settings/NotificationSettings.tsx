@@ -23,7 +23,9 @@ async function getWebPushManager() {
   return (registration.active ? registration : await navigator.serviceWorker.ready).pushManager;
 }
 
-export default function NotificationSettings() {
+export type NotificationTopics = Pick<NotificationPreferences, 'messages_enabled' | 'vertretungsplan_enabled'>;
+
+export function usePushNotifications() {
   const { token } = useAuth();
   const { preferences } = usePreferences();
   const selectedClass = preferences.vertretungsplan.class_override.trim();
@@ -107,13 +109,13 @@ export default function NotificationSettings() {
   const deviceSubscribed = deviceEnabled && (prefs?.enabled ?? true);
   const permissionsBlocked = permissionDenied || (deviceSubscribed && !permissionAllowed);
 
-  const run = async (action: () => Promise<void>) => {
+  const run = async <T,>(action: () => Promise<T>) => {
     if (running.current) return;
     running.current = true;
     setBusy(true);
     setError('');
     try {
-      await action();
+      return await action();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Die Änderung konnte nicht gespeichert werden.');
     } finally {
@@ -133,8 +135,13 @@ export default function NotificationSettings() {
     void capture('settings_updated', { section: 'notifications' });
   };
 
-  const activate = async () => {
-    if (!prefs || !token) return;
+  const activate = (selection?: NotificationTopics) => run(async () => {
+    if (!prefs || !token || !configured || permissionsBlocked) return false;
+    if (selection && !selection.messages_enabled && !selection.vertretungsplan_enabled) return false;
+    if (deviceSubscribed) {
+      if (selection) await save({ ...prefs, ...selection });
+      return true;
+    }
     let subscription: PushSubscription | null = null;
     try {
       if (isAndroid) {
@@ -144,14 +151,14 @@ export default function NotificationSettings() {
         if (!status.notificationsAllowed) {
           if (status.notificationsEnabled) await LanisNative.setNotifications({ enabled: false });
           setDeviceEnabled(false);
-          return;
+          return false;
         }
         if (!status.notificationsEnabled) throw new Error('Dieses Gerät konnte nicht für Benachrichtigungen registriert werden.');
       } else {
         const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
         setPermissionAllowed(permission === 'granted');
         setPermissionDenied(permission === 'denied');
-        if (permission !== 'granted') return;
+        if (permission !== 'granted') return false;
         const manager = await getWebPushManager();
         const key = decodeBrowserPushKey(publicKey);
         subscription = await manager.getSubscription();
@@ -168,10 +175,16 @@ export default function NotificationSettings() {
         });
         if (!result.success) throw new Error('Der Browser konnte nicht für Benachrichtigungen registriert werden.');
       }
-      if (!prefs.enabled) {
-        await save({ ...prefs, enabled: true, messages_enabled: prefs.messages_enabled || !prefs.vertretungsplan_enabled });
+      if (!prefs.enabled || selection) {
+        await save({
+          ...prefs,
+          messages_enabled: prefs.messages_enabled || !prefs.vertretungsplan_enabled,
+          ...selection,
+          enabled: true,
+        });
       }
       setDeviceEnabled(true);
+      return true;
     } catch (failure) {
       if (isAndroid) {
         const status = await LanisNative.getStatus().catch(() => null);
@@ -190,7 +203,7 @@ export default function NotificationSettings() {
       setDeviceEnabled(false);
       throw failure;
     }
-  };
+  });
 
   const deactivate = async () => {
     if (isAndroid) {
@@ -209,6 +222,21 @@ export default function NotificationSettings() {
     setDeviceEnabled(false);
   };
 
+  return {
+    prefs, supported, configured, deviceSubscribed, permissionsBlocked, loading, busy,
+    error, selectedClass, activate, deactivate: () => run(deactivate),
+    update: (next: NotificationPreferences) => run(() => save(next)),
+    openPermissionSettings: () => run(() => LanisNative.openNotificationSettings()),
+    retry: () => setLoadAttempt(attempt => attempt + 1),
+  };
+}
+
+export default function NotificationSettings() {
+  const {
+    prefs, supported, configured, deviceSubscribed, permissionsBlocked, loading, busy, error,
+    selectedClass, activate, deactivate, update, openPermissionSettings, retry,
+  } = usePushNotifications();
+
   return (
     <section className="card" aria-labelledby="push-settings-heading" aria-busy={loading || busy}>
       <div className="flex items-center justify-between gap-4">
@@ -217,7 +245,7 @@ export default function NotificationSettings() {
           label="Push auf diesem Gerät"
           checked={deviceSubscribed}
           disabled={loading || busy || (!deviceSubscribed && (!configured || permissionsBlocked))}
-          onChange={() => void run(deviceSubscribed ? deactivate : activate)}
+          onChange={() => void (deviceSubscribed ? deactivate() : activate())}
         />
       </div>
       {!supported && <p className="mt-3 text-sm text-surface-500">Dieser Browser unterstützt keine Benachrichtigungen. Auf iPhone und iPad kannst du Lanis zuerst zum Home-Bildschirm hinzufügen.</p>}
@@ -228,7 +256,7 @@ export default function NotificationSettings() {
             {isAndroid ? 'Erlaube Benachrichtigungen in den Android-Einstellungen.' : 'Erlaube Benachrichtigungen in den Website-Einstellungen deines Browsers.'}
           </p>
           {isAndroid && (
-            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void run(() => LanisNative.openNotificationSettings())}>
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void openPermissionSettings()}>
               Android-Einstellungen öffnen
             </button>
           )}
@@ -248,14 +276,14 @@ export default function NotificationSettings() {
                     {'description' in topic ? topic.description : selectedClass ? `Für die Klasse ${selectedClass}.` : 'Für deine automatisch erkannte Klasse.'}
                   </p>
                 </div>
-                <SettingsSwitch label={topic.label} checked={prefs[topic.key]} disabled={busy || lastCategory} onChange={() => void run(() => save({ ...prefs, [topic.key]: !prefs[topic.key] }))} />
+                <SettingsSwitch label={topic.label} checked={prefs[topic.key]} disabled={busy || lastCategory} onChange={() => void update({ ...prefs, [topic.key]: !prefs[topic.key] })} />
               </div>
             );
           })}
         </div>
       )}
       {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>}
-      {error && !prefs && <button type="button" className="btn btn-secondary mt-3" onClick={() => setLoadAttempt(loadAttempt + 1)}>Erneut versuchen</button>}
+      {error && !prefs && <button type="button" className="btn btn-secondary mt-3" onClick={retry}>Erneut versuchen</button>}
     </section>
   );
 }

@@ -3,11 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { messagesReturnPath } from '../../utils/messageRoutes';
 import {
-  AcademicCapIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
-  BellAlertIcon,
-  BookOpenIcon,
   CalendarDaysIcon,
   CheckIcon,
   Cog6ToothIcon,
@@ -21,16 +18,26 @@ import { useTheme } from '../../contexts/ThemeContext';
 import { OnboardingStep, ThemeColor, ThemeMode, TimetableViewMode, UserPreferences, UserPreferencesPatch } from '../../types';
 import SEO from '../seo/SEO';
 import AppIcon from '../AppIcon';
-import NotificationSettings from '../settings/NotificationSettings';
+import NotificationStep from './NotificationStep';
 
-type Step = { id: Exclude<OnboardingStep, 'complete'> | 'notifications'; label: string };
-
-const baseSteps: Step[] = [
+const steps = [
   { id: 'welcome', label: 'Start' },
   { id: 'appearance', label: 'Aussehen' },
   { id: 'timetable', label: 'Stundenplan' },
-  { id: 'homework', label: 'Hausaufgaben' },
-];
+  { id: 'notifications', label: 'Benachrichtigungen' },
+] as const;
+
+function resumeStepIndex(step: OnboardingStep) {
+  const savedIndex = steps.findIndex(item => item.id === (step === 'dashboard' ? 'timetable' : step));
+  // Older homework and school-guide checkpoints resume at notification setup.
+  return savedIndex >= 0 ? savedIndex : steps.length - 1;
+}
+
+function checkpointFor(index: number): OnboardingStep {
+  const { id } = steps[index];
+  // The backend already accepts this checkpoint for the terminal screen.
+  return id === 'notifications' ? 'complete' : id;
+}
 
 const themeModes: Array<{ id: ThemeMode; label: string; note: string }> = [
   { id: 'system', label: 'Automatisch', note: 'Folgt deinem Gerät' },
@@ -55,33 +62,19 @@ const Onboarding: React.FC = () => {
   const location = useLocation();
   const destination = messagesReturnPath(location.state?.messagesReturnTo) || '/dashboard';
   const { user } = useAuth();
-  // Keep the persisted guide ID compatible with onboarding already in progress.
-  const steps: Step[] = [
-    ...baseSteps,
-    ...(user?.is_first_school_user === 'true' ? [{ id: 'guide' as const, label: 'Deine Schule' }] : []),
-    { id: 'notifications', label: 'Benachrichtigungen' },
-  ];
   const { preferences, updatePreferences, isLoading, syncError } = usePreferences();
   const { setThemeColor, setThemeMode } = useTheme();
-  const resumeStepIndex = (step: OnboardingStep) => {
-    const savedIndex = steps.findIndex(item => item.id === step);
-    if (savedIndex >= 0) return savedIndex;
-    return step === 'dashboard'
-      ? steps.findIndex(item => item.id === 'timetable')
-      : steps.length - 1;
-  };
-  const resumedStep = preferences.onboarding.status === 'in_progress'
+  const [stepIndex, setStepIndex] = useState(() => preferences.onboarding.status === 'in_progress'
     ? resumeStepIndex(preferences.onboarding.last_step)
-    : 0;
-  const [stepIndex, setStepIndex] = useState(resumedStep >= 0 ? resumedStep : steps.length - 1);
+    : 0);
   const [themeMode, setDraftThemeMode] = useState(preferences.appearance.theme_mode);
   const [themeColor, setDraftThemeColor] = useState<ThemeColor | null>(null);
   const [timetableMode, setTimetableMode] = useState<TimetableViewMode | null>(null);
-  const [hideCompletedHomework, setHideCompletedHomework] = useState(false);
   const hydratedRef = useRef(false);
   const originalPreferencesRef = useRef<UserPreferences | null>(null);
   const appearanceToRestoreRef = useRef(preferences.appearance);
   const activeStep = steps[stepIndex];
+  const isNotificationStep = activeStep.id === 'notifications';
 
   useEffect(() => {
     if (isLoading || hydratedRef.current) return;
@@ -91,12 +84,11 @@ const Onboarding: React.FC = () => {
     const savedStep = preferences.onboarding.status === 'in_progress'
       ? resumeStepIndex(preferences.onboarding.last_step)
       : 0;
-    setStepIndex(savedStep >= 0 ? savedStep : steps.length - 1);
+    setStepIndex(savedStep);
     setDraftThemeMode(preferences.appearance.theme_mode);
     setDraftThemeColor(null);
     setTimetableMode(null);
-    setHideCompletedHomework(preferences.homework.hide_completed_in_overview);
-  }, [isLoading, preferences, user?.is_first_school_user]);
+  }, [isLoading, preferences]);
 
   useEffect(() => {
     if (isLoading) return;
@@ -126,16 +118,11 @@ const Onboarding: React.FC = () => {
 
   const saveCurrentStep = (nextIndex: number) => {
     void capture('onboarding_step_completed', { step: activeStep.id });
-    const nextStep = steps[nextIndex]?.id;
-    // In-progress onboarding uses the existing terminal checkpoint for the last screen.
-    const checkpoint = nextStep === 'notifications' ? 'complete' : nextStep;
     const patch: UserPreferencesPatch = activeStep.id === 'appearance'
       ? { appearance: { theme_mode: themeMode, ...(themeColor ? { theme_color: themeColor } : {}) } }
       : activeStep.id === 'timetable'
         ? timetableMode ? { timetable: { view_mode: timetableMode } } : {}
-        : activeStep.id === 'homework'
-          ? { homework: { hide_completed_in_overview: hideCompletedHomework } }
-          : {};
+        : {};
     if (activeStep.id === 'appearance') {
       appearanceToRestoreRef.current = {
         ...appearanceToRestoreRef.current,
@@ -148,7 +135,7 @@ const Onboarding: React.FC = () => {
       onboarding: {
         version: CURRENT_ONBOARDING_VERSION,
         status: 'in_progress',
-        last_step: checkpoint,
+        last_step: checkpointFor(nextIndex),
       },
     });
     setStepIndex(nextIndex);
@@ -157,9 +144,7 @@ const Onboarding: React.FC = () => {
   const goBack = () => {
     if (stepIndex === 0) return;
     const previous = stepIndex - 1;
-    const previousStep = steps[previous].id;
-    if (previousStep === 'notifications') return;
-    void updatePreferences({ onboarding: { last_step: previousStep, status: 'in_progress' } });
+    void updatePreferences({ onboarding: { last_step: checkpointFor(previous), status: 'in_progress' } });
     setStepIndex(previous);
   };
 
@@ -173,7 +158,6 @@ const Onboarding: React.FC = () => {
       appearance: original.appearance,
       dashboard: original.dashboard,
       timetable: original.timetable,
-      homework: original.homework,
       onboarding: { version: CURRENT_ONBOARDING_VERSION, status: 'skipped', last_step: 'complete' },
     });
     navigate(destination, { replace: true });
@@ -190,7 +174,6 @@ const Onboarding: React.FC = () => {
     void updatePreferences({
       appearance: { theme_mode: themeMode, ...(themeColor ? { theme_color: themeColor } : {}) },
       ...(timetableMode ? { timetable: { view_mode: timetableMode } } : {}),
-      homework: { hide_completed_in_overview: hideCompletedHomework },
       onboarding: { version: CURRENT_ONBOARDING_VERSION, status: 'completed', last_step: 'complete' },
     });
     navigate(destination, { replace: true });
@@ -217,7 +200,7 @@ const Onboarding: React.FC = () => {
               <p className="text-xs text-surface-500 min-[900px]:text-sm">Dein Schulportal</p>
             </div>
           </div>
-          <button type="button" onClick={skip} className="btn btn-ghost px-3">Später einrichten</button>
+          {!isNotificationStep && <button type="button" onClick={skip} className="btn btn-ghost px-3">Später einrichten</button>}
         </header>
 
         <div className="mt-6 grid gap-2 sm:mt-8 min-[900px]:mt-10 min-[900px]:gap-3" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} aria-label={`Schritt ${stepIndex + 1} von ${steps.length}`}>
@@ -229,7 +212,7 @@ const Onboarding: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex flex-1 items-center py-8 sm:items-start sm:py-12 min-[900px]:py-14">
+        <div className={`flex flex-1 py-8 sm:items-start sm:py-12 min-[900px]:py-14 ${isNotificationStep ? 'items-start' : 'items-center'}`}>
           <section key={activeStep.id} className="mx-auto w-full min-w-0 max-w-6xl animate-fade-in">
             {activeStep.id === 'welcome' && (
               <div className="max-w-2xl sm:grid sm:max-w-none sm:grid-cols-[minmax(0,0.85fr)_minmax(18rem,1.15fr)] sm:items-center sm:gap-8 min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(22rem,0.9fr)] min-[900px]:gap-16 xl:gap-24">
@@ -298,57 +281,16 @@ const Onboarding: React.FC = () => {
               </div>
             )}
 
-            {activeStep.id === 'homework' && (
-              <div className="max-w-2xl sm:grid sm:max-w-none sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:items-start sm:gap-8 min-[900px]:gap-16 xl:gap-24">
-                <StepHeading
-                  icon={BookOpenIcon}
-                  eyebrow="Klare Prioritäten"
-                  title="Erledigte Hausaufgaben ausblenden?"
-                  description="Wenn du die Aufgaben erledigt hast, kannst du sie in der Übersicht „Mein Unterricht“ automatisch ausblenden."
-                />
-                <label className="mt-7 flex cursor-pointer items-center gap-3 rounded-xl border border-surface-200 bg-white p-4 text-sm font-medium text-surface-800 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-200 sm:mt-0">
-                  <input
-                    type="checkbox"
-                    className="h-4 w-4 rounded border-surface-300 text-primary-600 focus:ring-primary-500"
-                    checked={hideCompletedHomework}
-                    onChange={event => setHideCompletedHomework(event.target.checked)}
-                  />
-                  Erledigte Hausaufgaben in „Mein Unterricht“ ausblenden
-                </label>
-              </div>
-            )}
-
-            {activeStep.id === 'guide' && (
-              <div className="max-w-2xl">
-                <StepHeading icon={AcademicCapIcon} eyebrow="Deine Schule" title="Du machst den Anfang." description="Du bist der erste Nutzer an deiner Schule. Deshalb läuft vielleicht noch nicht alles rund. Melde später Probleme und Feedback über „Feedback geben“ in der Seitenleiste." />
-              </div>
-            )}
-
-            {activeStep.id === 'notifications' && (
-              <div className="max-w-2xl sm:grid sm:max-w-none sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] sm:items-start sm:gap-8 min-[900px]:gap-16 xl:gap-24">
-                <StepHeading
-                  icon={BellAlertIcon}
-                  eyebrow="Benachrichtigungen"
-                  title="Was gibt’s Neues in der Schule?"
-                  description="Erhalte neue Schulportal-Nachrichten und Änderungen im Vertretungsplan auch bei geschlossener App. Wenn du sie aktivierst, fragt dein Gerät nach deiner Erlaubnis."
-                />
-                <div className="mt-7 space-y-3 sm:mt-0">
-                  <NotificationSettings />
-                  <p className="text-sm text-surface-500">Du kannst direkt zum Dashboard gehen und Benachrichtigungen später in den Einstellungen aktivieren.</p>
-                </div>
-              </div>
-            )}
+            {isNotificationStep && <NotificationStep onBack={goBack} onFinish={complete} />}
 
             {syncError && <p className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{syncError}</p>}
 
-            <div className="mt-8 flex items-center justify-between gap-3 sm:mt-10 min-[900px]:mt-12">
-              <button type="button" onClick={goBack} className={`btn btn-ghost ${stepIndex === 0 ? 'invisible' : ''}`} disabled={stepIndex === 0}><ArrowLeftIcon className="mr-2 h-4 w-4" />Zurück</button>
-              {stepIndex === steps.length - 1 ? (
-                <button type="button" onClick={complete} className="btn btn-primary px-6">Zum Dashboard<ArrowRightIcon className="ml-2 h-4 w-4" /></button>
-              ) : (
+            {!isNotificationStep && (
+              <div className="mt-8 flex items-center justify-between gap-3 sm:mt-10 min-[900px]:mt-12">
+                <button type="button" onClick={goBack} className={`btn btn-ghost ${stepIndex === 0 ? 'invisible' : ''}`} disabled={stepIndex === 0}><ArrowLeftIcon className="mr-2 h-4 w-4" />Zurück</button>
                 <button type="button" onClick={() => saveCurrentStep(stepIndex + 1)} className="btn btn-primary px-6">{activeStep.id === 'welcome' ? 'Lanis einrichten' : 'Weiter'}<ArrowRightIcon className="ml-2 h-4 w-4" /></button>
-              )}
-            </div>
+              </div>
+            )}
           </section>
 
         </div>
