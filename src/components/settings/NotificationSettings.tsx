@@ -1,5 +1,4 @@
 import { App } from '@capacitor/app';
-import { BellAlertIcon, BellIcon } from '@heroicons/react/24/outline';
 import { useEffect, useRef, useState } from 'react';
 import { capture } from '../../analytics/client';
 import { useAuth } from '../../contexts/AuthContext';
@@ -38,7 +37,6 @@ export default function NotificationSettings() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [loadAttempt, setLoadAttempt] = useState(0);
   const running = useRef(false);
 
@@ -106,14 +104,14 @@ export default function NotificationSettings() {
     };
   }, [token, supported, loadAttempt]);
 
-  const active = Boolean(prefs?.enabled && deviceEnabled && permissionAllowed);
+  const deviceSubscribed = deviceEnabled && (prefs?.enabled ?? true);
+  const permissionsBlocked = permissionDenied || (deviceSubscribed && !permissionAllowed);
 
   const run = async (action: () => Promise<void>) => {
     if (running.current) return;
     running.current = true;
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       await action();
     } catch (failure) {
@@ -143,7 +141,11 @@ export default function NotificationSettings() {
         const status = await LanisNative.setNotifications({ enabled: true });
         setPermissionAllowed(status.notificationsAllowed);
         setPermissionDenied(!status.notificationsAllowed);
-        if (!status.notificationsAllowed) return;
+        if (!status.notificationsAllowed) {
+          if (status.notificationsEnabled) await LanisNative.setNotifications({ enabled: false });
+          setDeviceEnabled(false);
+          return;
+        }
         if (!status.notificationsEnabled) throw new Error('Dieses Gerät konnte nicht für Benachrichtigungen registriert werden.');
       } else {
         const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
@@ -207,69 +209,53 @@ export default function NotificationSettings() {
     setDeviceEnabled(false);
   };
 
-  const sendTest = async () => {
-    const result = await notificationsAPI.sendTest(token!);
-    if (!result.success) throw new Error('Die Testbenachrichtigung konnte nicht gesendet werden.');
-    setNotice('Testbenachrichtigung gesendet.');
-  };
-
-  const Icon = active ? BellAlertIcon : BellIcon;
   return (
-    <div className="space-y-5">
-      <section className="card space-y-4">
-        <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-primary-50 p-2.5 text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-            <Icon className="h-5 w-5" aria-hidden="true" />
-          </div>
-          <div>
-            <h2 className="item-title">Dieses Gerät</h2>
-            <p className="mt-1 text-sm text-surface-500" role="status">
-              {loading ? 'Einstellungen werden geladen …' : active ? 'Benachrichtigungen sind aktiv.' : 'Benachrichtigungen sind aus.'}
-            </p>
-          </div>
-        </div>
-        {!supported && <p className="text-sm text-surface-500">Dieser Browser unterstützt keine Benachrichtigungen. Auf iPhone und iPad kannst du Lanis zuerst zum Home-Bildschirm hinzufügen.</p>}
-        {supported && prefs && !configured && <p className="text-sm text-surface-500">Benachrichtigungen sind hier derzeit nicht verfügbar.</p>}
-        {permissionDenied && (
+    <section className="card" aria-labelledby="push-settings-heading" aria-busy={loading || busy}>
+      <div className="flex items-center justify-between gap-4">
+        <h2 id="push-settings-heading" className="item-title">Push auf diesem Gerät</h2>
+        <SettingsSwitch
+          label="Push auf diesem Gerät"
+          checked={deviceSubscribed}
+          disabled={loading || busy || (!deviceSubscribed && (!configured || permissionsBlocked))}
+          onChange={() => void run(deviceSubscribed ? deactivate : activate)}
+        />
+      </div>
+      {!supported && <p className="mt-3 text-sm text-surface-500">Dieser Browser unterstützt keine Benachrichtigungen. Auf iPhone und iPad kannst du Lanis zuerst zum Home-Bildschirm hinzufügen.</p>}
+      {supported && prefs && !configured && <p className="mt-3 text-sm text-surface-500">Benachrichtigungen sind hier derzeit nicht verfügbar.</p>}
+      {permissionsBlocked && (
+        <div className="mt-3 space-y-2">
           <p className="text-sm text-surface-500">
-            {isAndroid ? 'Erlaube Benachrichtigungen in den Android-Einstellungen. Kehre danach hierher zurück.' : 'Erlaube Benachrichtigungen in den Website-Einstellungen deines Browsers.'}
+            {isAndroid ? 'Erlaube Benachrichtigungen in den Android-Einstellungen.' : 'Erlaube Benachrichtigungen in den Website-Einstellungen deines Browsers.'}
           </p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          {permissionDenied && isAndroid && <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void run(() => LanisNative.openNotificationSettings())}>Android-Einstellungen öffnen</button>}
-          {configured && !permissionDenied && !active && <button type="button" className="btn btn-primary" disabled={loading || busy} onClick={() => void run(activate)}>{busy ? 'Wird aktiviert …' : 'Benachrichtigungen aktivieren'}</button>}
-          {active && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void run(sendTest)}>Test senden</button>}
-          {deviceEnabled && <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void run(deactivate)}>Auf diesem Gerät deaktivieren</button>}
-          {error && !prefs && <button type="button" className="btn btn-secondary" onClick={() => setLoadAttempt(loadAttempt + 1)}>Erneut versuchen</button>}
+          {isAndroid && (
+            <button type="button" className="btn btn-secondary" disabled={busy} onClick={() => void run(() => LanisNative.openNotificationSettings())}>
+              Android-Einstellungen öffnen
+            </button>
+          )}
         </div>
-      </section>
+      )}
 
       {prefs?.enabled && (
-        <section className="card">
-          <h2 className="item-title">Was möchtest du erhalten?</h2>
-          <p className="mt-1 text-sm text-surface-500">Diese Auswahl gilt für alle Geräte mit deinem Lanis-Konto. Änderungen werden automatisch gespeichert.</p>
-          <div className="mt-3 divide-y divide-surface-100 dark:divide-surface-800">
-            {topics.map(topic => {
-              const lastCategory = topic.key === 'messages_enabled' && prefs.messages_enabled && !prefs.vertretungsplan_enabled
-                || topic.key === 'vertretungsplan_enabled' && prefs.vertretungsplan_enabled && !prefs.messages_enabled;
-              return (
-                <div key={topic.key} className="flex items-center justify-between gap-4 py-4">
-                  <div>
-                    <p className="text-sm font-medium">{topic.label}</p>
-                    <p className="mt-1 text-xs text-surface-500">
-                      {'description' in topic ? topic.description : selectedClass ? `Für die Klasse ${selectedClass}.` : 'Für deine automatisch erkannte Klasse.'}
-                    </p>
-                  </div>
-                  <SettingsSwitch label={topic.label} checked={prefs[topic.key]} disabled={busy || lastCategory} onChange={() => void run(() => save({ ...prefs, [topic.key]: !prefs[topic.key] }))} />
+        <div className="mt-4 divide-y divide-surface-100 border-t border-surface-100 dark:divide-surface-800 dark:border-surface-800">
+          {topics.map(topic => {
+            const lastCategory = topic.key === 'messages_enabled' && prefs.messages_enabled && !prefs.vertretungsplan_enabled
+              || topic.key === 'vertretungsplan_enabled' && prefs.vertretungsplan_enabled && !prefs.messages_enabled;
+            return (
+              <div key={topic.key} className="flex items-center justify-between gap-4 py-4 last:pb-0">
+                <div>
+                  <p className="text-sm font-medium">{topic.label}</p>
+                  <p className="mt-1 text-xs text-surface-500">
+                    {'description' in topic ? topic.description : selectedClass ? `Für die Klasse ${selectedClass}.` : 'Für deine automatisch erkannte Klasse.'}
+                  </p>
                 </div>
-              );
-            })}
-          </div>
-          <p className="text-xs text-surface-500" role="status">{busy ? 'Änderung wird verarbeitet …' : 'Mindestens eine Benachrichtigungsart bleibt ausgewählt.'}</p>
-        </section>
+                <SettingsSwitch label={topic.label} checked={prefs[topic.key]} disabled={busy || lastCategory} onChange={() => void run(() => save({ ...prefs, [topic.key]: !prefs[topic.key] }))} />
+              </div>
+            );
+          })}
+        </div>
       )}
-      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>}
-      {notice && <p role="status" className="rounded-xl bg-primary-50 p-3 text-sm text-primary-800 dark:bg-primary-950 dark:text-primary-200">{notice}</p>}
-    </div>
+      {error && <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>}
+      {error && !prefs && <button type="button" className="btn btn-secondary mt-3" onClick={() => setLoadAttempt(loadAttempt + 1)}>Erneut versuchen</button>}
+    </section>
   );
 }

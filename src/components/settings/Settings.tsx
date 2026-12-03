@@ -611,6 +611,7 @@ const Settings: React.FC = () => {
   ));
   const requestedSection = location.pathname.slice(settingsRoot.length).split('/').filter(Boolean)[0];
   const sectionAliases: Record<string, SettingsSection> = {
+    dashboard: 'notifications',
     homework: 'appearance',
     vertretungsplan: 'timetable',
     sidebar: 'navigation',
@@ -698,9 +699,9 @@ const Settings: React.FC = () => {
         {sectionMeta[section].subtitle && <p className="page-subtitle">{sectionMeta[section].subtitle}</p>}
       </div>
 
-      {section === 'home' && <div className="space-y-6"><SettingsIndex basePath={basePath} sections={visibleSettingsSections} /><DashboardSettings /></div>}
+      {section === 'home' && <SettingsIndex basePath={basePath} sections={visibleSettingsSections} />}
 
-      {syncError && section !== 'notifications' && section !== 'home' && (
+      {syncError && section !== 'home' && (
         <p className="mb-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{syncError}</p>
       )}
 
@@ -711,7 +712,12 @@ const Settings: React.FC = () => {
         </div>
       )}
       {section === 'android' && <AndroidSettings />}
-      {section === 'notifications' && <NotificationSettings />}
+      {section === 'notifications' && (
+        <div className="space-y-6">
+          <NotificationSettings />
+          <DashboardSettings />
+        </div>
+      )}
       {section === 'navigation' && <SidebarSettings />}
       {section === 'connections' && <AgentsSettings />}
       {section === 'privacy' && <div className="space-y-6"><AnalyticsControls /><AccountSettings /></div>}
