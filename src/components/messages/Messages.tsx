@@ -434,7 +434,7 @@ const Messages: React.FC = () => {
   };
 
   const sendReply = async () => {
-    if (!token || !selectedConversation || isReplying || !replyBody.trim()) return;
+    if (!token || !selectedConversation || isConversationLoading || isReplying || !replyBody.trim()) return;
     const failure = { id: selectedConversation, text: 'Antwort konnte nicht gesendet werden. Versuche es erneut.' };
     setReplyError(null);
     try {
@@ -784,75 +784,75 @@ const Messages: React.FC = () => {
               </div>
             </div>
 
-            {isConversationLoading ? (
-              <ConversationSkeleton />
-            ) : conversationError ? (
+            {!isConversationLoading && conversationError ? (
               <div className="empty-state" role="alert">
                 <p className="empty-state-text">{conversationError}</p>
                 <button className="btn btn-secondary mt-3" onClick={() => loadConversation(selectedConversation)}>Erneut versuchen</button>
               </div>
             ) : (
               <div className="relative min-h-0 flex-1">
-              <div
-                ref={messageHistory}
-                onScroll={event => { followHistory.current = isHistoryAtBottom(event.currentTarget); }}
-                className="absolute inset-x-0 top-0 bottom-[var(--reply-history-inset,30px)] overflow-y-auto px-4 pt-4 pb-[calc(var(--reply-history-overlap,22px)+1rem)] sm:px-6"
-              >
-                <div className="mx-auto max-w-3xl space-y-3">
-                  {conversationMessages.map((message, index) => {
-                    const day = formatDate(message.date).split(' ')[0];
-                    const previousDay = index > 0 ? formatDate(conversationMessages[index - 1].date).split(' ')[0] : '';
-                    return (
-                      <React.Fragment key={message.id}>
-                        {day !== previousDay && (
-                          <div className="flex items-center gap-3 py-2 text-xs text-surface-600 before:h-px before:flex-1 before:bg-surface-200 after:h-px after:flex-1 after:bg-surface-200 dark:text-surface-400 dark:before:bg-surface-700 dark:after:bg-surface-700">
-                            {isToday(parseISO(message.date)) ? 'Heute' : isYesterday(parseISO(message.date)) ? 'Gestern' : day}
-                          </div>
-                        )}
-                        <article className="card p-3 sm:p-4">
-                          <div className="mb-2 flex items-baseline justify-between gap-3">
-                            <h3 className="break-words text-sm font-semibold text-surface-900 dark:text-surface-100">{message.sender}</h3>
-                            <time className="shrink-0 text-xs text-surface-600 dark:text-surface-400" title={formatDate(message.date)}>
-                              {isValid(parseISO(message.date)) ? format(parseISO(message.date), 'HH:mm') : message.date}
-                            </time>
-                          </div>
-                          <SchulportalText messages content={message.content} legacyHtml={Boolean(message.Inhalt)} />
-                        </article>
-                      </React.Fragment>
-                    );
-                  })}
-                  {conversationMessages.length === 0 && <p className="empty-state-text py-6 text-center">Keine Nachrichten in dieser Unterhaltung.</p>}
-                </div>
-              </div>
-
-              <div ref={replyComposer} className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-2 sm:px-6">
-                <div className="relative mx-auto max-w-3xl">
-                  {replyError?.id === selectedConversation && (
-                    <p role="alert" className="mb-2 text-sm text-red-600 dark:text-red-400">{replyError.text}</p>
+                <div
+                  ref={messageHistory}
+                  onScroll={event => { followHistory.current = isHistoryAtBottom(event.currentTarget); }}
+                  className="absolute inset-x-0 top-0 bottom-[var(--reply-history-inset,30px)] overflow-y-auto px-4 pt-4 pb-[calc(var(--reply-history-overlap,22px)+1rem)] sm:px-6"
+                >
+                  {isConversationLoading ? <ConversationSkeleton /> : (
+                    <div className="mx-auto max-w-3xl space-y-3">
+                      {conversationMessages.map((message, index) => {
+                        const day = formatDate(message.date).split(' ')[0];
+                        const previousDay = index > 0 ? formatDate(conversationMessages[index - 1].date).split(' ')[0] : '';
+                        return (
+                          <React.Fragment key={message.id}>
+                            {day !== previousDay && (
+                              <div className="flex items-center gap-3 py-2 text-xs text-surface-600 before:h-px before:flex-1 before:bg-surface-200 after:h-px after:flex-1 after:bg-surface-200 dark:text-surface-400 dark:before:bg-surface-700 dark:after:bg-surface-700">
+                                {isToday(parseISO(message.date)) ? 'Heute' : isYesterday(parseISO(message.date)) ? 'Gestern' : day}
+                              </div>
+                            )}
+                            <article className="card p-3 sm:p-4">
+                              <div className="mb-2 flex items-baseline justify-between gap-3">
+                                <h3 className="break-words text-sm font-semibold text-surface-900 dark:text-surface-100">{message.sender}</h3>
+                                <time className="shrink-0 text-xs text-surface-600 dark:text-surface-400" title={formatDate(message.date)}>
+                                  {isValid(parseISO(message.date)) ? format(parseISO(message.date), 'HH:mm') : message.date}
+                                </time>
+                              </div>
+                              <SchulportalText messages content={message.content} legacyHtml={Boolean(message.Inhalt)} />
+                            </article>
+                          </React.Fragment>
+                        );
+                      })}
+                      {conversationMessages.length === 0 && <p className="empty-state-text py-6 text-center">Keine Nachrichten in dieser Unterhaltung.</p>}
+                    </div>
                   )}
-                  <MessageComposer
-                    key={selectedConversation}
-                    variant="reply"
-                    pillRef={replyPill}
-                    value={replyBody}
-                    onChange={body => setReplyDrafts(current => ({ ...current, [selectedConversation]: body }))}
-                  >
-                    <button
-                      type="button"
-                      onClick={sendReply}
-                      aria-label={isReplying ? 'Antwort wird gesendet' : 'Antwort senden'}
-                      disabled={isReplying || !replyBody.trim()}
-                      className="btn btn-primary mb-1 h-9 w-9 shrink-0 rounded-full p-0 disabled:opacity-50"
-                    >
-                      {isReplying ? (
-                        <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                      ) : (
-                        <ArrowUpIcon aria-hidden="true" className="h-5 w-5" />
-                      )}
-                    </button>
-                  </MessageComposer>
                 </div>
-              </div>
+
+                <div ref={replyComposer} className="pointer-events-none absolute inset-x-0 bottom-0 px-4 pb-2 sm:px-6">
+                  <div className="relative mx-auto max-w-3xl">
+                    {replyError?.id === selectedConversation && (
+                      <p role="alert" className="mb-2 text-sm text-red-600 dark:text-red-400">{replyError.text}</p>
+                    )}
+                    <MessageComposer
+                      key={selectedConversation}
+                      variant="reply"
+                      pillRef={replyPill}
+                      value={replyBody}
+                      onChange={body => setReplyDrafts(current => ({ ...current, [selectedConversation]: body }))}
+                    >
+                      <button
+                        type="button"
+                        onClick={sendReply}
+                        aria-label={isReplying ? 'Antwort wird gesendet' : 'Antwort senden'}
+                        disabled={isConversationLoading || isReplying || !replyBody.trim()}
+                        className="btn btn-primary mb-1 h-9 w-9 shrink-0 rounded-full p-0 disabled:opacity-50"
+                      >
+                        {isReplying ? (
+                          <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                        ) : (
+                          <ArrowUpIcon aria-hidden="true" className="h-5 w-5" />
+                        )}
+                      </button>
+                    </MessageComposer>
+                  </div>
+                </div>
               </div>
             )}
           </>
