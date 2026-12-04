@@ -15,7 +15,6 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   XMarkIcon,
-  FunnelIcon,
   MagnifyingGlassIcon,
   ListBulletIcon,
   Squares2X2Icon,
@@ -241,20 +240,28 @@ const Kalender: React.FC = () => {
 
 
   return (
-    <div className="h-full flex flex-col module-page">
+    <div className="module-page flex min-h-0 flex-1 flex-col">
       <SEO
         title="Kalender"
         description="Lanis Kalender — Behalte den Überblick über Termine, Klausuren und Veranstaltungen im Schulportal Hessen."
         path="/calendar"
         noindex
       />
-      <div className="page-header flex-shrink-0">
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="page-title">Kalender</h1>
+      <div className="page-header flex flex-wrap items-center justify-between gap-3 pt-3">
+        <h1 className="page-title">Kalender</h1>
+        <div className="ml-auto flex w-full flex-wrap items-center justify-end gap-3 sm:w-auto">
+          <div className="relative w-full sm:w-56 lg:w-72">
+            <MagnifyingGlassIcon aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-surface-400" />
+            <input
+              type="search"
+              aria-label="Kalender durchsuchen"
+              placeholder="Suchen..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="input h-11 pl-9"
+            />
           </div>
-
-          <div className="flex items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
             <button
               onClick={goToToday}
               className="btn btn-secondary"
@@ -287,20 +294,19 @@ const Kalender: React.FC = () => {
                 <ListBulletIcon className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex bg-surface-100 dark:bg-surface-800 rounded-xl overflow-hidden border border-surface-200 dark:border-surface-700">
-              <button
-                onClick={goToPrevMonth}
-                className="p-2 text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors"
-              >
-                <ChevronLeftIcon className="h-4 w-4" />
-              </button>
-              <button
-                onClick={goToNextMonth}
-                className="p-2 text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors border-l border-surface-200 dark:border-surface-700"
-              >
-                <ChevronRightIcon className="h-4 w-4" />
-              </button>
-            </div>
+            <Select
+              aria-label="Kategorie filtern"
+              value={selectedCategory}
+              onValueChange={(value) => setSelectedCategory(value)}
+              className="h-11 w-auto min-w-0 max-w-48"
+            >
+              <SelectOption value="">Alle Kategorien</SelectOption>
+              {categories.map((cat) => (
+                <SelectOption key={cat.id} value={cat.id}>
+                  {cat.name}
+                </SelectOption>
+              ))}
+            </Select>
           </div>
         </div>
       </div>
@@ -311,47 +317,29 @@ const Kalender: React.FC = () => {
         </div>
       )}
 
-      <div className="mb-6 card flex-shrink-0">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <FunnelIcon className="h-3.5 w-3.5 text-surface-400" />
-            <span className="text-xs font-medium text-surface-600">Filter:</span>
-          </div>
-
-          <Select
-            aria-label="Kategorie filtern" value={selectedCategory}
-            onValueChange={(value) => setSelectedCategory(value)}
-            className="input text-xs py-1.5 w-auto"
+      <div className="sticky top-0 z-10 mb-2 flex shrink-0 items-center justify-between gap-3 border-b border-surface-200 bg-surface-50/95 py-2 backdrop-blur dark:border-surface-700 dark:bg-surface-950/95">
+        <h2 className="section-title">{format(currentDate, 'MMMM yyyy', { locale: de })}</h2>
+        <div className="flex bg-surface-100 dark:bg-surface-800 rounded-xl overflow-hidden border border-surface-200 dark:border-surface-700">
+          <button
+            aria-label="Vorheriger Monat"
+            onClick={goToPrevMonth}
+            className="p-2 text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors"
           >
-            <SelectOption value="">Alle Kategorien</SelectOption>
-            {categories.map((cat) => (
-              <SelectOption key={cat.id} value={cat.id}>
-                {cat.name}
-              </SelectOption>
-            ))}
-          </Select>
-
-          <div className="relative">
-            <MagnifyingGlassIcon className="h-3.5 w-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-surface-400" />
-            <input
-              type="text"
-              placeholder="Suchen..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="input text-xs py-1.5 pl-9 w-48"
-            />
-          </div>
+            <ChevronLeftIcon className="h-4 w-4" />
+          </button>
+          <button
+            aria-label="Nächster Monat"
+            onClick={goToNextMonth}
+            className="p-2 text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200 hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors border-l border-surface-200 dark:border-surface-700"
+          >
+            <ChevronRightIcon className="h-4 w-4" />
+          </button>
         </div>
       </div>
 
       {/* Month View */}
       {calendarViewMode === 'month' && (
       <div className="flex-1 min-h-0 flex flex-col" aria-busy={isLoading && events.length === 0} aria-label="Kalenderereignisse">
-        <div className="sticky top-0 z-10 mb-2 flex-shrink-0 border-b border-surface-200 bg-surface-50/95 py-2 backdrop-blur dark:border-surface-700 dark:bg-surface-950/95">
-          <h2 className="section-title">
-            {format(currentDate, 'MMMM yyyy', { locale: de })}
-          </h2>
-        </div>
         <div className="grid grid-cols-7 gap-px mb-1 flex-shrink-0">
           {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((day) => (
             <div
@@ -363,11 +351,11 @@ const Kalender: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden rounded-xl border border-surface-100 bg-surface-200 dark:border-surface-700 dark:bg-surface-700">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden rounded-xl border border-surface-100 bg-surface-200 dark:border-surface-700 dark:bg-surface-700">
           {calendarWeeks.map(({ days, segments }) => (
             <div
               key={format(days[0], 'yyyy-MM-dd')}
-              className="relative min-h-[80px] border-b border-surface-200 last:border-b-0 sm:min-h-[160px] dark:border-surface-700"
+              className="relative min-h-[80px] grow shrink-0 border-b border-surface-200 last:border-b-0 sm:min-h-[160px] dark:border-surface-700"
             >
               <div className="absolute inset-0 grid grid-cols-7 gap-px bg-surface-200 dark:bg-surface-700">
                 {days.map((day) => {
@@ -443,11 +431,6 @@ const Kalender: React.FC = () => {
       {/* List / Agenda View */}
       {calendarViewMode === 'list' && (
         <div className="flex-1 min-h-0 flex flex-col" aria-busy={isLoading && events.length === 0} aria-label="Kalenderereignisse">
-          <div className="sticky top-0 z-10 mb-2 flex-shrink-0 border-b border-surface-200 bg-surface-50/95 py-2 backdrop-blur dark:border-surface-700 dark:bg-surface-950/95">
-            <h2 className="section-title">
-              {format(currentDate, 'MMMM yyyy', { locale: de })}
-            </h2>
-          </div>
           <div className="min-h-0 flex-1 overflow-y-auto space-y-1">
           {isLoading && events.length === 0 ? (
             <div className="space-y-1" aria-hidden="true">
