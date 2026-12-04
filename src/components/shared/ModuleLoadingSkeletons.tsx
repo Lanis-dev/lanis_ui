@@ -197,18 +197,29 @@ export const AttendanceSkeleton = () => (
 export const ConversationSkeleton = () => (
   <Loading
     label="Nachrichtenverlauf wird geladen"
-    className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-6"
+    className="mx-auto grid min-h-full max-w-3xl"
   >
-    <div className="mx-auto max-w-3xl space-y-3">
-      <Bar className="mx-auto my-2 h-3 w-16" />
-      {[0, 1, 2].map(i => (
-        <div key={i} className="card p-3 sm:p-4">
-          <div className="mb-2 flex justify-between gap-2">
-            <Bar className="h-5 w-28" />
-            <Bar className="h-4 w-12" />
+    <div className="flex h-full flex-col gap-3">
+      <div className="flex items-center gap-3 py-2 before:h-px before:flex-1 before:bg-surface-200 after:h-px after:flex-1 after:bg-surface-200 dark:before:bg-surface-700 dark:after:bg-surface-700">
+        <Bar className="my-0.5 h-3 w-14" />
+      </div>
+      {[
+        { className: 'grow', paragraphs: [['w-1/2'], ['w-full', 'w-11/12', 'w-3/4'], ['w-2/5']] },
+        { className: 'grow', paragraphs: [['w-5/6', 'w-2/3'], ['w-full', 'w-11/12', 'w-3/5']] },
+        { className: '', paragraphs: [['w-4/5', 'w-11/12', 'w-1/2']] },
+      ].map(({ className, paragraphs }, i) => (
+        <div key={i} className={`card flex flex-col p-3 sm:p-4 ${className}`}>
+          <div className="mb-2 flex h-5 items-center justify-between gap-3">
+            <Bar className="h-3.5 w-24" />
+            <Bar className="h-3 w-9" />
           </div>
-          <Bar className="h-5 w-full" />
-          <Bar className="mt-1 h-5 w-3/4" />
+          <div className="flex flex-1 flex-col justify-between gap-5 py-1">
+            {paragraphs.map(lines => (
+              <div key={lines[0]} className="space-y-2.5">
+                {lines.map(width => <Bar key={width} className={`h-3 ${width}`} />)}
+              </div>
+            ))}
+          </div>
         </div>
       ))}
     </div>
