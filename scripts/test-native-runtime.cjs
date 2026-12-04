@@ -137,7 +137,7 @@ test('stored account colours override a stale Ruby WebView theme, including appe
 
 async function notificationToggle({
   accountEnabled, deviceEnabled, registrationFails = false, loadFails = false, changeCategory = false,
-  fromOnboarding = false, permissionGranted = true,
+  selection, permissionGranted = true,
 }) {
   let cursor = 0;
   let mounted = false;
@@ -183,7 +183,7 @@ async function notificationToggle({
         },
         async updatePreferences(token, preferences) {
           actions.push(['account', preferences.enabled, preferences.vertretungsplan_enabled ?? false]);
-          if (fromOnboarding) assert.equal(preferences.messages_enabled, true);
+          if (selection) assert.equal(preferences.messages_enabled, selection.messages_enabled);
           return { success: true, preferences };
         },
       } };
@@ -196,7 +196,7 @@ async function notificationToggle({
   }).outputText, context);
   const render = () => {
     cursor = 0;
-    const tree = fromOnboarding ? context.exports.usePushNotifications() : context.exports.default();
+    const tree = selection ? context.exports.usePushNotifications() : context.exports.default();
     mounted = true;
     return tree;
   };
@@ -209,7 +209,7 @@ async function notificationToggle({
   };
   render();
   await settle();
-  if (fromOnboarding) return { activated: await render().activate({ enableBothTopics: true }), actions };
+  if (selection) return { activated: await render().activate(selection), actions };
   const control = findControl(render());
   assert.ok(control);
   assert.notEqual(control.disabled, true);
@@ -240,20 +240,25 @@ test('changing a notification category saves it immediately', async () => {
     [['account', true, true]]);
 });
 
-test('onboarding enables both topics for first-time subscribers after registering the device', async () => {
-  assert.deepEqual(await notificationToggle({ accountEnabled: false, deviceEnabled: false, fromOnboarding: true }), {
+test('onboarding saves the selected topics after registering the device', async () => {
+  const selection = { messages_enabled: false, vertretungsplan_enabled: true };
+  assert.deepEqual(await notificationToggle({ accountEnabled: false, deviceEnabled: false, selection }), {
     activated: true,
     actions: [['device', true], ['account', true, true]],
   });
+  assert.deepEqual(await notificationToggle({ accountEnabled: true, deviceEnabled: true, selection }), {
+    activated: true,
+    actions: [['account', true, true]],
+  });
 });
 
-test('onboarding keeps existing account settings when adding a device or when permission is denied', async () => {
-  assert.deepEqual(await notificationToggle({ accountEnabled: true, deviceEnabled: false, fromOnboarding: true }), {
-    activated: true,
-    actions: [['device', true]],
-  });
-  assert.deepEqual(await notificationToggle({ accountEnabled: false, deviceEnabled: false, fromOnboarding: true, permissionGranted: false }), {
+test('onboarding leaves account settings alone if permission is denied or no topics are selected', async () => {
+  const selection = { messages_enabled: false, vertretungsplan_enabled: true };
+  assert.deepEqual(await notificationToggle({ accountEnabled: false, deviceEnabled: false, selection, permissionGranted: false }), {
     activated: false,
     actions: [['device', true]],
   });
+  assert.deepEqual(await notificationToggle({
+    accountEnabled: false, deviceEnabled: false, selection: { ...selection, vertretungsplan_enabled: false },
+  }), { activated: false, actions: [] });
 });

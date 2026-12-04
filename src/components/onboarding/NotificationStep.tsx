@@ -1,13 +1,20 @@
 import { CalendarDaysIcon, ChatBubbleLeftIcon } from '@heroicons/react/24/outline';
 import { isAndroid } from '../../platform/native';
-import type { usePushNotifications } from '../settings/NotificationSettings';
+import type { NotificationTopics, usePushNotifications } from '../settings/NotificationSettings';
 
 const topics = [
   { key: 'messages_enabled', title: 'Neue Nachrichten', description: 'Aus dem Schulportal', icon: ChatBubbleLeftIcon },
   { key: 'vertretungsplan_enabled', title: 'Vertretungsplan', description: 'Änderungen für deine Klasse', icon: CalendarDaysIcon },
 ] as const;
 
-export default function NotificationStep({ push }: { push: ReturnType<typeof usePushNotifications> }) {
+interface NotificationStepProps {
+  push: ReturnType<typeof usePushNotifications>;
+  selection: NotificationTopics;
+  onChange: (selection: NotificationTopics) => void;
+  disabled: boolean;
+}
+
+export default function NotificationStep({ push, selection, onChange, disabled }: NotificationStepProps) {
   const {
     prefs, supported, configured, permissionsBlocked, loading, busy, error,
     openPermissionSettings, retry,
@@ -17,12 +24,22 @@ export default function NotificationStep({ push }: { push: ReturnType<typeof use
     <div className="mt-7 sm:mt-0">
       <ul className="grid gap-3 min-[900px]:gap-4">
         {topics.map(({ key, title, description, icon: Icon }) => (
-          <li key={key} className="flex items-center gap-3 rounded-2xl border border-surface-200 bg-white p-4 dark:border-surface-800 dark:bg-surface-900">
-            <Icon className="h-5 w-5 shrink-0 text-primary-700 dark:text-primary-300" aria-hidden="true" />
-            <div>
-              <p className="font-medium">{title}</p>
-              <p className="text-sm text-surface-500 dark:text-surface-400">{description}</p>
-            </div>
+          <li key={key}>
+            <button
+              type="button"
+              aria-pressed={selection[key]}
+              disabled={disabled}
+              onClick={() => onChange({ ...selection, [key]: !selection[key] })}
+              className={`flex w-full items-center gap-3 rounded-2xl border p-4 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 disabled:opacity-60 ${selection[key]
+                ? 'border-primary-500 bg-primary-50 ring-2 ring-primary-500/15 dark:bg-primary-950/40'
+                : 'border-surface-200 bg-white enabled:hover:border-surface-400 dark:border-surface-800 dark:bg-surface-900 dark:enabled:hover:border-surface-600'}`}
+            >
+              <Icon className="h-5 w-5 shrink-0 text-primary-700 dark:text-primary-300" aria-hidden="true" />
+              <span>
+                <span className="block font-medium">{title}</span>
+                <span className="block text-sm text-surface-500 dark:text-surface-400">{description}</span>
+              </span>
+            </button>
           </li>
         ))}
       </ul>

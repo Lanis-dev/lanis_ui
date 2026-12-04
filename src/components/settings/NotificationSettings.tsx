@@ -23,6 +23,8 @@ async function getWebPushManager() {
   return (registration.active ? registration : await navigator.serviceWorker.ready).pushManager;
 }
 
+export type NotificationTopics = Pick<NotificationPreferences, 'messages_enabled' | 'vertretungsplan_enabled'>;
+
 export function usePushNotifications(loadSettings = true) {
   const { token } = useAuth();
   const { preferences } = usePreferences();
@@ -134,9 +136,17 @@ export function usePushNotifications(loadSettings = true) {
     void capture('settings_updated', { section: 'notifications' });
   };
 
-  const activate = ({ enableBothTopics = false } = {}) => run(async () => {
+  const activate = (selection?: NotificationTopics) => run(async () => {
     if (!prefs || !token || !configured || permissionsBlocked) return false;
-    if (deviceSubscribed) return true;
+    if (selection && !selection.messages_enabled && !selection.vertretungsplan_enabled) return false;
+    const selectionChanged = selection && (
+      selection.messages_enabled !== prefs.messages_enabled ||
+      selection.vertretungsplan_enabled !== prefs.vertretungsplan_enabled
+    );
+    if (deviceSubscribed) {
+      if (selectionChanged) await save({ ...prefs, ...selection });
+      return true;
+    }
     let subscription: PushSubscription | null = null;
     try {
       if (isAndroid) {
@@ -170,11 +180,11 @@ export function usePushNotifications(loadSettings = true) {
         });
         if (!result.success) throw new Error('Der Browser konnte nicht für Benachrichtigungen registriert werden.');
       }
-      if (!prefs.enabled) {
+      if (!prefs.enabled || selectionChanged) {
         await save({
           ...prefs,
-          messages_enabled: enableBothTopics || prefs.messages_enabled || !prefs.vertretungsplan_enabled,
-          vertretungsplan_enabled: enableBothTopics || prefs.vertretungsplan_enabled,
+          messages_enabled: prefs.messages_enabled || !prefs.vertretungsplan_enabled,
+          ...selection,
           enabled: true,
         });
       }

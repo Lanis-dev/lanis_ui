@@ -20,7 +20,7 @@ import { OnboardingStep, ThemeColor, ThemeMode, TimetableViewMode, UserPreferenc
 import SEO from '../seo/SEO';
 import AppIcon from '../AppIcon';
 import NotificationStep from './NotificationStep';
-import { usePushNotifications } from '../settings/NotificationSettings';
+import { usePushNotifications, type NotificationTopics } from '../settings/NotificationSettings';
 
 const steps = [
   { id: 'welcome', label: 'Start' },
@@ -80,8 +80,13 @@ const Onboarding: React.FC = () => {
   const activeStep = steps[stepIndex];
   const isNotificationStep = activeStep.id === 'notifications';
   const push = usePushNotifications(isNotificationStep && !isLoading);
+  const [notificationDraft, setNotificationDraft] = useState<NotificationTopics | null>(null);
+  const notificationSelection = notificationDraft ?? {
+    messages_enabled: push.prefs?.enabled ? push.prefs.messages_enabled : true,
+    vertretungsplan_enabled: push.prefs?.enabled ? push.prefs.vertretungsplan_enabled : true,
+  };
+  const hasSelectedTopic = notificationSelection.messages_enabled || notificationSelection.vertretungsplan_enabled;
   const canActivatePush = push.configured && !push.loading && !push.busy && !push.permissionsBlocked;
-  const pushIsActive = push.deviceSubscribed && !push.loading && !push.permissionsBlocked;
 
   useEffect(() => {
     if (isLoading || hydratedRef.current) return;
@@ -189,13 +194,13 @@ const Onboarding: React.FC = () => {
   const advance = async () => {
     if (!isNotificationStep) {
       saveCurrentStep(stepIndex + 1);
-    } else if (pushIsActive || await push.activate({ enableBothTopics: true })) {
+    } else if (await push.activate(notificationSelection)) {
       complete();
     }
   };
 
   const nextLabel = isNotificationStep
-    ? push.busy ? 'Bitte warten …' : pushIsActive ? 'Zum Dashboard' : 'Push aktivieren'
+    ? push.busy ? 'Bitte warten …' : push.deviceSubscribed ? 'Weiter' : 'Push aktivieren'
     : activeStep.id === 'welcome' ? 'Lanis einrichten' : 'Weiter';
 
   if (isLoading) {
@@ -304,8 +309,8 @@ const Onboarding: React.FC = () => {
 
             {isNotificationStep && (
               <div className={stepColumns}>
-                <StepHeading icon={BellAlertIcon} eyebrow="Benachrichtigungen" title="Updates aus dem Schulportal" description="Erhalte Updates, auch wenn Lanis geschlossen ist." />
-                <NotificationStep push={push} />
+                <StepHeading icon={BellAlertIcon} eyebrow="Benachrichtigungen" title="Worüber möchtest du Bescheid bekommen?" description="Erhalte Updates, auch wenn Lanis geschlossen ist." />
+                <NotificationStep push={push} selection={notificationSelection} onChange={setNotificationDraft} disabled={!canActivatePush} />
               </div>
             )}
 
@@ -318,7 +323,7 @@ const Onboarding: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void advance()}
-                disabled={isNotificationStep && (push.busy || (!pushIsActive && !canActivatePush))}
+                disabled={isNotificationStep && (!canActivatePush || !hasSelectedTopic)}
                 className="btn btn-primary px-6"
               >
                 {nextLabel}<ArrowRightIcon className="ml-2 h-4 w-4 shrink-0" aria-hidden="true" />
