@@ -25,7 +25,7 @@ async function getWebPushManager() {
 
 export type NotificationTopics = Pick<NotificationPreferences, 'messages_enabled' | 'vertretungsplan_enabled'>;
 
-export function usePushNotifications() {
+export function usePushNotifications(loadSettings = true) {
   const { token } = useAuth();
   const { preferences } = usePreferences();
   const selectedClass = preferences.vertretungsplan.class_override.trim();
@@ -43,6 +43,7 @@ export function usePushNotifications() {
   const running = useRef(false);
 
   useEffect(() => {
+    if (!loadSettings) return;
     let active = true;
     const controller = new AbortController();
     const refreshDevice = async (reconcileWeb = false) => {
@@ -104,7 +105,7 @@ export function usePushNotifications() {
       window.removeEventListener('focus', refresh);
       void listener?.then(handle => handle.remove());
     };
-  }, [token, supported, loadAttempt]);
+  }, [token, supported, loadAttempt, loadSettings]);
 
   const deviceSubscribed = deviceEnabled && (prefs?.enabled ?? true);
   const permissionsBlocked = permissionDenied || (deviceSubscribed && !permissionAllowed);

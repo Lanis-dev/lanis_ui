@@ -5,6 +5,7 @@ import { messagesReturnPath } from '../../utils/messageRoutes';
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
+  BellAlertIcon,
   CalendarDaysIcon,
   CheckIcon,
   Cog6ToothIcon,
@@ -19,6 +20,7 @@ import { OnboardingStep, ThemeColor, ThemeMode, TimetableViewMode, UserPreferenc
 import SEO from '../seo/SEO';
 import AppIcon from '../AppIcon';
 import NotificationStep from './NotificationStep';
+import { usePushNotifications, type NotificationTopics } from '../settings/NotificationSettings';
 
 const steps = [
   { id: 'welcome', label: 'Start' },
@@ -38,6 +40,8 @@ function checkpointFor(index: number): OnboardingStep {
   // The backend already accepts this checkpoint for the terminal screen.
   return id === 'notifications' ? 'complete' : id;
 }
+
+const stepColumns = 'max-w-2xl sm:grid sm:max-w-none sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:items-start sm:gap-8 min-[900px]:gap-16 xl:gap-24';
 
 const themeModes: Array<{ id: ThemeMode; label: string; note: string }> = [
   { id: 'system', label: 'Automatisch', note: 'Folgt deinem Gerät' },
@@ -75,6 +79,13 @@ const Onboarding: React.FC = () => {
   const appearanceToRestoreRef = useRef(preferences.appearance);
   const activeStep = steps[stepIndex];
   const isNotificationStep = activeStep.id === 'notifications';
+  const push = usePushNotifications(isNotificationStep && !isLoading);
+  const [notificationDraft, setNotificationDraft] = useState<NotificationTopics | null>(null);
+  const notificationSelection = notificationDraft ?? {
+    messages_enabled: push.prefs?.enabled ? push.prefs.messages_enabled : true,
+    vertretungsplan_enabled: push.prefs?.enabled ? push.prefs.vertretungsplan_enabled : true,
+  };
+  const canChooseNotifications = push.configured && !push.loading && !push.busy && !push.permissionsBlocked;
 
   useEffect(() => {
     if (isLoading || hydratedRef.current) return;
@@ -179,6 +190,18 @@ const Onboarding: React.FC = () => {
     navigate(destination, { replace: true });
   };
 
+  const advance = async () => {
+    if (!isNotificationStep) {
+      saveCurrentStep(stepIndex + 1);
+    } else if (await push.activate(notificationSelection)) {
+      complete();
+    }
+  };
+
+  const nextLabel = isNotificationStep
+    ? push.busy ? 'Bitte warten …' : push.deviceSubscribed ? 'Auswahl speichern' : 'Auswahl aktivieren'
+    : activeStep.id === 'welcome' ? 'Lanis einrichten' : 'Weiter';
+
   if (isLoading) {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-surface-50 dark:bg-surface-950">
@@ -200,7 +223,9 @@ const Onboarding: React.FC = () => {
               <p className="text-xs text-surface-500 min-[900px]:text-sm">Dein Schulportal</p>
             </div>
           </div>
-          {!isNotificationStep && <button type="button" onClick={skip} className="btn btn-ghost px-3">Später einrichten</button>}
+          <button type="button" onClick={isNotificationStep ? complete : skip} disabled={push.busy} className="btn btn-ghost px-3">
+            {isNotificationStep ? 'Jetzt nicht' : 'Später einrichten'}
+          </button>
         </header>
 
         <div className="mt-6 grid gap-2 sm:mt-8 min-[900px]:mt-10 min-[900px]:gap-3" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} aria-label={`Schritt ${stepIndex + 1} von ${steps.length}`}>
@@ -212,7 +237,7 @@ const Onboarding: React.FC = () => {
           ))}
         </div>
 
-        <div className={`flex flex-1 py-8 sm:items-start sm:py-12 min-[900px]:py-14 ${isNotificationStep ? 'items-start' : 'items-center'}`}>
+        <div className="flex flex-1 items-center py-8 sm:items-start sm:py-12 min-[900px]:py-14">
           <section key={activeStep.id} className="mx-auto w-full min-w-0 max-w-6xl animate-fade-in">
             {activeStep.id === 'welcome' && (
               <div className="max-w-2xl sm:grid sm:max-w-none sm:grid-cols-[minmax(0,0.85fr)_minmax(18rem,1.15fr)] sm:items-center sm:gap-8 min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(22rem,0.9fr)] min-[900px]:gap-16 xl:gap-24">
@@ -242,7 +267,7 @@ const Onboarding: React.FC = () => {
             )}
 
             {activeStep.id === 'appearance' && (
-              <div className="max-w-2xl sm:grid sm:max-w-none sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:items-start sm:gap-8 min-[900px]:gap-16 xl:gap-24">
+              <div className={stepColumns}>
                 <StepHeading icon={PaintBrushIcon} eyebrow="Dein Stil" title="Wie soll sich Lanis anfühlen?" description="Die Vorschau reagiert sofort. Darstellung und Farbe folgen dir auf andere Geräte." />
                 <div className="mt-7 sm:mt-0">
                   <fieldset>
@@ -272,7 +297,7 @@ const Onboarding: React.FC = () => {
             )}
 
             {activeStep.id === 'timetable' && (
-              <div className="max-w-2xl sm:grid sm:max-w-none sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:items-start sm:gap-8 min-[900px]:gap-16 xl:gap-24">
+              <div className={stepColumns}>
                 <StepHeading icon={CalendarDaysIcon} eyebrow="Deine Woche" title="Wie möchtest du deinen Stundenplan sehen?" description="Beide Ansichten berücksichtigen A-/B-Wochen und deine eigenen Stundenplananpassungen." />
                 <div className="mt-7 grid gap-4 sm:mt-0 sm:grid-cols-1 min-[900px]:grid-cols-2">
                   <TimetableChoice selected={timetableMode === 'rolling'} title="Kommende Schultage" description="Zeigt ab heute, was als Nächstes ansteht – ideal auf dem Handy." days={['HEUTE', 'MORGEN', 'MO', 'DI']} onClick={() => setTimetableMode('rolling')} />
@@ -281,16 +306,28 @@ const Onboarding: React.FC = () => {
               </div>
             )}
 
-            {isNotificationStep && <NotificationStep onBack={goBack} onFinish={complete} />}
+            {isNotificationStep && (
+              <div className={stepColumns}>
+                <StepHeading icon={BellAlertIcon} eyebrow="Benachrichtigungen" title="Worüber möchtest du Bescheid bekommen?" description="Erhalte Updates, auch wenn Lanis geschlossen ist." />
+                <NotificationStep push={push} selection={notificationSelection} onChange={setNotificationDraft} ready={canChooseNotifications} />
+              </div>
+            )}
 
             {syncError && <p className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{syncError}</p>}
 
-            {!isNotificationStep && (
-              <div className="mt-8 flex items-center justify-between gap-3 sm:mt-10 min-[900px]:mt-12">
-                <button type="button" onClick={goBack} className={`btn btn-ghost ${stepIndex === 0 ? 'invisible' : ''}`} disabled={stepIndex === 0}><ArrowLeftIcon className="mr-2 h-4 w-4" />Zurück</button>
-                <button type="button" onClick={() => saveCurrentStep(stepIndex + 1)} className="btn btn-primary px-6">{activeStep.id === 'welcome' ? 'Lanis einrichten' : 'Weiter'}<ArrowRightIcon className="ml-2 h-4 w-4" /></button>
-              </div>
-            )}
+            <div className="mt-8 flex items-center justify-between gap-3 sm:mt-10 min-[900px]:mt-12">
+              <button type="button" onClick={goBack} className={`btn btn-ghost ${stepIndex === 0 ? 'invisible' : ''}`} disabled={stepIndex === 0 || push.busy}>
+                <ArrowLeftIcon className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />Zurück
+              </button>
+              <button
+                type="button"
+                onClick={() => void advance()}
+                disabled={isNotificationStep && (!canChooseNotifications || (!notificationSelection.messages_enabled && !notificationSelection.vertretungsplan_enabled))}
+                className="btn btn-primary px-6"
+              >
+                {nextLabel}<ArrowRightIcon className="ml-2 h-4 w-4 shrink-0" aria-hidden="true" />
+              </button>
+            </div>
           </section>
 
         </div>
