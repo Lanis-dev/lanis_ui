@@ -539,7 +539,7 @@ const Kalender: React.FC = () => {
                     style={{ backgroundColor: selectedEvent.category_color }}
                   />
                 )}
-                <span className="text-sm text-surface-600">
+                <span className="text-sm text-surface-700 dark:text-surface-200">
                   {selectedEvent.category_name || 'Keine Kategorie'}
                 </span>
                 {selectedEvent.all_day && (
@@ -549,7 +549,7 @@ const Kalender: React.FC = () => {
 
               {/* Time */}
               {!selectedEvent.all_day && selectedEvent.start && (
-                <div className="text-sm text-surface-600 mb-4">
+                <div className="mb-4 text-sm text-surface-700 dark:text-surface-200">
                   {format(parseISO(selectedEvent.start), 'HH:mm', { locale: de })}
                   {selectedEvent.end && ` - ${format(parseISO(selectedEvent.end), 'HH:mm', { locale: de })}`}
                 </div>
