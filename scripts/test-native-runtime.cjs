@@ -201,7 +201,7 @@ async function notificationToggle({
     return tree;
   };
   const target = changeCategory ? 'Änderungen im Vertretungsplan'
-    : 'Push auf diesem Gerät';
+    : 'Push Benachrichtigungen auf diesem Gerät';
   const findControl = node => {
     if (Array.isArray(node)) return node.map(findControl).find(Boolean);
     if (node?.props?.label === target || (node?.type === 'button' && node.props.children === target)) return node.props;

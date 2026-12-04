@@ -240,9 +240,9 @@ export default function NotificationSettings() {
   return (
     <section className="card" aria-labelledby="push-settings-heading" aria-busy={loading || busy}>
       <div className="flex items-center justify-between gap-4">
-        <h2 id="push-settings-heading" className="item-title">Push auf diesem Gerät</h2>
+        <h2 id="push-settings-heading" className="item-title min-w-0 break-words">Push Benachrichtigungen auf diesem Gerät</h2>
         <SettingsSwitch
-          label="Push auf diesem Gerät"
+          label="Push Benachrichtigungen auf diesem Gerät"
           checked={deviceSubscribed}
           disabled={loading || busy || (!deviceSubscribed && (!configured || permissionsBlocked))}
           onChange={() => void (deviceSubscribed ? deactivate() : activate())}
