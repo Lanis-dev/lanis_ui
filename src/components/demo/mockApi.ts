@@ -57,10 +57,6 @@ const defaultMockNotificationPreferences = {
   vertretungsplan_enabled: false,
   vertretungsplan_class_mode: 'own',
   vertretungsplan_classes: [],
-  start_time: '07:00',
-  end_time: '21:00',
-  poll_interval_minutes: 15,
-  timezone: 'Europe/Berlin',
   show_preview: true,
 };
 

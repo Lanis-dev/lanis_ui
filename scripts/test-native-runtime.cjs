@@ -135,16 +135,17 @@ test('stored account colours override a stale Ruby WebView theme, including appe
   assert.equal(r.appearances.at(-1).oled, true);
 });
 
-async function notificationToggle({ accountEnabled, deviceEnabled, registrationFails = false, loadFails = false }) {
+async function notificationToggle({ accountEnabled, deviceEnabled, registrationFails = false, loadFails = false, changeCategory = false }) {
   let cursor = 0;
   let mounted = false;
   const state = [];
   const actions = [];
   const jsx = (type, props) => ({ type, props });
   const context = {
-    exports: {},
+    exports: {}, AbortController,
     window: { location: { pathname: '/settings/notifications' }, addEventListener() {} },
     require(name) {
+      if (name.endsWith("/analytics/client")) return { capture() {} };
       if (name === 'react') return {
         useState(initial) {
           const index = cursor++;
@@ -152,7 +153,7 @@ async function notificationToggle({ accountEnabled, deviceEnabled, registrationF
           return [state[index], value => { state[index] = typeof value === 'function' ? value(state[index]) : value; }];
         },
         useEffect(callback) { if (!mounted) callback(); },
-        useCallback: callback => callback,
+        useRef: initial => ({ current: initial }),
       };
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (name === '@capacitor/app') return { App: { addListener: async () => ({ remove() {} }) } };
@@ -164,7 +165,7 @@ async function notificationToggle({ accountEnabled, deviceEnabled, registrationF
       };
       if (name.endsWith('/SettingsSwitch')) return { default: 'SettingsSwitch' };
       if (name.endsWith('/native')) return { isAndroid: true, LanisNative: {
-        async getStatus() { return { pushConfigured: true, notificationsEnabled: deviceEnabled }; },
+        async getStatus() { return { pushConfigured: true, notificationsEnabled: deviceEnabled, notificationsAllowed: true }; },
         async setNotifications({ enabled }) {
           actions.push(['device', enabled]);
           if (enabled && registrationFails) throw Error('Registration failed');
@@ -172,54 +173,64 @@ async function notificationToggle({ accountEnabled, deviceEnabled, registrationF
         },
       } };
       if (name.endsWith('/api')) return { notificationsAPI: {
-        async getAndroidConfig() { return { configured: true }; },
+        async getAndroidConfig() { return { success: true, configured: true }; },
         async getPreferences() {
           if (loadFails) throw Error('Preferences unavailable');
           return { success: true, preferences: { enabled: accountEnabled, messages_enabled: true } };
         },
         async updatePreferences(token, preferences) {
-          actions.push(['account', preferences.enabled]);
+          actions.push(['account', preferences.enabled, preferences.vertretungsplan_enabled ?? false]);
           return { success: true, preferences };
         },
       } };
       return {};
     },
   };
-  const source = fs.readFileSync(path.join(__dirname, '../src/components/android/AndroidSettings.tsx'), 'utf8');
+  const source = fs.readFileSync(path.join(__dirname, '../src/components/settings/NotificationSettings.tsx'), 'utf8');
   vm.runInNewContext(ts.transpileModule(source, {
     compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
   }).outputText, context);
   const render = () => {
     cursor = 0;
-    const tree = context.exports.default({ notificationsOnly: true });
+    const tree = context.exports.default();
     mounted = true;
     return tree;
   };
-  const findSwitch = node => {
-    if (Array.isArray(node)) return node.map(findSwitch).find(Boolean);
-    if (node?.props?.label === 'Benachrichtigungen aktivieren') return node.props;
-    return node?.props && findSwitch(node.props.children);
+  const target = changeCategory ? 'Änderungen im Vertretungsplan'
+    : 'Push Benachrichtigungen';
+  const findControl = node => {
+    if (Array.isArray(node)) return node.map(findControl).find(Boolean);
+    if (node?.props?.label === target || (node?.type === 'button' && node.props.children === target)) return node.props;
+    return node?.props && findControl(node.props.children);
   };
   render();
   await settle();
-  const toggle = findSwitch(render());
-  assert.equal(toggle.disabled, false);
-  toggle.onChange();
+  const control = findControl(render());
+  assert.ok(control);
+  assert.notEqual(control.disabled, true);
+  if (!changeCategory) assert.equal(control.checked, deviceEnabled);
+  (control.onClick ?? control.onChange)();
   await settle();
   return actions;
 }
 
-test('Android opt-out updates only the device even if account preferences are loaded', async () => {
+test('Android opt-out updates only the device even if the account request fails', async () => {
   for (const loadFails of [false, true]) {
     assert.deepEqual(await notificationToggle({ accountEnabled: true, deviceEnabled: true, loadFails }), [['device', false]]);
   }
 });
 
-test('Android registration failure never disables account-wide notifications', async () => {
-  assert.deepEqual(await notificationToggle({ accountEnabled: true, deviceEnabled: false, registrationFails: true }),
-    [['account', true], ['device', true], ['device', false]]);
-  assert.deepEqual(await notificationToggle({ accountEnabled: false, deviceEnabled: false, registrationFails: true }),
-    [['device', true], ['device', false]]);
+test('Android opts the account in only after the device registers', async () => {
+  for (const accountEnabled of [false, true]) {
+    assert.deepEqual(await notificationToggle({ accountEnabled, deviceEnabled: false, registrationFails: true }),
+      [['device', true], ['device', false]]);
+  }
+  assert.deepEqual(await notificationToggle({ accountEnabled: true, deviceEnabled: false }), [['device', true]]);
   assert.deepEqual(await notificationToggle({ accountEnabled: false, deviceEnabled: false }),
-    [['device', true], ['account', true]]);
+    [['device', true], ['account', true, false]]);
+});
+
+test('changing a notification category saves it immediately', async () => {
+  assert.deepEqual(await notificationToggle({ accountEnabled: true, deviceEnabled: true, changeCategory: true }),
+    [['account', true, true]]);
 });

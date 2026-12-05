@@ -26,13 +26,13 @@ const DashboardSettings: React.FC = () => {
     <section className="card space-y-5">
       <div className="flex items-center gap-4">
         <div className="min-w-0 flex-1">
-          <h2 className="item-title">Auf dem Dashboard</h2>
-          <p className="mt-1 text-sm text-surface-500">Hinweisbanner oben im Dashboard – nur, solange Lanis geöffnet ist.</p>
+          <h2 className="item-title">Hinweisbox im Dashboard</h2>
+          <p className="mt-1 text-sm text-surface-500">Zeigt Nachrichten und Vertretungen oben im Dashboard an, solange Lanis geöffnet ist.</p>
         </div>
         <SettingsSwitch
           checked={dashboard.notifications_enabled}
           disabled={isSaving}
-          label="Dashboard-Benachrichtigungen aktivieren"
+          label="Hinweisbox im Dashboard anzeigen"
           onChange={() => toggle('notifications_enabled')}
         />
       </div>

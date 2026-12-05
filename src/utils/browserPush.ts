@@ -3,6 +3,19 @@ import { notificationsAPI } from '../services/api';
 export interface BrowserPushRepairState { renewalPending: boolean }
 export type BrowserPushRepairResult = 'registered' | 'inactive' | 'retry' | 'cancelled';
 
+export function decodeBrowserPushKey(publicKey: string) {
+  const encoded = publicKey.replace(/-/g, '+').replace(/_/g, '/');
+  const key = Uint8Array.from(atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=')), char => char.charCodeAt(0));
+  if (key.byteLength !== 65 || key[0] !== 4) throw new Error('Ungültiger Push-Schlüssel vom Server.');
+  return key;
+}
+
+export function browserPushKeyMatches(subscription: PushSubscription | null, key: Uint8Array) {
+  const storedKey = subscription?.options.applicationServerKey;
+  return storedKey && storedKey.byteLength === key.byteLength
+    && new Uint8Array(storedKey).every((value, index) => value === key[index]);
+}
+
 /** Repair an opted-in browser without asking permission or enabling a new device. */
 export async function repairBrowserPushRegistration(
   token: string,
@@ -31,13 +44,8 @@ export async function repairBrowserPushRegistration(
   if (!config.configured || !preferences.preferences.enabled) return 'inactive';
   if (!config.public_key) return 'retry';
 
-  const encoded = config.public_key.replace(/-/g, '+').replace(/_/g, '/');
-  const key = Uint8Array.from(atob(encoded.padEnd(Math.ceil(encoded.length / 4) * 4, '=')), char => char.charCodeAt(0));
-  if (key.byteLength !== 65 || key[0] !== 4) throw new Error('Ungültiger Push-Schlüssel vom Server.');
-  const storedKey = subscription?.options.applicationServerKey;
-  const matches = storedKey && storedKey.byteLength === key.byteLength
-    && new Uint8Array(storedKey).every((value, index) => value === key[index]);
-  if (!matches) {
+  const key = decodeBrowserPushKey(config.public_key);
+  if (!browserPushKeyMatches(subscription, key)) {
     // The existing subscription establishes that this device already opted in.
     // Rebind it when the server's signing key changes, without changing consent.
     state.renewalPending = true;
