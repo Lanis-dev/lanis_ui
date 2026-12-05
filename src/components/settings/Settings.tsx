@@ -1009,13 +1009,6 @@ const Settings: React.FC = () => {
             <Link to="/onboarding" className="btn btn-secondary mt-4">Einführung erneut starten</Link>
           </section>
         )}
-
-        {/* Info */}
-        {section === 'notifications' && (
-          <div className="text-center text-xs text-surface-400">
-            Die Benachrichtigungseinstellungen werden mit deinem Konto synchronisiert.
-          </div>
-        )}
       </div>
     </div>
   );
