@@ -51,6 +51,7 @@ import clsx from 'clsx';
 import { isDemoRoute, notifyDemoCacheWrite } from '../../utils/demoMode';
 import { canWriteAccountData, captureAccountDataGeneration } from '../../utils/accountDataWrites';
 import { normalizeCourseList } from '../../utils/courseNormalization';
+import { canPrefetchOnConnection } from '../../utils/modulePrefetch';
 
 type ViewMode = 'overview' | 'course-detail' | 'weekly' | 'entry-detail';
 type CourseDetailTab = 'history' | 'performance' | 'exams';
@@ -386,7 +387,7 @@ const Courses: React.FC = () => {
     const courseIds = [...new Set(courseList.map(course => course.book_id).filter(Boolean))];
     let nextCourse = 0;
     const worker = async () => {
-      while (!signal.aborted && nextCourse < courseIds.length) {
+      while (!signal.aborted && nextCourse < courseIds.length && canPrefetchOnConnection()) {
         const courseId = courseIds[nextCourse++];
         try {
           // A course opened while its preload is in flight can use the same request.

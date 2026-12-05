@@ -29,9 +29,14 @@ export function modulePreloadOrder(modules: Module[], preferences: UserPreferenc
   ].filter((id): id is string => Boolean(id)))];
 }
 
-export async function prefetchModule(id: string, token: string, preferences: UserPreferences, signal?: AbortSignal): Promise<void> {
+export function canPrefetchOnConnection(): boolean {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  if (signal?.aborted || !navigator.onLine || connection?.saveData || ['slow-2g', '2g'].includes(connection?.effectiveType || '')) return;
+  return navigator.onLine && !connection?.saveData
+    && connection?.effectiveType !== 'slow-2g' && connection?.effectiveType !== '2g';
+}
+
+export async function prefetchModule(id: string, token: string, preferences: UserPreferences, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted || !canPrefetchOnConnection()) return;
   const requests: Record<string, [string, Record<string, unknown>?][]> = {
     messages: [['/nachrichten/headers', { get_type: 'All', last: 0 }]],
     courses: [['/meinunterricht']],
