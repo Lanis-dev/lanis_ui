@@ -381,7 +381,25 @@ const Courses: React.FC = () => {
     setCourseDetailTab('history');
   }, [courseIdFromUrl]);
 
-  const loadCourses = async (signal?: AbortSignal) => {
+  const preloadCourseDetails = async (courseList: CourseEntry[], signal: AbortSignal) => {
+    if (!token) return;
+    const courseIds = [...new Set(courseList.map(course => course.book_id).filter(Boolean))];
+    let nextCourse = 0;
+    const worker = async () => {
+      while (!signal.aborted && nextCourse < courseIds.length) {
+        const courseId = courseIds[nextCourse++];
+        try {
+          // A course opened while its preload is in flight can use the same request.
+          await coursesAPI.getCourseDetails(token, courseId, undefined, true);
+        } catch {
+          // Opening the course will retry any failed preload.
+        }
+      }
+    };
+    await Promise.all([worker(), worker()]);
+  };
+
+  const loadCourses = async (signal: AbortSignal) => {
     if (!token) return;
     const done = startExperience('courses', () => signal?.aborted === true);
     if (hasCourses || courses.length > 0) done(courses.length ? 'ready' : 'empty', true);
@@ -395,6 +413,7 @@ const Courses: React.FC = () => {
         const courseList = normalizeCourseList(response);
         setCourses(courseList);
         done(courseList.length ? 'ready' : 'empty');
+        void preloadCourseDetails(courseList, signal);
         if (canWriteAccountData(writeGeneration)) {
           const cachedCourses = JSON.stringify(courseList);
           notifyDemoCacheWrite('courses_cache', cachedCourses);
