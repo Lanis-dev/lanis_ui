@@ -10,8 +10,17 @@
                 android:src="@drawable/ic_refresh_warning_badge"
                 android:contentDescription="@string/widget_changes_warning" android:visibility="gone" />
             <FrameLayout android:id="@+id/widget_refresh_control" android:layout_width="48dp" android:layout_height="48dp">
-                <ProgressBar android:id="@+id/widget_refresh_progress" style="?android:attr/progressBarStyleSmall" android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center" android:indeterminate="true" android:indeterminateTint="#64748B" android:importantForAccessibility="no" android:visibility="gone" />
-                <ImageButton android:id="@+id/widget_refresh" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="12dp" android:background="?android:attr/selectableItemBackgroundBorderless" android:src="@drawable/ic_refresh" android:contentDescription="@string/widget_refresh" />
+                <ProgressBar android:id="@+id/widget_refresh_progress" style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center"
+                    android:indeterminate="true" android:indeterminateDrawable="@drawable/ic_refresh_spinner"
+                    android:importantForAccessibility="no" android:visibility="gone" />
+                <ImageView android:id="@+id/widget_refresh_warning"
+                    android:layout_width="32dp" android:layout_height="32dp" android:layout_gravity="center"
+                    android:src="@drawable/ic_widget_refresh_warning" android:scaleType="fitXY"
+                    android:importantForAccessibility="no" android:visibility="gone" />
+                <ImageButton android:id="@+id/widget_refresh" android:layout_width="match_parent" android:layout_height="match_parent"
+                    android:padding="12dp" android:scaleType="fitCenter" android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_refresh" android:contentDescription="@string/widget_refresh" />
             </FrameLayout>
         </LinearLayout>
         <TextView android:id="@+id/widget_detail" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:fontFamily="@font/outfit" android:textSize="12sp" android:maxLines="3" android:ellipsize="end" android:visibility="gone" />
