@@ -135,7 +135,10 @@ test('stored account colours override a stale Ruby WebView theme, including appe
   assert.equal(r.appearances.at(-1).oled, true);
 });
 
-async function notificationToggle({ accountEnabled, deviceEnabled, registrationFails = false, loadFails = false, changeCategory = false }) {
+async function notificationToggle({
+  accountEnabled, deviceEnabled, registrationFails = false, loadFails = false, changeCategory = false,
+  selection, permissionGranted = true,
+}) {
   let cursor = 0;
   let mounted = false;
   const state = [];
@@ -169,7 +172,7 @@ async function notificationToggle({ accountEnabled, deviceEnabled, registrationF
         async setNotifications({ enabled }) {
           actions.push(['device', enabled]);
           if (enabled && registrationFails) throw Error('Registration failed');
-          return { pushConfigured: true, notificationsEnabled: enabled, notificationsAllowed: true };
+          return { pushConfigured: true, notificationsEnabled: enabled && permissionGranted, notificationsAllowed: permissionGranted };
         },
       } };
       if (name.endsWith('/api')) return { notificationsAPI: {
@@ -180,6 +183,7 @@ async function notificationToggle({ accountEnabled, deviceEnabled, registrationF
         },
         async updatePreferences(token, preferences) {
           actions.push(['account', preferences.enabled, preferences.vertretungsplan_enabled ?? false]);
+          if (selection) assert.equal(preferences.messages_enabled, selection.messages_enabled);
           return { success: true, preferences };
         },
       } };
@@ -192,7 +196,7 @@ async function notificationToggle({ accountEnabled, deviceEnabled, registrationF
   }).outputText, context);
   const render = () => {
     cursor = 0;
-    const tree = context.exports.default();
+    const tree = selection ? context.exports.usePushNotifications() : context.exports.default();
     mounted = true;
     return tree;
   };
@@ -205,6 +209,7 @@ async function notificationToggle({ accountEnabled, deviceEnabled, registrationF
   };
   render();
   await settle();
+  if (selection) return { activated: await render().activate(selection), actions };
   const control = findControl(render());
   assert.ok(control);
   assert.notEqual(control.disabled, true);
@@ -233,4 +238,27 @@ test('Android opts the account in only after the device registers', async () => 
 test('changing a notification category saves it immediately', async () => {
   assert.deepEqual(await notificationToggle({ accountEnabled: true, deviceEnabled: true, changeCategory: true }),
     [['account', true, true]]);
+});
+
+test('onboarding saves the selected topics after registering the device', async () => {
+  const selection = { messages_enabled: false, vertretungsplan_enabled: true };
+  assert.deepEqual(await notificationToggle({ accountEnabled: false, deviceEnabled: false, selection }), {
+    activated: true,
+    actions: [['device', true], ['account', true, true]],
+  });
+  assert.deepEqual(await notificationToggle({ accountEnabled: true, deviceEnabled: true, selection }), {
+    activated: true,
+    actions: [['account', true, true]],
+  });
+});
+
+test('onboarding leaves account settings alone if permission is denied or no topics are selected', async () => {
+  const selection = { messages_enabled: false, vertretungsplan_enabled: true };
+  assert.deepEqual(await notificationToggle({ accountEnabled: false, deviceEnabled: false, selection, permissionGranted: false }), {
+    activated: false,
+    actions: [['device', true]],
+  });
+  assert.deepEqual(await notificationToggle({
+    accountEnabled: false, deviceEnabled: false, selection: { ...selection, vertretungsplan_enabled: false },
+  }), { activated: false, actions: [] });
 });
