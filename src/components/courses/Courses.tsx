@@ -51,7 +51,7 @@ import clsx from 'clsx';
 import { isDemoRoute, notifyDemoCacheWrite } from '../../utils/demoMode';
 import { canWriteAccountData, captureAccountDataGeneration } from '../../utils/accountDataWrites';
 import { normalizeCourseList } from '../../utils/courseNormalization';
-import { canPrefetchOnConnection } from '../../utils/modulePrefetch';
+import { preloadCourseDetails } from '../../utils/modulePrefetch';
 
 type ViewMode = 'overview' | 'course-detail' | 'weekly' | 'entry-detail';
 type CourseDetailTab = 'history' | 'performance' | 'exams';
@@ -382,24 +382,6 @@ const Courses: React.FC = () => {
     setCourseDetailTab('history');
   }, [courseIdFromUrl]);
 
-  const preloadCourseDetails = async (courseList: CourseEntry[], signal: AbortSignal) => {
-    if (!token) return;
-    const courseIds = [...new Set(courseList.map(course => course.book_id).filter(Boolean))];
-    let nextCourse = 0;
-    const worker = async () => {
-      while (!signal.aborted && nextCourse < courseIds.length && canPrefetchOnConnection()) {
-        const courseId = courseIds[nextCourse++];
-        try {
-          // A course opened while its preload is in flight can use the same request.
-          await coursesAPI.getCourseDetails(token, courseId, undefined, true);
-        } catch {
-          // Opening the course will retry any failed preload.
-        }
-      }
-    };
-    await Promise.all([worker(), worker()]);
-  };
-
   const loadCourses = async (signal: AbortSignal) => {
     if (!token) return;
     const done = startExperience('courses', () => signal?.aborted === true);
@@ -414,7 +396,7 @@ const Courses: React.FC = () => {
         const courseList = normalizeCourseList(response);
         setCourses(courseList);
         done(courseList.length ? 'ready' : 'empty');
-        void preloadCourseDetails(courseList, signal);
+        void preloadCourseDetails(courseList.map(course => course.book_id), token, signal);
         if (canWriteAccountData(writeGeneration)) {
           const cachedCourses = JSON.stringify(courseList);
           notifyDemoCacheWrite('courses_cache', cachedCourses);

@@ -116,13 +116,17 @@ const config = { headers: { 'X-Session-Token': 'test' }, params: { refresh: fals
   const requests = [];
   let active = 0;
   let peak = 0;
-  const schedulerContext = { exports: {}, navigator: browser, require: path => path.includes('sidebarNavigation') ? {
-    normalizeSidebarOrder: order => order,
-  } : { readAPI: (url) => new Promise(resolve => {
+  const startRequest = url => new Promise(resolve => {
     active++;
     peak = Math.max(peak, active);
     requests.push({ url, finish() { active--; resolve({ data: { success: true } }); } });
-  }) } };
+  });
+  const schedulerContext = { exports: {}, navigator: browser, require: path => path.includes('sidebarNavigation') ? {
+    normalizeSidebarOrder: order => order,
+  } : {
+    readAPI: startRequest,
+    coursesAPI: { getCourseDetails: (_token, id) => startRequest(id) },
+  } };
   vm.runInNewContext(transpile(fs.readFileSync('src/utils/modulePrefetch.ts', 'utf8')), schedulerContext);
   const drain = async () => { for (let i = 0; i < 12; i++) await Promise.resolve(); };
   const controller = new AbortController();
@@ -156,5 +160,22 @@ const config = { headers: { 'X-Session-Token': 'test' }, params: { refresh: fals
   browser.onLine = false;
   await schedulerContext.exports.preloadModules(['messages'], 'token', preferences, new AbortController().signal);
   assert.equal(requests.length, 0, 'offline startup never schedules warm-up requests');
+  browser.onLine = true;
+  peak = 0;
+  const firstVisit = new AbortController();
+  const firstBatch = schedulerContext.exports.preloadCourseDetails(['a', 'b', 'c'], 'token', firstVisit.signal);
+  firstVisit.abort();
+  const secondVisit = new AbortController();
+  const secondBatch = schedulerContext.exports.preloadCourseDetails(['d', 'e', 'f'], 'token', secondVisit.signal);
+  assert.deepEqual(requests.map(r => r.url), ['a', 'b'], 'a new visit waits for active course preloads');
+  requests[0].finish();
+  await drain();
+  assert.deepEqual(requests.map(r => r.url), ['a', 'b', 'd'], 'freeing one slot starts only one new request');
+  secondVisit.abort();
+  requests[1].finish();
+  requests[2].finish();
+  await Promise.all([firstBatch, secondBatch]);
+  assert.equal(peak, 2, 'course preloads share the concurrency limit across visits');
+  assert.equal(requests.length, 3, 'aborting visits skips their remaining courses');
   console.log('Module prefetch checks passed: bounded concurrency, priority, deduplication, queue cancellation and constrained connections.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
