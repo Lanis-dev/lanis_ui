@@ -17,6 +17,7 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlin.math.roundToInt
 
 /** Date-led native layouts; all lesson rows share exactly the same column geometry. */
 object Widgets {
@@ -107,6 +108,9 @@ object Widgets {
             else -> R.string.widget_refresh
         }
         val warningColor = readable(Color.parseColor(if (dark) "#FBBF24" else "#92400E"), surface)
+        val paddingDp = if (unavailable && !refreshing) 8 else 12
+        val padding = (paddingDp * context.resources.displayMetrics.density).roundToInt()
+        views.setViewPadding(R.id.widget_refresh, padding, padding, padding, padding)
         views.setImageViewResource(R.id.widget_refresh, refreshIcon)
         views.setContentDescription(R.id.widget_refresh, context.getString(refreshLabel))
         views.setInt(R.id.widget_refresh, "setColorFilter", if (unavailable) warningColor else muted)
