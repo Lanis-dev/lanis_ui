@@ -96,9 +96,8 @@ object Widgets {
         val date = if (changes) WidgetModel.changesDay(data, lessons, now) else WidgetModel.schoolDay(lessons, now)
         val unavailable = state.optString("syncError").isNotEmpty() || WidgetModel.hasSubstitutionSourceError(data)
         val refreshIcon = when {
-            refreshing && unavailable -> R.drawable.ic_refresh_warning_badge
+            unavailable -> R.drawable.ic_refresh_warning_badge
             refreshing -> 0
-            unavailable -> R.drawable.ic_refresh_warning
             else -> R.drawable.ic_refresh
         }
         val refreshLabel = when {
