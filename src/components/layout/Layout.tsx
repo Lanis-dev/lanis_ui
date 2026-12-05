@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import { Select, SelectOption } from '../ui/Select';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import AndroidNavigation from '../android/AndroidNavigation';
@@ -71,9 +72,9 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '' }) => {
   const location = useLocation();
   const [isMobile, setIsMobile] = React.useState(() => window.matchMedia('(max-width: 767px)').matches);
   const messagesPath = `${basePath}/messages`;
-  const usesInternalScrolling = location.pathname === messagesPath
-    || location.pathname.startsWith(messagesPath + '/')
-    || location.pathname === `${basePath}/calendar`;
+  const isMessagesPage = location.pathname === messagesPath || location.pathname.startsWith(messagesPath + '/');
+  const calendarPath = `${basePath}/calendar`;
+  const isCalendarPage = location.pathname === calendarPath || location.pathname === calendarPath + '/';
 
   const [isSidebarOpen, setIsSidebarOpen] = React.useState(false);
   const [isSidebarClosing, setIsSidebarClosing] = React.useState(false);
@@ -109,7 +110,7 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '' }) => {
   const [hasVideokonferenzModule, setHasVideokonferenzModule] = React.useState(false);
   const mainRef = React.useRef<HTMLElement>(null);
   React.useLayoutEffect(() => {
-    if (!mainRef.current || usesInternalScrolling) return;
+    if (!mainRef.current || isMessagesPage) return;
     const mobile = window.matchMedia('(max-width: 767px)');
     const autoHide = () => androidPresentation ? 'scroll' : mobile.matches ? 'never' : 'leave';
     const scrollbar = OverlayScrollbars(mainRef.current, {
@@ -123,7 +124,7 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '' }) => {
       mobile.removeEventListener('change', updateVisibility);
       scrollbar.destroy();
     };
-  }, [usesInternalScrolling]);
+  }, [isMessagesPage]);
   const pwaRef = React.useRef<any>(null);
   const menuRef = React.useRef<HTMLDivElement>(null);
   const logoutRef = React.useRef<HTMLDivElement>(null);
@@ -329,9 +330,13 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '' }) => {
           <MagnifyingGlassIcon className="h-5 w-5" />
         </button>
       </div>
-      <main ref={mainRef} className={'layout-main flex-1 min-h-0 min-w-0 focus:outline-none transition-[margin] duration-300 ease-out ' + (usesInternalScrolling ? 'flex flex-col overflow-hidden ' : 'overflow-y-auto ') + (isSidebarCollapsed ? 'md:ml-[60px]' : 'md:ml-64')}>
+      <main ref={mainRef} className={'layout-main flex-1 min-h-0 min-w-0 focus:outline-none transition-[margin] duration-300 ease-out ' + (isMessagesPage ? 'flex flex-col overflow-hidden ' : 'overflow-y-auto ') + (isSidebarCollapsed ? 'md:ml-[60px]' : 'md:ml-64')}>
         <BasePathProvider basePath={basePath}>
-          <div className={'animate-fade-in' + (usesInternalScrolling ? ' flex flex-1 min-h-0 flex-col' : '')}>
+          <div className={clsx(
+            'animate-fade-in',
+            isMessagesPage && 'flex flex-1 min-h-0 flex-col',
+            isCalendarPage && 'flex min-h-full flex-col',
+          )}>
             <AndroidConnectivity />
             {!isDemo && <OutageNotice />}
             {children}

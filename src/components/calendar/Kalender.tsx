@@ -240,7 +240,7 @@ const Kalender: React.FC = () => {
 
 
   return (
-    <div className="module-page flex min-h-0 flex-1 flex-col">
+    <div className="module-page flex flex-1 flex-col">
       <SEO
         title="Kalender"
         description="Lanis Kalender — Behalte den Überblick über Termine, Klausuren und Veranstaltungen im Schulportal Hessen."
@@ -317,7 +317,7 @@ const Kalender: React.FC = () => {
         </div>
       )}
 
-      <div className="sticky top-0 z-10 mb-2 flex shrink-0 items-center justify-between gap-3 border-b border-surface-200 bg-surface-50/95 py-2 backdrop-blur dark:border-surface-700 dark:bg-surface-950/95">
+      <div className="mb-2 flex shrink-0 items-center justify-between gap-3 border-b border-surface-200 bg-surface-50/95 py-2 backdrop-blur dark:border-surface-700 dark:bg-surface-950/95">
         <h2 className="section-title">{format(currentDate, 'MMMM yyyy', { locale: de })}</h2>
         <div className="flex bg-surface-100 dark:bg-surface-800 rounded-xl overflow-hidden border border-surface-200 dark:border-surface-700">
           <button
@@ -339,7 +339,7 @@ const Kalender: React.FC = () => {
 
       {/* Month View */}
       {calendarViewMode === 'month' && (
-      <div className="flex-1 min-h-0 flex flex-col" aria-busy={isLoading && events.length === 0} aria-label="Kalenderereignisse">
+      <div className="flex flex-1 flex-col" aria-busy={isLoading && events.length === 0} aria-label="Kalenderereignisse">
         <div className="grid grid-cols-7 gap-px mb-1 flex-shrink-0">
           {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((day) => (
             <div
@@ -351,7 +351,7 @@ const Kalender: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden rounded-xl border border-surface-100 bg-surface-200 dark:border-surface-700 dark:bg-surface-700">
+        <div className="flex flex-1 flex-col overflow-hidden rounded-xl border border-surface-100 bg-surface-200 dark:border-surface-700 dark:bg-surface-700">
           {calendarWeeks.map(({ days, segments }) => (
             <div
               key={format(days[0], 'yyyy-MM-dd')}
@@ -430,8 +430,8 @@ const Kalender: React.FC = () => {
 
       {/* List / Agenda View */}
       {calendarViewMode === 'list' && (
-        <div className="flex-1 min-h-0 flex flex-col" aria-busy={isLoading && events.length === 0} aria-label="Kalenderereignisse">
-          <div className="min-h-0 flex-1 overflow-y-auto space-y-1">
+        <div className="flex flex-1 flex-col" aria-busy={isLoading && events.length === 0} aria-label="Kalenderereignisse">
+          <div className="flex-1 space-y-1">
           {isLoading && events.length === 0 ? (
             <div className="space-y-1" aria-hidden="true">
               {Array.from({ length: 4 }, (_, i) => (
