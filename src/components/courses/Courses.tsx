@@ -51,6 +51,7 @@ import clsx from 'clsx';
 import { isDemoRoute, notifyDemoCacheWrite } from '../../utils/demoMode';
 import { canWriteAccountData, captureAccountDataGeneration } from '../../utils/accountDataWrites';
 import { normalizeCourseList } from '../../utils/courseNormalization';
+import { preloadCourseDetails } from '../../utils/modulePrefetch';
 
 type ViewMode = 'overview' | 'course-detail' | 'weekly' | 'entry-detail';
 type CourseDetailTab = 'history' | 'performance' | 'exams';
@@ -381,7 +382,7 @@ const Courses: React.FC = () => {
     setCourseDetailTab('history');
   }, [courseIdFromUrl]);
 
-  const loadCourses = async (signal?: AbortSignal) => {
+  const loadCourses = async (signal: AbortSignal) => {
     if (!token) return;
     const done = startExperience('courses', () => signal?.aborted === true);
     if (hasCourses || courses.length > 0) done(courses.length ? 'ready' : 'empty', true);
@@ -395,6 +396,7 @@ const Courses: React.FC = () => {
         const courseList = normalizeCourseList(response);
         setCourses(courseList);
         done(courseList.length ? 'ready' : 'empty');
+        void preloadCourseDetails(courseList.map(course => course.book_id), token, signal);
         if (canWriteAccountData(writeGeneration)) {
           const cachedCourses = JSON.stringify(courseList);
           notifyDemoCacheWrite('courses_cache', cachedCourses);

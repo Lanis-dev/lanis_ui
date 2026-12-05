@@ -1,5 +1,5 @@
 import type { Module, UserPreferences } from '../types';
-import { readAPI } from '../services/api';
+import { coursesAPI, readAPI } from '../services/api';
 import { normalizeSidebarOrder } from './sidebarNavigation';
 
 export function moduleDestination(module: Module): string | undefined {
@@ -29,9 +29,14 @@ export function modulePreloadOrder(modules: Module[], preferences: UserPreferenc
   ].filter((id): id is string => Boolean(id)))];
 }
 
-export async function prefetchModule(id: string, token: string, preferences: UserPreferences, signal?: AbortSignal): Promise<void> {
+function canPrefetchOnConnection(): boolean {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-  if (signal?.aborted || !navigator.onLine || connection?.saveData || ['slow-2g', '2g'].includes(connection?.effectiveType || '')) return;
+  return navigator.onLine && !connection?.saveData
+    && connection?.effectiveType !== 'slow-2g' && connection?.effectiveType !== '2g';
+}
+
+export async function prefetchModule(id: string, token: string, preferences: UserPreferences, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted || !canPrefetchOnConnection()) return;
   const requests: Record<string, [string, Record<string, unknown>?][]> = {
     messages: [['/nachrichten/headers', { get_type: 'All', last: 0 }]],
     courses: [['/meinunterricht']],
@@ -66,6 +71,31 @@ export async function preloadModules(
     while (!signal.aborted && index < pending.length) {
       const id = pending[index++];
       await prefetchModule(id, token, preferences, signal);
+    }
+  };
+  await Promise.all([worker(), worker()]);
+}
+
+const activeCoursePreloads = new Set<Promise<void>>();
+
+export async function preloadCourseDetails(courseIds: string[], token: string, signal: AbortSignal): Promise<void> {
+  const pending = [...new Set(courseIds.filter(Boolean))];
+  let index = 0;
+  const worker = async () => {
+    while (!signal.aborted && index < pending.length && canPrefetchOnConnection()) {
+      if (activeCoursePreloads.size >= 2) {
+        await Promise.race(activeCoursePreloads);
+        continue;
+      }
+
+      // Keep requests in flight after navigation so the detail page can reuse them.
+      const request = coursesAPI.getCourseDetails(token, pending[index++], undefined, true)
+        .then(() => {}, () => {
+          // Opening the course will retry any failed preload.
+        })
+        .finally(() => { activeCoursePreloads.delete(request); });
+      activeCoursePreloads.add(request);
+      await request;
     }
   };
   await Promise.all([worker(), worker()]);

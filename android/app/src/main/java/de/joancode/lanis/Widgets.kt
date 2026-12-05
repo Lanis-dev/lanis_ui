@@ -95,12 +95,7 @@ object Widgets {
         val lessons = WidgetModel.lessons(data, changes || preferences?.optBoolean("showSubstitutions", true) != false)
         val date = if (changes) WidgetModel.changesDay(data, lessons, now) else WidgetModel.schoolDay(lessons, now)
         val unavailable = state.optString("syncError").isNotEmpty() || WidgetModel.hasSubstitutionSourceError(data)
-        val refreshIcon = when {
-            refreshing && unavailable -> R.drawable.ic_refresh_warning_badge
-            refreshing -> 0
-            unavailable -> R.drawable.ic_refresh_warning
-            else -> R.drawable.ic_refresh
-        }
+        val refreshIcon = if (unavailable || refreshing) 0 else R.drawable.ic_refresh
         val refreshLabel = when {
             refreshing && unavailable -> R.string.widget_refresh_retrying
             refreshing -> R.string.widget_refresh_loading
@@ -110,8 +105,12 @@ object Widgets {
         val warningColor = readable(Color.parseColor(if (dark) "#FBBF24" else "#92400E"), surface)
         views.setImageViewResource(R.id.widget_refresh, refreshIcon)
         views.setContentDescription(R.id.widget_refresh, context.getString(refreshLabel))
-        views.setInt(R.id.widget_refresh, "setColorFilter", if (unavailable) warningColor else muted)
+        views.setInt(R.id.widget_refresh, "setColorFilter", muted)
         views.setViewVisibility(R.id.widget_refresh_progress, if (refreshing) View.VISIBLE else View.GONE)
+        views.setInt(R.id.widget_refresh_warning, "setColorFilter", warningColor)
+        // The drawable reacts to the view state in the launcher, including on RemoteViews reapply.
+        views.setBoolean(R.id.widget_refresh_warning, "setEnabled", refreshing)
+        views.setViewVisibility(R.id.widget_refresh_warning, if (unavailable) View.VISIBLE else View.GONE)
         views.setInt(R.id.widget_changes_warning, "setColorFilter", warningColor)
         views.setViewVisibility(R.id.widget_changes_warning,
             if (changes && signedIn && !locked && unavailable) View.VISIBLE else View.GONE)

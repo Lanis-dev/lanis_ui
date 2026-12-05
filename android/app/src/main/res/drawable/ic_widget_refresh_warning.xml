@@ -1,0 +1,24 @@
+<animated-selector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <item android:id="@+id/widget_warning_retrying" android:state_enabled="true">
+        <inset android:drawable="@drawable/ic_refresh_warning_badge" android:inset="4dp" />
+    </item>
+    <item android:id="@+id/widget_warning_idle" android:drawable="@drawable/ic_refresh_warning_badge" />
+    <transition android:fromId="@id/widget_warning_idle" android:toId="@id/widget_warning_retrying"
+        android:reversible="true">
+        <animated-vector android:drawable="@drawable/ic_refresh_warning_badge">
+            <target android:name="badge">
+                <aapt:attr name="android:animation">
+                    <set android:ordering="together">
+                        <objectAnimator android:propertyName="scaleX" android:valueType="floatType"
+                            android:valueFrom="1" android:valueTo="0.75" android:duration="200"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                        <objectAnimator android:propertyName="scaleY" android:valueType="floatType"
+                            android:valueFrom="1" android:valueTo="0.75" android:duration="200"
+                            android:interpolator="@android:interpolator/fast_out_slow_in" />
+                    </set>
+                </aapt:attr>
+            </target>
+        </animated-vector>
+    </transition>
+</animated-selector>

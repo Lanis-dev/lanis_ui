@@ -808,11 +808,11 @@ export const coursesAPI = {
     return response.data;
   },
 
-  async getCourseDetails(token: string, courseId: string, signal?: AbortSignal): Promise<CourseDetailsResponse> {
-    const response = await apiClient.get<CourseDetailsResponse>(`/meinunterricht/course/${courseId}`, {
+  async getCourseDetails(token: string, courseId: string, signal?: AbortSignal, prefetch = false): Promise<CourseDetailsResponse> {
+    const response = await readAPI<CourseDetailsResponse>(`/meinunterricht/course/${courseId}`, {
       headers: { 'X-Session-Token': token },
       signal,
-    });
+    }, prefetch);
     return response.data;
   },
 
