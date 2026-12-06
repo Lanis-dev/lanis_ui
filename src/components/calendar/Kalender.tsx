@@ -360,9 +360,6 @@ const Kalender: React.FC = () => {
                   continuesIntoNextWeek,
                 }) => {
                   const accentColor = category?.color || event.category_color;
-                  const schoolWeek = event.all_day
-                    ? event.title.match(/^([AB])[-– ]Woche(?:\s*\(\d{1,2}\.?\))?$/i)?.[1].toUpperCase()
-                    : undefined;
                   const spansDays = startColumn !== endColumn || continuesFromPreviousWeek || continuesIntoNextWeek;
 
                   return (
@@ -372,32 +369,22 @@ const Kalender: React.FC = () => {
                       title={event.title}
                       className={clsx(
                         'calendar-entry',
-                        schoolWeek && (schoolWeek === 'A' ? 'text-primary-700 dark:text-primary-300' : 'text-surface-600 dark:text-surface-300'),
-                        spansDays && !schoolWeek && 'calendar-entry-range',
+                        spansDays && 'calendar-entry-range',
                         continuesFromPreviousWeek && 'rounded-l-none',
                         continuesIntoNextWeek && 'rounded-r-none'
                       )}
                       style={{
                         gridColumn: `${startColumn + 1} / ${endColumn + 2}`,
                         gridRow: lane + 1,
-                        ...(accentColor && !schoolWeek ? { '--calendar-entry-color': accentColor } : {}),
+                        ...(accentColor ? { '--calendar-entry-color': accentColor } : {}),
                       } as React.CSSProperties}
                     >
                       {continuesFromPreviousWeek ? (
                         <ChevronLeftIcon className="calendar-entry-chevron" aria-hidden="true" />
-                      ) : !schoolWeek && (
+                      ) : (
                         <span className="calendar-entry-dot" aria-hidden="true" />
                       )}
-                      {schoolWeek ? (
-                        <>
-                          <span className={clsx('week-tag min-w-0', schoolWeek === 'A' ? 'week-tag-a' : 'week-tag-b')}>
-                            <span className="truncate">{event.title}</span>
-                          </span>
-                          {spansDays && <span className="min-w-0 flex-1 border-t border-dashed border-current opacity-30" aria-hidden="true" />}
-                        </>
-                      ) : (
-                        <span className="min-w-0 flex-1 truncate">{event.title}</span>
-                      )}
+                      <span className="min-w-0 flex-1 truncate">{event.title}</span>
                       {continuesIntoNextWeek && <ChevronRightIcon className="calendar-entry-chevron" aria-hidden="true" />}
                     </button>
                   );
