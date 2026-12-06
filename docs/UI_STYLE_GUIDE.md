@@ -5,6 +5,7 @@ Use the shared classes rather than copying their Tailwind utilities into each mo
 This guide covers authenticated modules, including their demo and loading views.
 Landing pages, authentication and legal content have their own composition.
 The embedded homepage demo uses the module layout without app navigation. Its module controls sit below the preview on the landing page.
+On narrow previews, the dashboard puts common school modules first and hides the notifications panel and dashboard controls.
 
 ## Layout
 
