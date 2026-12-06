@@ -1,30 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowsRightLeftIcon } from '@heroicons/react/24/outline';
-import LandingImage from './LandingImage';
+import { ArrowRightIcon, ArrowsRightLeftIcon } from '@heroicons/react/24/outline';
+import { useTheme } from '../../contexts/ThemeContext';
 import './LandingComparison.css';
 
-const dashboardWidth = 1680;
-const dashboardHeight = 1050;
-const demoBannerHeight = 41;
+const demoPath = '/demo/dashboard';
 const handleRadius = 22;
+const release = import.meta.env.VITE_APP_RELEASE;
+const imageVersion = release ? `?v=${encodeURIComponent(release)}` : '';
 
 export default function LandingComparison() {
-  const panelRef = useRef<HTMLDivElement>(null);
+  const { isDark } = useTheme();
   const dragOffset = useRef(0);
-  const [scale, setScale] = useState(0);
   const [split, setSplit] = useState(58);
-  const [liveReady, setLiveReady] = useState(false);
-
-  useEffect(() => {
-    const panel = panelRef.current;
-    if (!panel) return;
-    const fitDashboard = () => setScale(panel.clientWidth / dashboardWidth);
-    fitDashboard();
-    const observer = new ResizeObserver(fitDashboard);
-    observer.observe(panel);
-    return () => observer.disconnect();
-  }, []);
+  const lanisImage = isDark ? 'comparison-lanis-dark.webp' : 'comparison-lanis.webp';
 
   return (
     <figure>
@@ -33,45 +22,33 @@ export default function LandingComparison() {
         <span>Schulportal Hessen</span>
       </figcaption>
       <div
-        ref={panelRef}
         className="relative aspect-[8/5] overflow-hidden rounded-2xl bg-surface-100 ring-1 ring-surface-200 focus-within:ring-2 focus-within:ring-primary-500 dark:bg-surface-900 dark:ring-surface-800 dark:focus-within:ring-primary-400"
       >
-        <LandingImage
-          src="/landing/sph-dashboard.png"
+        <img
+          src={import.meta.env.DEV ? '/landing/sph-dashboard.png' : `/landing/comparison-schulportal.webp${imageVersion}`}
           alt="Dashboard im Schulportal Hessen"
+          width={1280}
+          height={800}
+          decoding="async"
           className="absolute inset-0 h-full w-full object-cover"
           draggable={false}
         />
         <Link
-          to="/demo/dashboard"
+          to={demoPath}
           aria-label="Lanis-Demo öffnen"
           tabIndex={split === 0 ? -1 : undefined}
           className="absolute inset-0 overflow-hidden bg-surface-50 dark:bg-surface-950"
           style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
         >
-          <LandingImage
-            src="/landing/lanis-dashboard.png"
+          <img
+            src={import.meta.env.DEV ? '/landing/lanis-dashboard.png' : `/landing/${lanisImage}${imageVersion}`}
             alt=""
+            width={1280}
+            height={800}
+            decoding="async"
             className="absolute inset-0 h-full w-full object-cover"
             draggable={false}
           />
-          {scale > 0 && (
-            <iframe
-              src="/demo/dashboard?preview=1&view=compare"
-              title="Live-Vorschau des Lanis-Dashboards"
-              tabIndex={-1}
-              aria-hidden="true"
-              loading="lazy"
-              onLoad={() => setLiveReady(true)}
-              className="pointer-events-none absolute left-0 top-0 origin-top-left border-0 motion-safe:transition-opacity"
-              style={{
-                width: dashboardWidth,
-                height: dashboardHeight + demoBannerHeight,
-                opacity: liveReady ? 1 : 0,
-                transform: `translateY(${-demoBannerHeight * scale}px) scale(${scale})`,
-              }}
-            />
-          )}
         </Link>
         <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow-sm" style={{ left: `${split}%` }} />
         <div
@@ -108,6 +85,12 @@ export default function LandingComparison() {
           }}
           className="landing-comparison-range pointer-events-none absolute inset-0 m-0 h-full w-full appearance-none touch-pan-y opacity-0"
         />
+      </div>
+      <div className="mt-4 flex justify-center">
+        <Link to={demoPath} className="btn btn-primary min-h-11 gap-2">
+          Demo öffnen
+          <ArrowRightIcon aria-hidden="true" className="h-4 w-4" />
+        </Link>
       </div>
     </figure>
   );

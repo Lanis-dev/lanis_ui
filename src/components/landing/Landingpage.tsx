@@ -223,7 +223,7 @@ interface LandingpageProps {
 }
 
 const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
-  const desktopPreview = useSyncExternalStore(subscribeToPreviewLayout, hasDesktopPreview, () => true);
+  const desktopPreview = useSyncExternalStore(subscribeToPreviewLayout, hasDesktopPreview, () => false);
   const [demoView, setDemoView] = useState<(typeof demoViews)[number]>(demoViews[0]);
   const [schoolMap, setSchoolMap] = useState<SchoolMapState>({ status: 'loading' });
 
@@ -264,12 +264,12 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
       )}
       <main>
         {hero ? <>{hero}<DemoPreview /></> : (
-          <section aria-labelledby="landing-title" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 sm:pb-16 md:pb-24">
-            <div className="py-4 text-center md:pb-8 md:pt-16">
-              <h1 id="landing-title" className="text-[clamp(1.875rem,9vw,2.4rem)] font-bold leading-[1.04] tracking-tight md:text-[clamp(2.4rem,6vw,5rem)]">
+          <section aria-labelledby="landing-title" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 md:pb-24">
+            <div className="pb-9 pt-12 text-center md:pb-8 md:pt-16">
+              <h1 id="landing-title" className="text-[clamp(2.375rem,11vw,3.8rem)] font-bold leading-[1.04] tracking-tight max-md:[text-wrap:balance] md:text-[clamp(2.4rem,6vw,5rem)]">
                 Lanis für das <span className="block text-primary-600 dark:text-primary-500">Schulportal Hessen</span>
               </h1>
-              <p className="mt-3 text-[15px] leading-6 text-surface-600 dark:text-surface-400 max-md:[text-wrap:pretty] md:mt-5 md:text-lg md:leading-relaxed">
+              <p className="mt-4 text-base leading-relaxed text-surface-600 dark:text-surface-400 max-md:[text-wrap:pretty] md:mt-5 md:text-lg">
                 Stundenplan, Vertretungsplan, Hausaufgaben und Nachrichten an einem Ort.
               </p>
             </div>
