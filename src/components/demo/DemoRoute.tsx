@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { AuthContext } from '../../contexts/AuthContext';
 import { PreferencesProvider } from '../../contexts/PreferencesContext';
@@ -165,6 +165,8 @@ const seedLocalStorage = () => {
 
 const DemoRoute: React.FC = () => {
   const { setThemeMode, setThemeColor } = useTheme();
+  const [searchParams] = useSearchParams();
+  const contentOnly = isEmbeddedDemo() && searchParams.get('view') === 'content';
 
   useEffect(() => {
     if (isEmbeddedDemo() || hasAccountDataDeletionMarker()) return;
@@ -192,7 +194,7 @@ const DemoRoute: React.FC = () => {
         <meta name="robots" content="noindex, follow" />
       </Helmet>
       <PreferencesProvider sync={false}>
-        <Layout basePath="/demo">
+        <Layout basePath="/demo" contentOnly={contentOnly}>
           <Outlet />
         </Layout>
       </PreferencesProvider>

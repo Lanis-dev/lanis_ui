@@ -12,16 +12,16 @@ import {
   BookOpenIcon,
   ChatBubbleLeftRightIcon,
   ArrowPathIcon,
-  ArrowRightIcon,
+  ChevronDownIcon,
   ClockIcon,
   UserIcon,
   MapPinIcon,
 } from '@heroicons/react/24/outline';
 
 const FeatureRow: React.FC<{
-  title: string; desc: React.ReactNode; reversed?: boolean; imagePath?: string; children?: React.ReactNode;
-}> = ({ title, desc, reversed, imagePath, children }) => (
-  <div className={`flex flex-col ${reversed ? 'md:flex-row-reverse' : 'md:flex-row'} items-center gap-6 md:gap-20`}>
+  title: string; desc: React.ReactNode; imagePath?: string; children?: React.ReactNode;
+}> = ({ title, desc, imagePath, children }) => (
+  <div className="flex flex-col items-center gap-6 md:flex-row md:gap-20 md:even:flex-row-reverse">
     <div className="w-full flex-1">
       <h2 className="mb-3 text-2xl font-bold tracking-tight text-surface-900 dark:text-surface-100 md:text-3xl">{title}</h2>
       <div className="max-w-md leading-relaxed text-surface-600 dark:text-surface-400">{desc}</div>
@@ -187,17 +187,17 @@ const SchoolMapPanel: React.FC<{ state: SchoolMapState }> = ({ state }) => {
   return <React.Suspense fallback={<p role="status">Schulkarte wird geladen</p>}><OpenStreetSchoolMap schools={state.data.schools} /></React.Suspense>;
 };
 
-const variants = [
-  { name: 'Übersicht', copyLayout: 'pt-10 pb-8 md:pt-16 md:pb-10' },
-  { name: 'Nebeneinander', copyLayout: 'pt-10 pb-8 lg:py-0' },
-  { name: 'Module entdecken', copyLayout: 'pt-10 pb-8 text-center md:pt-16 [&>p]:mx-auto [&>div]:justify-center' },
-];
-
 const demoViews = [
   { label: 'Übersicht', path: '/demo/dashboard' },
   { label: 'Stundenplan', path: '/demo/timetable' },
   { label: 'Vertretungsplan', path: '/demo/vertretungsplan' },
 ] as const;
+
+const faqEntries = [
+  { question: 'Beispielfrage 1', answer: 'Hier steht später die Antwort auf die erste Frage.' },
+  { question: 'Beispielfrage 2', answer: 'Hier steht später die Antwort auf die zweite Frage.' },
+  { question: 'Beispielfrage 3', answer: 'Hier steht später die Antwort auf die dritte Frage.' },
+];
 
 const HOME_TITLE = 'App für das Schulportal Hessen';
 const HOME_DESCRIPTION = 'Lanis bringt Stundenplan, Vertretungsplan, Hausaufgaben und Nachrichten aus dem Schulportal Hessen an einen Ort. Probiere die App ohne Anmeldung aus.';
@@ -208,12 +208,8 @@ interface LandingpageProps {
 }
 
 const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
-  const [variantIndex, setVariantIndex] = useState(0);
   const [demoView, setDemoView] = useState<(typeof demoViews)[number]>(demoViews[0]);
   const [schoolMap, setSchoolMap] = useState<SchoolMapState>({ status: 'loading' });
-  const variant = variants[variantIndex];
-  const split = variantIndex === 1;
-  const showModules = variantIndex === 2;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -247,50 +243,34 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
             <AppIcon alt="" className="h-7 w-7 rounded-lg" />
             Lanis
           </Link>
-          <div className="flex items-center gap-3 sm:gap-5">
-            <Link to="/schulen" className="text-sm font-medium text-surface-600 hover:text-surface-900 dark:text-surface-300 dark:hover:text-white">Schulen</Link>
-            <Link to="/login" className="btn btn-secondary">Anmelden</Link>
-          </div>
+          <Link to="/login" className="btn btn-secondary">Anmelden</Link>
         </nav>
       )}
       <main>
         {hero ? <>{hero}<DemoPreview /></> : (
-          <section aria-label="Lanis für das Schulportal Hessen" className={`mx-auto max-w-6xl px-6 pb-16 md:pb-24 ${split ? 'lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-center lg:gap-10 lg:pt-12' : ''}`}>
-            <div className={variant.copyLayout}>
-              <h1 className={`font-bold leading-[1.04] tracking-tight ${split ? 'text-[clamp(2.4rem,5vw,3.8rem)]' : 'text-[clamp(2.4rem,6vw,5rem)]'}`}>
+          <section aria-labelledby="landing-title" className="mx-auto max-w-6xl px-6 pb-16 md:pb-24">
+            <div className="pb-8 pt-10 text-center md:pt-16">
+              <h1 id="landing-title" className="text-[clamp(2.4rem,6vw,5rem)] font-bold leading-[1.04] tracking-tight">
                 Lanis für das <span className="block text-primary-700 dark:text-primary-400">Schulportal Hessen</span>
               </h1>
-              <p className="mt-5 max-w-lg text-base leading-relaxed text-surface-600 dark:text-surface-400 sm:text-lg">
-                Stundenplan, Vertretungsplan, Hausaufgaben und Nachrichten an einem Ort. Die Demo zeigt dir Lanis mit Beispieldaten.
+              <p className="mx-auto mt-5 max-w-lg text-base leading-relaxed text-surface-600 dark:text-surface-400 sm:text-lg">
+                Stundenplan, Vertretungsplan, Hausaufgaben und Nachrichten an einem Ort.
               </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Link to="/login" className="btn btn-primary">Mit Schulportal-Konto anmelden</Link>
-                <Link to="/demo/dashboard" className="btn btn-secondary">Demo ohne Anmeldung öffnen</Link>
-              </div>
             </div>
 
-            <div className="min-w-0">
-              {showModules && (
-                <div role="group" aria-label="Demo-Modul wählen" className="mb-3 flex flex-wrap justify-center gap-2">
-                  {demoViews.map((view) => (
-                    <button
-                      key={view.path}
-                      type="button"
-                      aria-pressed={demoView.path === view.path}
-                      className={`btn !px-2.5 sm:!px-4 ${demoView.path === view.path ? 'btn-primary' : 'btn-secondary'}`}
-                      onClick={() => setDemoView(view)}
-                    >
-                      {view.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <DemoPreview
-                inline
-                path={showModules ? demoView.path : undefined}
-                label={showModules ? demoView.label : undefined}
-                compact={split}
-              />
+            <DemoPreview inline path={demoView.path} label={demoView.label} />
+            <div role="group" aria-label="Demo-Modul wählen" className="mt-4 flex flex-wrap justify-center gap-2">
+              {demoViews.map((view) => (
+                <button
+                  key={view.path}
+                  type="button"
+                  aria-pressed={demoView.path === view.path}
+                  className={`btn !px-2.5 sm:!px-4 ${demoView.path === view.path ? 'btn-primary' : 'btn-secondary'}`}
+                  onClick={() => setDemoView(view)}
+                >
+                  {view.label}
+                </button>
+              ))}
             </div>
           </section>
         )}
@@ -305,7 +285,6 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
           </FeatureRow>
           <FeatureRow
             title="Schulen, an denen Lanis genutzt wird"
-            reversed
             desc={schoolMap.status === 'ready' ? (
               <p>{growthDescription(schoolMap.data)}</p>
             ) : (
@@ -327,7 +306,6 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
           <FeatureRow
             title="Benachrichtigungen für Nachrichten und Vertretungen"
             desc="Aktiviere Push-Benachrichtigungen in den Einstellungen. Dann kann Lanis dich über neue Nachrichten und Änderungen im Vertretungsplan informieren, auch wenn du Lanis gerade geschlossen hast."
-            reversed
           >
             <NotificationsMock />
           </FeatureRow>
@@ -335,54 +313,52 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
             imagePath="/landing/themes.png"
             title="Dunkelmodus und Farben"
             desc="Wähle zwischen hellem und dunklem Design und passe die Farben an."
-            reversed
           />
           <FeatureRow
             imagePath="/landing/navigation.png"
-            title="Suche und Schnellzugriff"
-            desc="Hefte häufig genutzte Schulportal-Module im Menü an oder finde sie über die Suche."
+            title="Nachrichten, Kurse und Module finden"
+            desc="Such nach einem Fach oder Stichwort. Lanis durchsucht deine Nachrichten, Kurse und Module."
           />
         </section>
 
-        <section className="mx-auto max-w-6xl px-6 pb-20">
-          <div className="rounded-3xl border border-surface-200 bg-surface-50 p-7 dark:border-surface-800 dark:bg-surface-900 sm:p-12">
-            <h2 className="mb-3 text-2xl font-bold tracking-tight md:text-3xl">Wie melde ich mich bei Lanis an?</h2>
-            <p className="mb-6 max-w-2xl leading-relaxed text-surface-600 dark:text-surface-400">
-              Lanis ist eine inoffizielle App für das Schulportal Hessen. Wähle deine Schule aus und melde dich mit deinen bestehenden Schulportal-Zugangsdaten an.
-            </p>
-            <Link to="/schulen" className="btn btn-secondary">Schule in Hessen finden</Link>
-          </div>
-        </section>
+        {hero ? (
+          <section className="mx-auto max-w-6xl px-6 pb-20">
+            <div className="rounded-3xl border border-surface-200 bg-surface-50 p-7 dark:border-surface-800 dark:bg-surface-900 sm:p-12">
+              <h2 className="mb-3 text-2xl font-bold tracking-tight md:text-3xl">Wie melde ich mich bei Lanis an?</h2>
+              <p className="mb-6 max-w-2xl leading-relaxed text-surface-600 dark:text-surface-400">
+                Lanis ist eine inoffizielle App für das Schulportal Hessen. Wähle deine Schule aus und melde dich mit deinen bestehenden Schulportal-Zugangsdaten an.
+              </p>
+              <Link to="/schulen" className="btn btn-secondary">Schule in Hessen finden</Link>
+            </div>
+          </section>
+        ) : (
+          <section aria-labelledby="landing-faq" className="mx-auto max-w-3xl px-6 pb-16 md:pb-24">
+            <h2 id="landing-faq" className="mb-6 text-2xl font-bold tracking-tight md:text-3xl">Häufige Fragen</h2>
+            <div className="divide-y divide-surface-200 border-y border-surface-200 dark:divide-surface-800 dark:border-surface-800">
+              {faqEntries.map(({ question, answer }) => (
+                <details key={question} className="group">
+                  <summary className="flex list-none cursor-pointer items-center justify-between gap-4 py-4 font-medium focus-visible:outline focus-visible:outline-primary-600 [&::-webkit-details-marker]:hidden">
+                    {question}
+                    <ChevronDownIcon aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
+                  </summary>
+                  <p className="pb-4 pr-8 leading-relaxed text-surface-600 dark:text-surface-400">{answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+        )}
       </main>
 
-      {/* ═══ Footer ═══ */}
-      <footer className="max-w-6xl mx-auto px-6 pb-24 text-center flex flex-wrap items-center justify-center gap-4">
-        <Link to="/status" className="text-xs text-surface-500 hover:text-surface-700 dark:hover:text-surface-300">Status</Link>
-        <Link to="/impressum" className="text-[11px] text-[#bbb] dark:text-surface-500 hover:text-[#888] dark:hover:text-surface-300 transition-colors">
-          Impressum
-        </Link>
-        <Link to="/privacy-policy" className="text-[11px] text-[#bbb] dark:text-surface-500 hover:text-[#888] dark:hover:text-surface-300 transition-colors">
-          Datenschutz
-        </Link>
-        <Link to="/terms-of-service" className="text-[11px] text-[#bbb] dark:text-surface-500 hover:text-[#888] dark:hover:text-surface-300 transition-colors">Nutzungsbedingungen</Link>
-        <Link to="/set-custom-backend" className="text-[11px] text-[#bbb] dark:text-surface-500 hover:text-[#888] dark:hover:text-surface-300 transition-colors">
-          Eigenes Backend
-        </Link>
+      <footer className="mx-auto max-w-6xl px-6 pb-8">
+        <nav aria-label="Links im Seitenfuß" className="flex flex-wrap justify-center gap-x-6 gap-y-3 border-t border-surface-200 pt-6 text-sm text-surface-600 dark:border-surface-800 dark:text-surface-400 [&>a:hover]:underline">
+          {!hero && <Link to="/schulen">Schulen</Link>}
+          <Link to="/status">Status</Link>
+          <Link to="/impressum">Impressum</Link>
+          <Link to="/privacy-policy">Datenschutz</Link>
+          <Link to="/terms-of-service">Nutzungsbedingungen</Link>
+          <Link to="/set-custom-backend">Eigenes Backend</Link>
+        </nav>
       </footer>
-      {!hero && (
-        <button
-          type="button"
-          className="btn btn-secondary fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 gap-2 shadow-sm"
-          onClick={() => {
-            setVariantIndex((index) => (index + 1) % variants.length);
-            window.scrollTo({ top: 0, behavior: 'instant' });
-          }}
-          aria-label="Nächste Startseitenvariante"
-        >
-          <span aria-live="polite">{variantIndex + 1}/{variants.length} · {variant.name}</span>
-          <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
-        </button>
-      )}
     </div>
   );
 };
