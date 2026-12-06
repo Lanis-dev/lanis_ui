@@ -55,14 +55,12 @@ type DragSession = {
   started: boolean;
 };
 
-const phonePreviewModules = new Set(['Mein Unterricht', 'Nachrichten', 'Stundenplan', 'Vertretungsplan']);
-
 const Dashboard: React.FC = () => {
   const { token, user } = useAuth();
   const { preferences, updatePreferences } = usePreferences();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const isHomepagePreview = isEmbeddedDemo() && searchParams.get('view') === 'content';
+  const isComparisonPreview = isEmbeddedDemo() && searchParams.get('view') === 'compare';
   const requestedModule = searchParams.get('module');
   const openedModuleRef = useRef<string | null>(null);
   const basePath = useBasePath();
@@ -473,7 +471,7 @@ const Dashboard: React.FC = () => {
         path="/dashboard"
         noindex
       />
-      <div className={clsx('page-header', isHomepagePreview && 'max-md:!mb-4')}>
+      <div className="page-header">
         <h1 className="page-title">Dashboard</h1>
         {(showSubtitle || isEditMode) && (
           <div className="flex items-center gap-2">
@@ -496,9 +494,7 @@ const Dashboard: React.FC = () => {
         )}
       </div>
 
-      <div className={isHomepagePreview ? 'hidden md:block' : undefined}>
-        <DashboardNotifications />
-      </div>
+      {!isComparisonPreview && <DashboardNotifications />}
 
       {basePath !== '/demo' && <InstallPromotion />}
       {basePath !== '/demo' && !isLoading && !error && <AndroidBeta />}
@@ -509,7 +505,7 @@ const Dashboard: React.FC = () => {
         </div>
       )}
 
-      <div className={clsx('mb-6 flex-col sm:flex-row gap-3 sm:gap-4 items-stretch sm:items-center justify-between', isHomepagePreview ? 'hidden md:flex' : 'flex')}>
+      <div className="mb-6 flex flex-col sm:flex-row gap-3 sm:gap-4 items-stretch sm:items-center justify-between">
         <div className="relative w-full min-w-0 max-w-sm flex-1 lg:max-w-md">
           {(showSearch || isEditMode) && (
             <>
@@ -646,7 +642,6 @@ const Dashboard: React.FC = () => {
                 data-dashboard-module={module.name}
                 className={clsx(
                   'card group relative transition-[opacity,transform,box-shadow] duration-150',
-                  isHomepagePreview && phonePreviewModules.has(module.name) && 'max-md:order-first',
                   !isEditMode && 'card-hover cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500',
                   viewMode === 'grid' ? 'p-3 md:p-5' : 'flex items-center gap-3 p-3 sm:gap-4 sm:p-4',
                   isEditMode && isHidden && 'opacity-50',

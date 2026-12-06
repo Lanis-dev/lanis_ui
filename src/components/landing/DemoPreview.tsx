@@ -67,7 +67,7 @@ const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, path = '/demo/dashboa
           </p>
         </div>
       )}
-      <div className={`${inline ? 'h-[clamp(16rem,45svh,25rem)] md:h-[500px]' : 'h-[440px] sm:h-[500px]'} lg:h-[590px]`}>
+      <div className="h-[440px] sm:h-[500px] lg:h-[590px]">
         <div ref={cardRef} className="group relative h-full w-full overflow-hidden rounded-2xl border border-black/[0.06] bg-[#f5f5f2] shadow-xl dark:border-white/[0.08] dark:bg-surface-900 sm:rounded-3xl">
           <iframe
             src={`${path}?preview=1${inline ? '&view=content' : ''}`}
@@ -85,7 +85,7 @@ const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, path = '/demo/dashboa
             className={clsx(
               'pointer-events-none w-full border-0 bg-white dark:bg-surface-950',
               inline && [
-                'origin-top-left [--demo-preview-scale:0.70] min-[375px]:[--demo-preview-scale:0.74] min-[425px]:[--demo-preview-scale:0.78] sm:[--demo-preview-scale:0.82] md:[--demo-preview-scale:0.85]',
+                'origin-top-left [--demo-preview-scale:0.85]',
                 'group-data-[expanding]:[--demo-preview-scale:1]',
                 'motion-safe:transition-[width,height,transform] motion-safe:duration-[420ms] motion-safe:ease-[cubic-bezier(0.2,0.75,0.25,1)]',
               ],
@@ -97,10 +97,7 @@ const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, path = '/demo/dashboa
             aria-label={label ? `${label} in der Demo öffnen` : 'Lanis-Demo öffnen'}
             className="absolute inset-0 rounded-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary-600"
           >
-            <span className={clsx(
-              'absolute bottom-4 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-primary-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_4px_16px_rgb(var(--color-primary-500)/0.35)] transition-opacity group-data-[expanding]:opacity-0',
-              inline && path === '/demo/dashboard' && 'max-sm:inset-auto max-sm:right-3 max-sm:top-3 max-sm:translate-x-0',
-            )}>
+            <span className="absolute bottom-4 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-primary-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_4px_16px_rgb(var(--color-primary-500)/0.35)] transition-opacity group-data-[expanding]:opacity-0">
               <CursorArrowRaysIcon className="h-4 w-4" />
               Demo öffnen
             </span>

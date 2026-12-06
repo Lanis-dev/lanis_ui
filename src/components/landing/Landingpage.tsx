@@ -1,6 +1,7 @@
 import DemoPreview from './DemoPreview';
+import LandingComparison from './LandingComparison';
 import LandingImage from './LandingImage';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import SEO from '../seo/SEO';
 import AppIcon from '../AppIcon';
@@ -193,6 +194,14 @@ const SchoolMapPanel: React.FC<{ state: SchoolMapState }> = ({ state }) => {
   );
 };
 
+const desktopPreviewQuery = '(min-width: 1024px) and (pointer: fine), (min-width: 1024px) and (pointer: none)';
+const subscribeToPreviewLayout = (onChange: () => void) => {
+  const media = window.matchMedia(desktopPreviewQuery);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+};
+const hasDesktopPreview = () => window.matchMedia(desktopPreviewQuery).matches;
+
 const demoViews = [
   { label: 'Übersicht', path: '/demo/dashboard' },
   { label: 'Stundenplan', path: '/demo/timetable' },
@@ -214,6 +223,7 @@ interface LandingpageProps {
 }
 
 const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
+  const desktopPreview = useSyncExternalStore(subscribeToPreviewLayout, hasDesktopPreview, () => true);
   const [demoView, setDemoView] = useState<(typeof demoViews)[number]>(demoViews[0]);
   const [schoolMap, setSchoolMap] = useState<SchoolMapState>({ status: 'loading' });
 
@@ -264,20 +274,24 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
               </p>
             </div>
 
-            <DemoPreview inline path={demoView.path} label={demoView.label} />
-            <div role="group" aria-label="Demo-Modul wählen" className="mt-3 flex flex-wrap justify-center gap-1.5 sm:mt-4 sm:gap-2">
-              {demoViews.map((view) => (
-                <button
-                  key={view.path}
-                  type="button"
-                  aria-pressed={demoView.path === view.path}
-                  className={`btn min-h-11 grow !px-2 max-[359px]:!px-1.5 max-[359px]:!text-[13px] md:min-h-0 sm:grow-0 sm:!px-4 ${demoView.path === view.path ? 'btn-primary' : 'btn-secondary'}`}
-                  onClick={() => setDemoView(view)}
-                >
-                  {view.label}
-                </button>
-              ))}
-            </div>
+            {desktopPreview ? (
+              <>
+                <DemoPreview inline path={demoView.path} label={demoView.label} />
+                <div role="group" aria-label="Demo-Modul wählen" className="mt-4 flex flex-wrap justify-center gap-2">
+                  {demoViews.map((view) => (
+                    <button
+                      key={view.path}
+                      type="button"
+                      aria-pressed={demoView.path === view.path}
+                      className={`btn ${demoView.path === view.path ? 'btn-primary' : 'btn-secondary'}`}
+                      onClick={() => setDemoView(view)}
+                    >
+                      {view.label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : <LandingComparison />}
           </section>
         )}
 
