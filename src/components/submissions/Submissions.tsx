@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonRegion } from '../shared/Skeleton';
 import { startExperience } from '../../analytics/experience';
 import { useBackNavigation } from '../../hooks/useBackNavigation';
 import { saveBlob } from '../../platform/files';
@@ -103,6 +104,102 @@ const SubmissionCard: React.FC<{
       </div>
     </div>
   </button>
+);
+
+const SubmissionListSkeleton = () => (
+  <SkeletonRegion label="Abgaben werden geladen" className="space-y-3">
+    {['w-44', 'w-56', 'w-36'].map(width => (
+      <div key={width} className="card flex min-h-36 overflow-hidden p-0">
+        <div className="min-w-0 flex-1 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 max-w-full">
+              <div className="flex h-4 items-center"><Skeleton className="h-2.5 w-20" /></div>
+              <div className="mt-1 flex h-7 items-center"><Skeleton className={`h-4 ${width}`} /></div>
+            </div>
+            <Skeleton className="h-6 w-16 shrink-0 rounded-full" />
+          </div>
+          <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2">
+            <div className="flex h-5 items-center gap-1.5">
+              <Skeleton className="h-4 w-4 shrink-0" />
+              <Skeleton className="h-3 w-24" />
+            </div>
+            <div className="flex h-5 items-center gap-1.5">
+              <Skeleton className="h-4 w-4 shrink-0" />
+              <Skeleton className="h-3 w-20" />
+            </div>
+          </div>
+        </div>
+        <div className="hidden items-center pr-5 sm:flex"><Skeleton className="h-4 w-4" /></div>
+      </div>
+    ))}
+  </SkeletonRegion>
+);
+
+const SubmissionDetailHeader: React.FC<{
+  onBack: () => void;
+  action: React.ReactNode;
+  children: React.ReactNode;
+}> = ({ onBack, action, children }) => (
+  <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="flex min-w-0 items-start gap-3">
+      <button
+        type="button"
+        onClick={onBack}
+        className="mt-1 shrink-0 rounded-lg p-2 text-surface-500 hover:bg-surface-200 hover:text-surface-800 dark:text-surface-400 dark:hover:bg-surface-800 dark:hover:text-surface-100"
+        aria-label="Zurück"
+      >
+        <ArrowLeftIcon className="h-5 w-5" aria-hidden="true" />
+      </button>
+      <div className="min-w-0">{children}</div>
+    </div>
+    {action}
+  </div>
+);
+
+const SubmissionDetailSkeleton: React.FC<{ onBack: () => void }> = ({ onBack }) => (
+  <div className="space-y-6">
+    <SubmissionDetailHeader onBack={onBack} action={<Skeleton className="h-10 w-36 rounded-xl" />}>
+      <div className="flex h-5 items-center"><Skeleton className="h-3 w-20" /></div>
+      <div className="mt-1 flex h-8 items-center sm:h-9"><Skeleton className="h-5 w-56 sm:h-6 sm:w-72" /></div>
+    </SubmissionDetailHeader>
+    <SkeletonRegion label="Abgabe wird geladen" className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(280px,.7fr)]">
+      <div className="card overflow-hidden p-0">
+        <div className="flex items-center justify-between gap-3 border-b px-5 py-4">
+          <h2 className="section-title">Deine Dateien</h2>
+          <Skeleton className="h-6 w-16 shrink-0 rounded-full" />
+        </div>
+        <div className="space-y-3 p-5">
+          <div className="flex items-center gap-3 py-2">
+            <Skeleton className="h-8 w-8 shrink-0" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-3.5 w-44" />
+              <Skeleton className="h-2.5 w-20" />
+            </div>
+          </div>
+          <div className="flex items-center gap-3 rounded-lg border border-dashed px-4 py-5">
+            <Skeleton className="h-6 w-6 shrink-0" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <Skeleton className="h-3.5 w-32" />
+              <Skeleton className="h-2.5 w-52" />
+            </div>
+          </div>
+          <Skeleton className="ml-auto h-10 w-full rounded-xl sm:w-32" />
+        </div>
+      </div>
+      <div className="space-y-4">
+        {[['w-12', 'w-16', 'w-20'], ['w-20', 'w-24', 'w-16']].map((widths, index) => (
+          <div key={index} className="card space-y-3">
+            {widths.map(width => (
+              <div key={width}>
+                <div className="flex h-5 items-center"><Skeleton className={`h-3 ${width}`} /></div>
+                <div className="flex h-5 items-center"><Skeleton className="h-3.5 w-32" /></div>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </SkeletonRegion>
+  </div>
 );
 
 const FileRow: React.FC<{
@@ -301,20 +398,17 @@ const SubmissionDetailView: React.FC<{
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex min-w-0 items-start gap-3">
-          <button type="button" onClick={onBack} className="mt-1 rounded-lg p-2 text-surface-500 hover:bg-surface-200 hover:text-surface-800 dark:text-surface-400 dark:hover:bg-surface-800 dark:hover:text-surface-100" aria-label="Zurück">
-            <ArrowLeftIcon className="h-5 w-5" />
+      <SubmissionDetailHeader
+        onBack={onBack}
+        action={
+          <button type="button" onClick={() => void onRefresh()} disabled={refreshing || busy} className="btn btn-secondary inline-flex items-center gap-2">
+            <ArrowPathIcon className={clsx('h-4 w-4', refreshing && 'animate-spin')} /> Aktualisieren
           </button>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-primary-700 dark:text-primary-300">{detail.course_name || 'Kurs'}</p>
-            <h1 className="mt-1 break-words page-title">{detail.title}</h1>
-          </div>
-        </div>
-        <button type="button" onClick={() => void onRefresh()} disabled={refreshing || busy} className="btn btn-secondary inline-flex items-center gap-2">
-          <ArrowPathIcon className={clsx('h-4 w-4', refreshing && 'animate-spin')} /> Aktualisieren
-        </button>
-      </div>
+        }
+      >
+        <p className="text-sm font-semibold text-primary-700 dark:text-primary-300">{detail.course_name || 'Kurs'}</p>
+        <h1 className="mt-1 break-words page-title">{detail.title}</h1>
+      </SubmissionDetailHeader>
 
       {(error || refreshError) && <div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/70 dark:bg-red-950/30 dark:text-red-200"><ExclamationCircleIcon className="mt-0.5 h-5 w-5 shrink-0" />{error || refreshError}</div>}
 
@@ -553,9 +647,9 @@ const Submissions: React.FC = () => {
               ))}
             </div>
           )}
-          <div id="submission-results" aria-busy={loading}>
+          <div id="submission-results" aria-busy={loading && hasSubmissions}>
             {loading && !hasSubmissions ? (
-              <div className="space-y-3">{Array.from({ length: 4 }).map((_, index) => <div key={index} className="card h-36 animate-pulse bg-surface-100 dark:bg-surface-900" />)}</div>
+              <SubmissionListSkeleton />
             ) : visibleSubmissions.length === 0 ? !error && (
               <div className="card py-14 text-center">
                 <DocumentArrowUpIcon className="mx-auto h-12 w-12 text-surface-400" />
@@ -569,7 +663,7 @@ const Submissions: React.FC = () => {
           </div>
         </div>
       ) : loading || detailNavigationPending ? (
-        <div className="mx-auto max-w-5xl space-y-4"><div className="h-10 w-2/3 animate-pulse rounded bg-surface-200 dark:bg-surface-800" /><div className="card h-96 animate-pulse bg-surface-100 dark:bg-surface-900" /></div>
+        <SubmissionDetailSkeleton onBack={goBack} />
       ) : (
         <div className="mx-auto max-w-5xl"><div role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/70 dark:bg-red-950/30 dark:text-red-200"><ExclamationCircleIcon className="mt-0.5 h-5 w-5 shrink-0" />{error || 'Die Abgabe konnte nicht geladen werden.'}</div><button type="button" className="btn btn-secondary mt-4" onClick={goBack}>Zurück</button></div>
       )}

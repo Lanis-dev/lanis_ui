@@ -52,6 +52,10 @@ Messaging uses the available height with independent scrolling, pane borders and
 
 In the calendar month grid, `calendar-entry` uses category dots for single-day events and a tinted span with chevrons at week boundaries for continuing events.
 
+## Loading skeletons
+
+Use `Skeleton` for placeholder shapes and `SkeletonRegion` for a loading section with one screen-reader status. Use `SkeletonStatus` beside existing content when only a few fields or cells are loading. Match the populated view’s breakpoints, gutters, row heights and card surfaces. Keep known headings and dates visible where they clarify the layout. Use the shared `.skeleton` theme colors and motion, which stops when reduced motion is enabled.
+
 ## Review checklist
 
 Check the affected demo routes at a narrow mobile width and desktop width. Include loading, empty and populated states where available. Confirm long titles wrap or truncate appropriately, header actions fit, there is only one set of page gutters, and light/dark/OLED text remains legible. Run `npm run build`. When introducing a new recurring pattern, add its shared class and update this guide in the same PR.

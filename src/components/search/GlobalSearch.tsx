@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonRegion } from '../shared/Skeleton';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { searchText, rankSearchResults, messageSearchData, compactSearchResults, recipientSearchLabels } from '../../utils/search';
@@ -698,9 +699,21 @@ export default function GlobalSearch({
           )}
 
           {showLoading && combinedResults.length === 0 && (
-            <div role="status" aria-busy="true" aria-label="Suchergebnisse werden geladen">
-              {[0, 1, 2].map(i => <div key={i} className="flex items-center gap-3 rounded-xl px-3 py-2.5" aria-hidden="true"><div className="skeleton h-8 w-8 shrink-0 rounded-lg" /><div className="min-w-0 flex-1"><div className="skeleton h-5 w-3/4" /><div className="skeleton mt-1 h-4 w-1/2" /></div></div>)}
-            </div>
+            <SkeletonRegion label="Suchergebnisse werden geladen">
+              <div className="flex min-h-8 items-center gap-2 px-3 py-2">
+                <Skeleton className="h-3.5 w-3.5" />
+                <Skeleton className="h-2.5 w-20" />
+              </div>
+              {['w-3/4', 'w-1/2', 'w-2/3'].map(width => (
+                <div key={width} className="flex items-center gap-3 px-3 py-2.5">
+                  <Skeleton className="h-[18px] w-[18px] shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex h-5 items-center"><Skeleton className={`h-3.5 ${width}`} /></div>
+                    <div className="flex h-4 items-center"><Skeleton className="h-2.5 w-2/5" /></div>
+                  </div>
+                </div>
+              ))}
+            </SkeletonRegion>
           )}
 
           {showLoading && combinedResults.length > 0 && (

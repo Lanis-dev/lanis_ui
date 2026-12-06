@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonRegion } from '../shared/Skeleton';
 import { useCachedResource } from '../../hooks/useCachedResource';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -99,13 +100,13 @@ const Dsbmobile: React.FC = () => {
         </p>
       </div>
 
-      <div className="mb-6 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      <div className="mb-6 flex items-center gap-3">
+        <div className="min-w-0 flex-1">
           {userClass && (
             <button
               type="button"
               onClick={() => setShowAllClasses(!showAllClasses)}
-              className="w-40 px-3 py-2 text-sm font-medium rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
+              className="w-40 max-w-full px-3 py-2 text-sm font-medium rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 text-surface-600 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors"
             >
               {showAllClasses ? 'Nur meine Klasse' : 'Alle Klassen'}
             </button>
@@ -129,11 +130,40 @@ const Dsbmobile: React.FC = () => {
       )}
 
       {isLoading && (
-        <div className="space-y-4">
-          <div className="skeleton h-6 w-48 mb-4" />
-          <div className="skeleton h-48 w-full" />
-          <div className="skeleton h-48 w-full" />
-        </div>
+        <SkeletonRegion label="DSBmobile-Vertretungen werden geladen" className="space-y-6">
+          {['w-44', 'w-36'].map(width => (
+            <div key={width} className="card overflow-hidden">
+              <div className="border-b bg-surface-50 px-4 py-3 dark:bg-surface-800">
+                <div className="flex h-7 items-center"><Skeleton className={`h-4 ${width}`} /></div>
+                <div className="mt-0.5 flex h-4 items-center"><Skeleton className="h-2.5 w-16" /></div>
+              </div>
+              <div className="hidden divide-y divide-surface-100 dark:divide-surface-700 md:block">
+                <div className="grid grid-cols-5 gap-4 bg-surface-50 px-4 py-3 dark:bg-surface-800/50">
+                  {Array.from({ length: 5 }, (_, i) => <Skeleton key={i} className="h-4 w-16" />)}
+                </div>
+                {[0, 1, 2].map(row => (
+                  <div key={row} className="grid grid-cols-5 gap-4 px-4 py-3">
+                    {['w-8', 'w-3/4', 'w-12', 'w-1/2', 'w-2/3'].map(cellWidth => (
+                      <div key={cellWidth} className="flex h-5 items-center"><Skeleton className={`h-3 ${cellWidth}`} /></div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <div className="divide-y divide-surface-100 dark:divide-surface-700 md:hidden">
+                {[0, 1].map(row => (
+                  <div key={row} className="space-y-1.5 px-4 py-3">
+                    {['w-12', 'w-24', 'w-16'].map(cellWidth => (
+                      <div key={cellWidth} className="flex h-5 items-center gap-2">
+                        <div className="w-24 shrink-0"><Skeleton className="h-2.5 w-16" /></div>
+                        <Skeleton className={`h-3 ${cellWidth}`} />
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </SkeletonRegion>
       )}
 
       {!isLoading && tables.length === 0 && !error && (

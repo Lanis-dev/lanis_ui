@@ -22,7 +22,8 @@ import { timetableDatesForMode, weekTypeForDate } from '../../utils/timetableVie
 import SEO from '../seo/SEO';
 import SchulportalText from '../shared/SchulportalText';
 import { focusedTimetableEntry, LessonFocus } from '../../utils/timetableFocus';
-import TimetableSkeleton from './TimetableSkeleton';
+import { Skeleton } from '../shared/Skeleton';
+import TimetableSkeleton, { timetableDayLayout } from './TimetableSkeleton';
 import { layoutTimetableEntries, TimetableEntry, timetableEntries } from '../../utils/timetableExams';
 import { useCachedResource } from '../../hooks/useCachedResource';
 import {
@@ -183,7 +184,7 @@ const Timetable: React.FC = () => {
 
         {cachedAt && <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Gespeicherter Stundenplan · Stand {new Date(cachedAt).toLocaleString('de-DE')}. Neuere Änderungen können fehlen.</p>}
         <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-surface-500 [overflow-wrap:anywhere] dark:text-surface-400">
-          {loading && <span className="skeleton inline-block h-4 w-32" aria-hidden="true" />}
+          {loading && <Skeleton className="h-3 w-32" />}
           {substitutionSources.map(source => <span key={source.name} className={source.error ? 'text-amber-700 dark:text-amber-300' : ''}>
             {source.name}: {source.error ? 'nicht geladen – Änderungen können fehlen' : source.updated ? `Stand ${formatSourceDate(source.updated)}` : 'abgeglichen'}
           </span>)}
@@ -227,7 +228,7 @@ const Timetable: React.FC = () => {
             <TimelineView days={visibleDays} entriesByDate={entriesByDate} lessonFocus={lessonFocus} timeSlots={timeSlots} onOpenCourse={openCourse} />
           </div>
         ) : (
-          <div ref={dayScrollerRef} className="scrollbar-hide -mx-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-3 pb-3 sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 sm:pb-0 md:gap-4 xl:grid-cols-3 2xl:grid-cols-5">
+          <div ref={dayScrollerRef} className={timetableDayLayout}>
             {visibleDays.map(day => {
               const date = new Date(`${day.date}T12:00:00`);
               const today = isToday(date);

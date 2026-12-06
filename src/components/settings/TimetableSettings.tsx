@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonRegion } from '../shared/Skeleton';
 import { ColorPicker } from '../ui/ColorPicker';
 import { TimeInput } from '../ui/TimeInput';
 import { Select, SelectOption } from '../ui/Select';
@@ -501,11 +502,37 @@ const TimetableSettings: React.FC = () => {
       </section>
 
       {loading ? (
-        <div className="card" role="status" aria-busy="true" aria-label="Stundenplan wird vorbereitet">
-          <span className="sr-only">Stundenplan wird vorbereitet …</span>
-          <div className="skeleton h-6 w-40" aria-hidden="true" />
-          <div className="mt-4 grid grid-cols-5 gap-2" aria-hidden="true">{[0, 1, 2, 3, 4].map(i => <div key={i} className="skeleton h-64 w-full" />)}</div>
-        </div>
+        <SkeletonRegion label="Stundenplan wird vorbereitet" className="grid gap-5 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+          <div className="card !p-0">
+            <div className="flex items-center justify-between gap-3 border-b border-surface-100 px-4 py-4 dark:border-surface-800 sm:px-5">
+              <h3 className="item-title">Stundenplan</h3>
+              <Skeleton className="h-10 w-32 shrink-0 rounded-xl" />
+            </div>
+            <div className="space-y-2 p-3 sm:p-4">
+              {['w-40', 'w-32', 'w-36', 'w-28'].map(width => (
+                <div key={width} className="flex items-start gap-3 rounded-xl border p-3">
+                  <Skeleton className="mt-0.5 h-6 w-10 shrink-0" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex h-4 items-center"><Skeleton className="h-2.5 w-16" /></div>
+                    <div className="mt-0.5 flex h-5 items-center"><Skeleton className={`h-3.5 ${width}`} /></div>
+                    <div className="mt-0.5 flex h-4 items-center"><Skeleton className="h-2.5 w-12" /></div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="card hidden space-y-4 lg:block">
+            <div className="mb-5 flex h-7 items-center"><Skeleton className="h-4 w-44" /></div>
+            <div className="grid grid-cols-2 gap-4">
+              {['w-20', 'w-28', 'w-24', 'w-16'].map(width => (
+                <div key={width} className="space-y-2">
+                  <Skeleton className={`h-3 ${width}`} />
+                  <div className="flex h-11 items-center rounded-xl border px-3"><Skeleton className="h-3.5 w-2/3" /></div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </SkeletonRegion>
       ) : error && !timetable ? (
         <div className="card flex min-h-72 flex-col items-center justify-center text-center">
           <CalendarDaysIcon className="mb-3 h-10 w-10 text-red-400" />

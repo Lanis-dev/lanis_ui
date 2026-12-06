@@ -3,7 +3,7 @@ import { startExperience } from '../../analytics/experience';
 import { Select, SelectOption } from '../ui/Select';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
 import { openExternal } from '../../platform/files';
-import { DashboardModulesSkeleton } from '../shared/LoadingSkeletons';
+import { dashboardGridColumns, DashboardModulesSkeleton } from '../shared/LoadingSkeletons';
 import { useCachedState } from '../../hooks/useCachedState';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -612,7 +612,7 @@ const Dashboard: React.FC = () => {
       )}
 
       {isLoading && !hasModules && modules.length === 0 ? (
-        <DashboardModulesSkeleton viewMode={viewMode} />
+        <DashboardModulesSkeleton viewMode={viewMode} isEditMode={isEditMode} />
       ) : sortedModules.length === 0 ? (
         <div className="empty-state">
           <FolderIcon className="empty-state-icon" />
@@ -625,7 +625,7 @@ const Dashboard: React.FC = () => {
           className={clsx(
             'grid gap-4',
             viewMode === 'grid'
-              ? (isEditMode ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4' : 'grid-cols-2 lg:grid-cols-3 xl:grid-cols-4')
+              ? dashboardGridColumns(isEditMode)
               : 'grid-cols-1'
           )}
         >

@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonStatus } from '../shared/Skeleton';
 import { Select, SelectOption } from '../ui/Select';
 import { capture } from '../../analytics/client';
 import React, { useState, useEffect, useMemo } from 'react';
@@ -301,6 +302,8 @@ const Kalender: React.FC = () => {
         </div>
       </div>
 
+      {isLoading && events.length === 0 && <SkeletonStatus>Kalenderereignisse werden geladen</SkeletonStatus>}
+
       {/* Month View */}
       {calendarViewMode === 'month' && (
       <div className="flex flex-1 flex-col" aria-busy={isLoading && events.length === 0} aria-label="Kalenderereignisse">
@@ -341,15 +344,21 @@ const Kalender: React.FC = () => {
                       )}>
                         {format(day, 'd')}
                       </div>
-                      {isLoading && events.length === 0 && isCurrentMonth && day.getDate() % 3 === 0 && (
-                        <div className="skeleton mt-1 h-4 w-full rounded" aria-hidden="true" />
-                      )}
                     </div>
                   );
                 })}
               </div>
 
               <div className="pointer-events-none relative grid grid-cols-7 auto-rows-[22px] gap-y-1 px-0 pb-1 pt-8 sm:pt-9">
+                {isLoading && events.length === 0 && days.map((day, column) => {
+                  if (!isSameMonth(day, currentDate) || day.getDate() % 4 !== 2) return null;
+                  const span = column < 4 && isSameMonth(days[column + 1], currentDate) ? 2 : 1;
+                  return (
+                    <div key={column} className="mx-0.5 sm:mx-1.5" style={{ gridColumn: `${column + 1} / span ${span}`, gridRow: 1 }}>
+                      <Skeleton className="h-full w-full rounded-md" />
+                    </div>
+                  );
+                })}
                 {segments.map(({
                   event,
                   category,
@@ -402,10 +411,20 @@ const Kalender: React.FC = () => {
           <div className="flex-1 space-y-1">
           {isLoading && events.length === 0 ? (
             <div className="space-y-1" aria-hidden="true">
-              {Array.from({ length: 4 }, (_, i) => (
-                <div key={i} className="card">
-                  <div className="skeleton h-7 w-48 max-w-full mb-3" />
-                  <div className="skeleton h-12 w-full rounded-xl" />
+              {['w-32', 'w-40', 'w-36'].map(width => (
+                <div key={width} className="card bg-transparent">
+                  <div className="mb-3 flex items-center gap-2">
+                    <Skeleton className="h-7 w-7 shrink-0 rounded-full" />
+                    <Skeleton className={`h-3.5 ${width}`} />
+                  </div>
+                  <div className="flex items-center gap-3 rounded-xl bg-surface-50 p-3 dark:bg-surface-800">
+                    <Skeleton className="h-3 w-3 shrink-0 rounded-full" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex h-5 items-center"><Skeleton className={`h-3.5 ${width}`} /></div>
+                      <div className="mt-0.5 flex h-4 items-center"><Skeleton className="h-2.5 w-16" /></div>
+                    </div>
+                    <Skeleton className="h-2.5 w-12 shrink-0" />
+                  </div>
                 </div>
               ))}
             </div>

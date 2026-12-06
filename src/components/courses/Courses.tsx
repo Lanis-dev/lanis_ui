@@ -5,7 +5,8 @@ import { Select, SelectOption } from '../ui/Select';
 import { capture } from '../../analytics/client';
 import { useCachedState } from '../../hooks/useCachedState';
 import { readPersonalCache, writePersonalCache } from '../../utils/accountDataWrites';
-import { CoursesGridSkeleton, CourseEntriesSkeleton } from '../shared/LoadingSkeletons';
+import { Skeleton } from '../shared/Skeleton';
+import { CoursesGridSkeleton, CourseEntriesSkeleton, CourseExamsSkeleton, CoursePerformanceSkeleton, WeeklyCourseEntriesSkeleton } from '../shared/LoadingSkeletons';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBasePath } from '../../contexts/BasePathContext';
@@ -345,6 +346,7 @@ const Courses: React.FC = () => {
     [courseIdFromUrl, courses, selectedCourse?.course_id],
   );
   const selectedCourseName = selectedCourse?.course_name?.trim() || selectedCourseOverview?.name?.trim() || 'Kurs';
+  const selectedCourseTeacher = selectedCourse?.teacher_full || selectedCourseOverview?.teacher_full_name;
 
   // Early return if no token
   if (!token) {
@@ -689,8 +691,8 @@ const Courses: React.FC = () => {
                 {viewMode === 'weekly' && 'Wochenansicht'}
                 {viewMode === 'entry-detail' && selectedEntry?.title}
               </h1>
-              {viewMode === 'course-detail' && (
-                <p className="page-subtitle">Lehrer: {selectedCourse ? selectedCourse.teacher_full : <span className="skeleton inline-block h-5 sm:h-6 w-32 align-middle" aria-hidden="true" />}</p>
+              {viewMode === 'course-detail' && (selectedCourseTeacher || isLoading) && (
+                <p className="page-subtitle">Lehrer: {selectedCourseTeacher || <Skeleton className="inline-block h-3.5 w-32 align-middle" />}</p>
               )}
             </div>
           </div>
@@ -790,12 +792,18 @@ const Courses: React.FC = () => {
         </div>
       ))}
 
-      {viewMode === 'course-detail' && !selectedCourse && (
+      {viewMode === 'course-detail' && !selectedCourse && isLoading && (
         <div className="space-y-6">
           {courseTabs}
           <div id={`course-tabpanel-${courseDetailTab}`} role="tabpanel" aria-label={courseDetailTabs.find(tab => tab.id === courseDetailTab)?.label}>
-            {courseDetailTab === 'history' && courseFilters}
-            <div className="mt-6"><CourseEntriesSkeleton /></div>
+            {courseDetailTab === 'history' && (
+              <>
+                {courseFilters}
+                <div className="mt-6"><CourseEntriesSkeleton /></div>
+              </>
+            )}
+            {courseDetailTab === 'performance' && <CoursePerformanceSkeleton />}
+            {courseDetailTab === 'exams' && <CourseExamsSkeleton />}
           </div>
         </div>
       )}
@@ -1087,21 +1095,7 @@ const Courses: React.FC = () => {
         </div>
       )}
 
-      {viewMode === 'weekly' && isLoading && (
-        <div className="animate-pulse space-y-3">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="card">
-              <div className="flex items-center justify-between">
-                <div className="flex-1 space-y-2">
-                  <div className="h-4 bg-surface-300 dark:bg-surface-600 rounded w-1/3" />
-                  <div className="h-3 bg-surface-300 dark:bg-surface-600 rounded w-1/4" />
-                </div>
-                <div className="h-5 w-5 bg-surface-300 dark:bg-surface-600 rounded" />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {viewMode === 'weekly' && isLoading && <WeeklyCourseEntriesSkeleton />}
 
       {viewMode === 'weekly' && !isLoading && (
         <div className="space-y-4">
