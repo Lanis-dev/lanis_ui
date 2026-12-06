@@ -21,13 +21,13 @@ import {
 const FeatureRow: React.FC<{
   title: string; desc: React.ReactNode; imagePath?: string; children?: React.ReactNode;
 }> = ({ title, desc, imagePath, children }) => (
-  <div className="flex flex-col items-center gap-6 md:flex-row md:gap-20 md:even:flex-row-reverse">
+  <div className="flex flex-col items-center gap-4 md:flex-row md:gap-20 md:even:flex-row-reverse">
     <div className="w-full flex-1">
       <h2 className="mb-3 text-2xl font-bold tracking-tight text-surface-900 dark:text-surface-100 md:text-3xl">{title}</h2>
       <div className="max-w-md leading-relaxed text-surface-600 dark:text-surface-400">{desc}</div>
     </div>
     <div className="flex-1 w-full">
-      <div className="w-full aspect-[4/3] rounded-3xl bg-[#f5f5f2] dark:bg-surface-900 border border-black/[0.03] dark:border-white/[0.07] flex items-center justify-center overflow-hidden">
+      <div className={`w-full rounded-2xl bg-[#f5f5f2] dark:bg-surface-900 border border-black/[0.03] dark:border-white/[0.07] flex items-center justify-center overflow-hidden sm:rounded-3xl ${imagePath ? 'aspect-[4/3]' : 'md:aspect-[4/3]'}`}>
         {imagePath ? (
           <div className="w-full h-full select-none"><LandingImage src={imagePath} loading="lazy" decoding="async" alt={title} className="w-full h-full object-cover" /></div>
         ) : children}
@@ -135,7 +135,7 @@ const SchoolMapPanel: React.FC<{ state: SchoolMapState }> = ({ state }) => {
 
   if (state.status !== 'ready') {
     return (
-      <div className="h-full w-full p-8 flex flex-col items-center justify-center text-center" role="status" aria-live="polite">
+      <div className="h-full w-full p-5 sm:p-8 flex flex-col items-center justify-center text-center" role="status" aria-live="polite">
         <MapPinIcon className="h-8 w-8 text-primary-500/70" aria-hidden="true" />
         <p className="mt-3 text-sm font-semibold text-[#444] dark:text-surface-200">
           {state.status === 'loading' ? 'Schulkarte wird geladen' : 'Schulkarte ist gerade nicht verfügbar'}
@@ -152,7 +152,7 @@ const SchoolMapPanel: React.FC<{ state: SchoolMapState }> = ({ state }) => {
   const hasMappableSchool = state.data.schools.some(hasSchoolCoordinates);
   if (!hasMappableSchool) {
     return (
-      <div className="h-full w-full p-8 flex flex-col items-center justify-center text-center" role="status">
+      <div className="h-full w-full p-5 sm:p-8 flex flex-col items-center justify-center text-center" role="status">
         <MapPinIcon className="h-8 w-8 text-primary-500/70" aria-hidden="true" />
         <p className="mt-3 text-sm font-semibold text-[#444] dark:text-surface-200">Keine Standorte verfügbar</p>
         <p className="mt-1 max-w-xs text-xs leading-relaxed text-[#888] dark:text-surface-500">
@@ -164,7 +164,7 @@ const SchoolMapPanel: React.FC<{ state: SchoolMapState }> = ({ state }) => {
 
   if (!mapAllowed) {
     return (
-      <div className="h-full w-full p-8 flex flex-col items-center justify-center text-center">
+      <div className="h-full w-full p-5 sm:p-8 flex flex-col items-center justify-center text-center">
         <MapPinIcon className="h-8 w-8 text-primary-500/70" aria-hidden="true" />
         <p className="mt-3 text-sm font-semibold text-[#444] dark:text-surface-200">Schulstandorte auf OpenStreetMap</p>
         <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#888] dark:text-surface-500">
@@ -172,7 +172,7 @@ const SchoolMapPanel: React.FC<{ state: SchoolMapState }> = ({ state }) => {
         </p>
         <button
           type="button"
-          className="mt-4 rounded-xl bg-primary-500 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500"
+          className="mt-4 min-h-11 rounded-xl bg-primary-500 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-primary-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 md:min-h-0"
           onClick={() => setMapAllowed(true)}
         >
           Karte laden
@@ -184,7 +184,13 @@ const SchoolMapPanel: React.FC<{ state: SchoolMapState }> = ({ state }) => {
     );
   }
 
-  return <React.Suspense fallback={<p role="status">Schulkarte wird geladen</p>}><OpenStreetSchoolMap schools={state.data.schools} /></React.Suspense>;
+  return (
+    <div className="flex aspect-[4/3] w-full items-center justify-center md:h-full md:aspect-auto">
+      <React.Suspense fallback={<p role="status">Schulkarte wird geladen</p>}>
+        <OpenStreetSchoolMap schools={state.data.schools} />
+      </React.Suspense>
+    </div>
+  );
 };
 
 const demoViews = [
@@ -238,34 +244,34 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
       />
 
       {!hero && (
-        <nav aria-label="Hauptnavigation" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6">
-          <Link to="/" className="flex items-center gap-2.5 text-sm font-semibold">
+        <nav aria-label="Hauptnavigation" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 md:py-6">
+          <Link to="/" className="flex min-h-11 items-center gap-2.5 text-sm font-semibold md:min-h-0">
             <AppIcon alt="" className="h-7 w-7 rounded-lg" />
             Lanis
           </Link>
-          <Link to="/login" className="btn btn-secondary">Anmelden</Link>
+          <Link to="/login" className="btn btn-secondary min-h-11 md:min-h-0">Anmelden</Link>
         </nav>
       )}
       <main>
         {hero ? <>{hero}<DemoPreview /></> : (
-          <section aria-labelledby="landing-title" className="mx-auto max-w-6xl px-6 pb-16 md:pb-24">
-            <div className="pb-8 pt-10 text-center md:pt-16">
-              <h1 id="landing-title" className="text-[clamp(2.4rem,6vw,5rem)] font-bold leading-[1.04] tracking-tight">
+          <section aria-labelledby="landing-title" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 sm:pb-16 md:pb-24">
+            <div className="py-4 text-center md:pb-8 md:pt-16">
+              <h1 id="landing-title" className="text-[clamp(1.875rem,9vw,2.4rem)] font-bold leading-[1.04] tracking-tight md:text-[clamp(2.4rem,6vw,5rem)]">
                 Lanis für das <span className="block text-primary-600 dark:text-primary-500">Schulportal Hessen</span>
               </h1>
-              <p className="mt-5 text-base leading-relaxed text-surface-600 dark:text-surface-400 sm:text-lg">
+              <p className="mt-3 text-[15px] leading-6 text-surface-600 dark:text-surface-400 max-md:[text-wrap:pretty] md:mt-5 md:text-lg md:leading-relaxed">
                 Stundenplan, Vertretungsplan, Hausaufgaben und Nachrichten an einem Ort.
               </p>
             </div>
 
             <DemoPreview inline path={demoView.path} label={demoView.label} />
-            <div role="group" aria-label="Demo-Modul wählen" className="mt-4 flex flex-wrap justify-center gap-2">
+            <div role="group" aria-label="Demo-Modul wählen" className="mt-3 flex flex-wrap justify-center gap-1.5 sm:mt-4 sm:gap-2">
               {demoViews.map((view) => (
                 <button
                   key={view.path}
                   type="button"
                   aria-pressed={demoView.path === view.path}
-                  className={`btn !px-2.5 sm:!px-4 ${demoView.path === view.path ? 'btn-primary' : 'btn-secondary'}`}
+                  className={`btn min-h-11 grow !px-2 max-[359px]:!px-1.5 max-[359px]:!text-[13px] md:min-h-0 sm:grow-0 sm:!px-4 ${demoView.path === view.path ? 'btn-primary' : 'btn-secondary'}`}
                   onClick={() => setDemoView(view)}
                 >
                   {view.label}
@@ -276,7 +282,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
         )}
 
         {/* ═══ Feature Rows ═══ */}
-        <section className="max-w-6xl mx-auto px-6 pb-20 space-y-16 md:pb-28 md:space-y-24">
+        <section className="mx-auto max-w-6xl space-y-12 px-4 pb-16 sm:space-y-16 sm:px-6 sm:pb-20 md:space-y-24 md:pb-28">
           <FeatureRow
             title="Zugriff bei Schulportal-Störungen"
             desc="Bereits geladene Inhalte kannst du bei einer Störung bis zu 24 Stunden lang weiter ansehen."
@@ -332,7 +338,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
             </div>
           </section>
         ) : (
-          <section aria-labelledby="landing-faq" className="mx-auto max-w-6xl px-6 pb-16 md:pb-24">
+          <section aria-labelledby="landing-faq" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 sm:pb-16 md:pb-24">
             <h2 id="landing-faq" className="mb-6 text-2xl font-bold tracking-tight md:text-3xl">Häufige Fragen</h2>
             <div className="divide-y divide-surface-200 border-y border-surface-200 dark:divide-surface-800 dark:border-surface-800">
               {faqEntries.map(({ question, answer }) => (
@@ -349,8 +355,8 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
         )}
       </main>
 
-      <footer className="mx-auto max-w-6xl px-6 pb-8">
-        <nav aria-label="Links im Seitenfuß" className="flex flex-wrap justify-center gap-x-6 gap-y-3 border-t border-surface-200 pt-6 text-sm text-surface-600 dark:border-surface-800 dark:text-surface-400 [&>a:hover]:underline">
+      <footer className="mx-auto max-w-6xl px-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6">
+        <nav aria-label="Links im Seitenfuß" className="flex flex-wrap justify-center gap-x-5 border-t border-surface-200 pt-3 text-sm text-surface-600 dark:border-surface-800 dark:text-surface-400 sm:gap-x-6 sm:gap-y-3 sm:pt-6 [&>a:hover]:underline max-md:[&>a]:inline-flex max-md:[&>a]:min-h-11 max-md:[&>a]:items-center">
           {!hero && <Link to="/schulen">Schulen</Link>}
           <Link to="/status">Status</Link>
           <Link to="/impressum">Impressum</Link>

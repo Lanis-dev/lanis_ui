@@ -66,8 +66,8 @@ const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, path = '/demo/dashboa
           </p>
         </div>
       )}
-      <div className="h-[440px] sm:h-[500px] lg:h-[590px]">
-        <div ref={cardRef} className="group relative h-full w-full overflow-hidden rounded-3xl border border-black/[0.06] bg-[#f5f5f2] shadow-xl dark:border-white/[0.08] dark:bg-surface-900">
+      <div className={`${inline ? 'h-[clamp(16rem,45svh,25rem)] md:h-[500px]' : 'h-[440px] sm:h-[500px]'} lg:h-[590px]`}>
+        <div ref={cardRef} className="group relative h-full w-full overflow-hidden rounded-2xl border border-black/[0.06] bg-[#f5f5f2] shadow-xl dark:border-white/[0.08] dark:bg-surface-900 sm:rounded-3xl">
           <iframe
             src={`${path}?preview=1${inline ? '&view=content' : ''}`}
             onLoad={inline ? fadePreview : undefined}
