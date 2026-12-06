@@ -264,8 +264,8 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
       )}
       <main>
         {hero ? <>{hero}<DemoPreview /></> : (
-          <section aria-labelledby="landing-title" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 md:pb-24">
-            <div className="pb-9 pt-12 text-center md:pb-8 md:pt-16">
+          <section aria-labelledby="landing-title" className="mx-auto max-w-6xl px-4 pb-20 sm:px-6 md:pb-24">
+            <div className="pb-12 pt-[clamp(4rem,9svh,6rem)] text-center lg:pb-8 lg:pt-16">
               <h1 id="landing-title" className="text-[clamp(2.375rem,11vw,3.8rem)] font-bold leading-[1.04] tracking-tight max-md:[text-wrap:balance] md:text-[clamp(2.4rem,6vw,5rem)]">
                 Lanis für das <span className="block text-primary-600 dark:text-primary-500">Schulportal Hessen</span>
               </h1>
