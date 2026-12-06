@@ -307,7 +307,21 @@ html.oled:not(.android-app) ::-webkit-scrollbar-thumb {
   }
 
   .skeleton {
-    @apply bg-gradient-to-r from-surface-100 via-surface-200/50 to-surface-100 dark:from-surface-800 dark:via-surface-700/50 dark:to-surface-800 bg-[length:200%_100%] animate-shimmer rounded-lg;
+    @apply block max-w-full rounded-lg bg-surface-200/75 dark:bg-surface-700/60;
+    --skeleton-highlight: rgb(var(--color-surface-50) / 0.65);
+  }
+
+  .dark .skeleton {
+    --skeleton-highlight: rgb(var(--color-surface-500) / 0.22);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .skeleton {
+      @apply animate-shimmer;
+      background-image: linear-gradient(90deg, transparent 30%, var(--skeleton-highlight) 50%, transparent 70%);
+      background-size: 200% 100%;
+      background-repeat: no-repeat;
+    }
   }
 
   .double-bezel {

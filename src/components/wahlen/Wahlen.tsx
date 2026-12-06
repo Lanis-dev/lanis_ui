@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonRegion } from '../shared/Skeleton';
 import { Select, SelectOption } from '../ui/Select';
 import { useCachedResource } from '../../hooks/useCachedResource';
 import React, { FormEvent, useEffect, useMemo, useState } from 'react';
@@ -354,19 +355,53 @@ const SectionHeading: React.FC<{ block: WahlenBlock; eyebrow?: string }> = ({ bl
   <div><div className="flex items-center justify-between gap-3"><div>{eyebrow && <p className="mb-1 text-xs font-semibold uppercase tracking-[0.16em] text-primary-600 dark:text-primary-400">{eyebrow}</p>}<h2 className="text-xl font-semibold tracking-tight text-surface-900 dark:text-surface-100">{block.name}</h2></div>{block.max >= 0 && <span className="rounded-full bg-surface-100 px-3 py-1 text-xs font-medium text-surface-500 dark:bg-surface-800">{block.min === block.max ? `genau ${block.min}` : `${block.min}–${block.max}`} Auswahl(en)</span>}</div>{block.description && <p className="mt-2 max-w-2xl text-sm leading-6 text-surface-500 dark:text-surface-400">{block.description}</p>}</div>
 );
 
-const OverviewLoadingState: React.FC = () => (
-  <div className="grid gap-4 md:grid-cols-2">
-    <div className="skeleton h-36 rounded-2xl" />
-    <div className="skeleton h-36 rounded-2xl" />
-  </div>
+const OverviewLoadingState = () => (
+  <SkeletonRegion label="Wahlen werden geladen" className="grid gap-4 md:grid-cols-2">
+    {['w-2/3', 'w-4/5'].map(width => (
+      <div key={width} className="card flex items-center gap-4 !p-5 sm:!p-6">
+        <Skeleton className="h-11 w-11 shrink-0 rounded-xl" />
+        <div className="min-w-0 flex-1">
+          <div className="flex h-6 items-center"><Skeleton className={`h-4 ${width}`} /></div>
+          <div className="mt-1 flex h-5 items-center"><Skeleton className="h-3 w-11/12" /></div>
+        </div>
+        <Skeleton className="h-4 w-4 shrink-0" />
+      </div>
+    ))}
+  </SkeletonRegion>
 );
 
-const FormLoadingState: React.FC = () => (
-  <div role="status" aria-busy="true" aria-label="Formular wird geladen" className="space-y-4">
-    <div className="skeleton h-52 w-full rounded-2xl" />
-    <div className="skeleton h-72 w-full rounded-2xl" />
-    <span className="sr-only">Formular wird geladen …</span>
-  </div>
+const FormLoadingState = () => (
+  <SkeletonRegion label="Wahlformular wird geladen" className="space-y-6">
+    <div className="card !p-5 sm:!p-6">
+      <div className="flex h-4 items-center"><Skeleton className="h-2.5 w-32" /></div>
+      <div className="mt-1 flex h-7 items-center"><Skeleton className="h-4 w-44" /></div>
+      <div className="mt-5 grid gap-4 sm:grid-cols-2">
+        {['w-16', 'w-20', 'w-24', 'w-12'].map(width => (
+          <div key={width} className="space-y-2">
+            <Skeleton className={`h-3 ${width}`} />
+            <div className="flex h-11 items-center rounded-xl border px-3">
+              <Skeleton className="h-3.5 w-1/2" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+    <div className="card !p-5 sm:!p-6">
+      <div className="flex h-7 items-center justify-between gap-3">
+        <Skeleton className="h-4 w-36" />
+        <Skeleton className="h-6 w-20 shrink-0 rounded-full" />
+      </div>
+      <div className="mt-2 flex h-6 items-center"><Skeleton className="h-3 w-4/5" /></div>
+      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+        {['w-1/2', 'w-2/3', 'w-3/5', 'w-3/4'].map(width => (
+          <div key={width} className="flex items-center gap-3 rounded-2xl border p-3">
+            <Skeleton className="h-4 w-4 shrink-0 rounded" />
+            <div className="flex h-5 min-w-0 flex-1 items-center"><Skeleton className={`h-3 ${width}`} /></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </SkeletonRegion>
 );
 
 export default Wahlen;
