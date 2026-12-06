@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CursorArrowRaysIcon } from '@heroicons/react/24/outline';
+import clsx from 'clsx';
 
 interface DemoPreviewProps {
   inline?: boolean;
@@ -81,7 +82,14 @@ const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, path = '/demo/dashboa
               height: 'calc(100% / var(--demo-preview-scale))',
               transform: 'scale(var(--demo-preview-scale))',
             } : { marginTop: -41, height: 'calc(100% + 41px)' }}
-            className={`pointer-events-none w-full border-0 bg-white dark:bg-surface-950 ${inline ? 'origin-top-left [--demo-preview-scale:0.85] group-data-[expanding]:[--demo-preview-scale:1] motion-safe:transition-[width,height,transform] motion-safe:duration-[420ms] motion-safe:ease-[cubic-bezier(0.2,0.75,0.25,1)]' : ''}`}
+            className={clsx(
+              'pointer-events-none w-full border-0 bg-white dark:bg-surface-950',
+              inline && [
+                'origin-top-left [--demo-preview-scale:0.70] min-[375px]:[--demo-preview-scale:0.74] min-[425px]:[--demo-preview-scale:0.78] sm:[--demo-preview-scale:0.82] md:[--demo-preview-scale:0.85]',
+                'group-data-[expanding]:[--demo-preview-scale:1]',
+                'motion-safe:transition-[width,height,transform] motion-safe:duration-[420ms] motion-safe:ease-[cubic-bezier(0.2,0.75,0.25,1)]',
+              ],
+            )}
           />
           <Link
             to={path}

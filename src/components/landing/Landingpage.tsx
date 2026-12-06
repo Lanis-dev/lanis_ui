@@ -340,7 +340,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
         ) : (
           <section aria-labelledby="landing-faq" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 sm:pb-16 md:pb-24">
             <h2 id="landing-faq" className="mb-6 text-2xl font-bold tracking-tight md:text-3xl">Häufige Fragen</h2>
-            <div className="divide-y divide-surface-200 border-y border-surface-200 dark:divide-surface-800 dark:border-surface-800">
+            <div className="divide-y divide-surface-200 dark:divide-surface-800">
               {faqEntries.map(({ question, answer }) => (
                 <details key={question} className="group">
                   <summary className="flex list-none cursor-pointer items-center justify-between gap-4 py-4 font-medium focus-visible:outline focus-visible:outline-primary-600 [&::-webkit-details-marker]:hidden">
@@ -356,7 +356,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
       </main>
 
       <footer className="mx-auto max-w-6xl px-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6">
-        <nav aria-label="Links im Seitenfuß" className="flex flex-wrap justify-center gap-x-5 border-t border-surface-200 pt-3 text-sm text-surface-600 dark:border-surface-800 dark:text-surface-400 sm:gap-x-6 sm:gap-y-3 sm:pt-6 [&>a:hover]:underline max-md:[&>a]:inline-flex max-md:[&>a]:min-h-11 max-md:[&>a]:items-center">
+        <nav aria-label="Links im Seitenfuß" className="flex flex-wrap justify-center gap-x-5 pt-3 text-sm text-surface-600 dark:text-surface-400 sm:gap-x-6 sm:gap-y-3 sm:pt-6 [&>a:hover]:underline max-md:[&>a]:inline-flex max-md:[&>a]:min-h-11 max-md:[&>a]:items-center">
           {!hero && <Link to="/schulen">Schulen</Link>}
           <Link to="/status">Status</Link>
           <Link to="/impressum">Impressum</Link>
