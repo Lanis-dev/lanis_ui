@@ -1,11 +1,12 @@
 import React, { useEffect } from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
+import { Helmet } from 'react-helmet-async';
 import { AuthContext } from '../../contexts/AuthContext';
 import { PreferencesProvider } from '../../contexts/PreferencesContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import Layout from '../layout/Layout';
 import { demoModules, demoUser } from './demoData';
-import { getDemoTabId, keepDemoSessionAlive, readDemoStorageSnapshot, registerDemoCacheWriteListener, writeDemoStorageSnapshot } from '../../utils/demoMode';
+import { getDemoTabId, isEmbeddedDemo, keepDemoSessionAlive, readDemoStorageSnapshot, registerDemoCacheWriteListener, writeDemoStorageSnapshot } from '../../utils/demoMode';
 import type { ThemeColor, ThemeMode } from '../../types';
 import {
   CUSTOM_SECONDARY_THEME_COLOR_KEY,
@@ -166,7 +167,7 @@ const DemoRoute: React.FC = () => {
   const { setThemeMode, setThemeColor } = useTheme();
 
   useEffect(() => {
-    if (hasAccountDataDeletionMarker()) return;
+    if (isEmbeddedDemo() || hasAccountDataDeletionMarker()) return;
     const restoreStorage = seedLocalStorage();
     const tabId = getDemoTabId();
     const stopHeartbeat = tabId ? keepDemoSessionAlive(tabId) : () => {};
@@ -182,10 +183,14 @@ const DemoRoute: React.FC = () => {
     };
   }, [setThemeColor, setThemeMode]);
 
-  if (hasAccountDataDeletionMarker()) return <Navigate to="/login" replace />;
+  if (!isEmbeddedDemo() && hasAccountDataDeletionMarker()) return <Navigate to="/login" replace />;
 
   return (
     <AuthContext.Provider value={mockAuth}>
+      <Helmet>
+        <title>Lanis-Demo</title>
+        <meta name="robots" content="noindex, follow" />
+      </Helmet>
       <PreferencesProvider sync={false}>
         <Layout basePath="/demo">
           <Outlet />

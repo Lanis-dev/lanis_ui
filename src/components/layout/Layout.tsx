@@ -1,3 +1,4 @@
+import { isEmbeddedDemo } from '../../utils/demoMode';
 import clsx from 'clsx';
 import { Select, SelectOption } from '../ui/Select';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
@@ -157,7 +158,7 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '' }) => {
   const manifestUrl = getThemeManifestUrl(themeColor);
 
   React.useEffect(() => {
-    window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(isSidebarCollapsed));
+    if (!isEmbeddedDemo()) window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(isSidebarCollapsed));
   }, [isSidebarCollapsed]);
 
   React.useLayoutEffect(() => {
@@ -220,7 +221,7 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '' }) => {
   }, [token, user?.school_id, user?.username]);
 
   React.useEffect(() => {
-    if (!token || !preloadModules.length) return;
+    if (!token || !preloadModules.length || isEmbeddedDemo()) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       const active = window.location.pathname.replace(/^\/demo/, '').split('/')[1];

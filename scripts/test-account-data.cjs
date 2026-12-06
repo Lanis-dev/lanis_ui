@@ -109,6 +109,7 @@ const lifecycle = exportsObject;
       };
       if (name === 'react/jsx-runtime') return { jsx: (type, props) => ({ type, props }) };
       if (name === '../utils/accountDataWrites') return lifecycle;
+      if (name === '../utils/demoMode') return { isEmbeddedDemo: () => false };
       if (name === '../utils/resourceCache') return resourceCache;
       if (name === '../utils/backendConfig') return { getApiBaseUrl: () => 'https://example.invalid' };
       if (name === '../analytics/client') return { capture: async () => {}, configureAccountAnalytics() {} };

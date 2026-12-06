@@ -1,3 +1,4 @@
+import { isEmbeddedDemo } from '../utils/demoMode';
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { ThemeColor, ThemeMode } from '../types';
 import {
@@ -68,7 +69,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode; initialColor?:
   const setThemeMode = useCallback((mode: ThemeMode) => {
     setThemeModeState(mode);
     const generation = captureAccountDataGeneration();
-    if (!canWriteAccountData(generation)) return;
+    if (isEmbeddedDemo() || !canWriteAccountData(generation)) return;
     localStorage.setItem(THEME_MODE_KEY, mode);
     localStorage.setItem(OLED_MODE_KEY, String(mode === 'oled'));
     if (mode === 'system') localStorage.removeItem(DARK_MODE_KEY);
@@ -88,7 +89,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode; initialColor?:
     if (!normalizedColor) throw new Error('Invalid primary theme color');
     setThemeColorState(normalizedColor);
     const generation = captureAccountDataGeneration();
-    if (!canWriteAccountData(generation)) return;
+    if (isEmbeddedDemo() || !canWriteAccountData(generation)) return;
     localStorage.setItem(THEME_COLOR_KEY, normalizedColor);
     applyPrimaryTheme(normalizedColor);
   }, []);
@@ -114,7 +115,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode; initialColor?:
     const storedColor = localStorage.getItem(THEME_COLOR_KEY);
     if (storedColor && storedColor !== themeColor) {
       const generation = captureAccountDataGeneration();
-      if (canWriteAccountData(generation)) localStorage.setItem(THEME_COLOR_KEY, themeColor);
+      if (!isEmbeddedDemo() && canWriteAccountData(generation)) localStorage.setItem(THEME_COLOR_KEY, themeColor);
     }
     applyPrimaryTheme(themeColor);
   }, [themeColor]);

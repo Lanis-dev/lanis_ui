@@ -1,7 +1,7 @@
 import DemoPreview from './DemoPreview';
 import LandingImage from './LandingImage';
-import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import SEO from '../seo/SEO';
 import AppIcon from '../AppIcon';
 import { homepageAPI } from '../../services/api';
@@ -12,70 +12,28 @@ import {
   BookOpenIcon,
   ChatBubbleLeftRightIcon,
   ArrowPathIcon,
+  ArrowRightIcon,
   ClockIcon,
   UserIcon,
   MapPinIcon,
 } from '@heroicons/react/24/outline';
 
-/* ─── Scroll-Reveal Helper ─── */
-
-const Reveal: React.FC<{ delay?: number; children: React.ReactNode; className?: string }> = ({ delay = 0, children, className = '' }) => {
-  const [visible, setVisible] = useState(import.meta.env.SSR);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(([e]) => { if (e.isIntersecting) setVisible(true); }, { threshold: 0.08 });
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-  return (
-    <div
-      ref={ref}
-      className={`transition-all duration-[900ms] ease-[cubic-bezier(0.16,1,0.3,1)] ${className}`}
-      style={{
-        opacity: visible ? 1 : 0,
-        transform: visible ? 'translateY(0)' : 'translateY(20px)',
-        transitionDelay: `${delay}ms`,
-      }}
-    >
-      {children}
-    </div>
-  );
-};
-
-/* ─── Feature Row ─── */
-
 const FeatureRow: React.FC<{
-  label: string; title: string; desc: React.ReactNode; reversed?: boolean; delay?: number; imagePath?: string; children?: React.ReactNode;
-}> = ({ label, title, desc, reversed, delay = 0, imagePath, children }) => (
-  <Reveal delay={delay}>
-    <div className={`flex flex-col ${reversed ? 'md:flex-row-reverse' : 'md:flex-row'} items-center gap-12 md:gap-20`}>
-      <div className="flex-1">
-        <div className="text-[10px] text-primary-600 dark:text-primary-400 tracking-[0.2em] uppercase mb-3 font-medium">{label}</div>
-        <h3 className="text-2xl md:text-3xl font-bold text-[#111] dark:text-surface-100 tracking-tight mb-3">{title}</h3>
-        <div className="text-[15px] text-[#666] dark:text-surface-400 leading-relaxed max-w-md">{desc}</div>
-      </div>
-      <div className="flex-1 w-full">
-        <div className="w-full aspect-[4/3] rounded-3xl bg-[#f5f5f2] dark:bg-surface-900 border border-black/[0.03] dark:border-white/[0.07] flex items-center justify-center overflow-hidden">
-          {imagePath ? (
-            <div className="w-full h-full select-none"><LandingImage src={imagePath} loading="lazy" decoding="async" alt={title} className="w-full h-full object-cover" /></div>
-          ) : children}
-        </div>
+  title: string; desc: React.ReactNode; reversed?: boolean; imagePath?: string; children?: React.ReactNode;
+}> = ({ title, desc, reversed, imagePath, children }) => (
+  <div className={`flex flex-col ${reversed ? 'md:flex-row-reverse' : 'md:flex-row'} items-center gap-6 md:gap-20`}>
+    <div className="w-full flex-1">
+      <h2 className="mb-3 text-2xl font-bold tracking-tight text-surface-900 dark:text-surface-100 md:text-3xl">{title}</h2>
+      <div className="max-w-md leading-relaxed text-surface-600 dark:text-surface-400">{desc}</div>
+    </div>
+    <div className="flex-1 w-full">
+      <div className="w-full aspect-[4/3] rounded-3xl bg-[#f5f5f2] dark:bg-surface-900 border border-black/[0.03] dark:border-white/[0.07] flex items-center justify-center overflow-hidden">
+        {imagePath ? (
+          <div className="w-full h-full select-none"><LandingImage src={imagePath} loading="lazy" decoding="async" alt={title} className="w-full h-full object-cover" /></div>
+        ) : children}
       </div>
     </div>
-  </Reveal>
-);
-
-/* ─── Stat Tile ─── */
-
-const Stat: React.FC<{ value: string; label: string; delay?: number }> = ({ value, label, delay = 0 }) => (
-  <Reveal delay={delay}>
-    <div className="p-6 rounded-2xl bg-white dark:bg-surface-900 border border-black/[0.04] dark:border-white/[0.07] text-center shadow-sm dark:shadow-none">
-      <div className="text-3xl font-bold text-[#111] dark:text-surface-100 tracking-tight mb-1">{value}</div>
-      <div className="text-[12px] text-[#999] dark:text-surface-500">{label}</div>
-    </div>
-  </Reveal>
+  </div>
 );
 
 /* ─── Mockup: Stundenplan mit Hausaufgaben (Design aus Timetable.tsx) ─── */
@@ -85,7 +43,7 @@ const TimetableMock: React.FC = () => (
     <section className="card !p-0 overflow-hidden w-full max-w-sm ring-2 ring-primary-500/10 !border-primary-300 dark:!border-primary-700">
       <div className="border-b px-4 py-3 bg-primary-50 dark:bg-primary-950/60">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold text-surface-900 dark:text-white">Montag</h2>
+          <p className="font-semibold text-surface-900 dark:text-white">Montag</p>
           <span className="badge badge-primary">Heute</span>
         </div>
         <p className="mt-0.5 text-xs text-surface-500">24. August</p>
@@ -107,7 +65,7 @@ const TimetableMock: React.FC = () => (
             <p className="flex items-center gap-1.5"><MapPinIcon className="h-3.5 w-3.5" />A12</p>
           </div>
           <div className="mt-3 p-2.5 rounded-lg border-l-4 border-secondary-400 bg-secondary-50 dark:border-secondary-500 dark:bg-secondary-950/35">
-            <div className="flex items-center justify-between gap-1 font-semibold uppercase tracking-wide text-[10px] text-secondary-800 dark:text-secondary-200">
+            <div className="flex items-center justify-between gap-1 font-semibold text-[11px] text-secondary-800 dark:text-secondary-200">
               <span className="flex items-center gap-1"><BookOpenIcon className="h-3.5 w-3.5" />Hausaufgabe · nächste Stunde</span>
               <span className="flex items-center gap-0.5 text-secondary-700 dark:text-secondary-300">Offen</span>
             </div>
@@ -162,10 +120,9 @@ const formatCount = new Intl.NumberFormat('de-DE');
 const growthDescription = (data: HomepageUserMapResponse) => {
   const schoolCount = data.known_schools;
   const userCount = data.known_users;
-  const schoolText = schoolCount === 1 ? 'einer Schule' : `${schoolCount} Schulen`;
-  const accountText = userCount === 1 ? 'ein Konto' : `${formatCount.format(userCount)} Konten`;
-
-  return `Aktuell sind bei Lanis ${accountText} aus ${schoolText} bekannt.`;
+  const schoolText = schoolCount === 1 ? 'einer Schule' : `${formatCount.format(schoolCount)} Schulen`;
+  const accountText = userCount === 1 ? 'einem Konto' : `${formatCount.format(userCount)} Konten`;
+  return `Lanis wird an ${schoolText} mit ${accountText} genutzt.`;
 };
 
 type SchoolMapState =
@@ -230,23 +187,33 @@ const SchoolMapPanel: React.FC<{ state: SchoolMapState }> = ({ state }) => {
   return <React.Suspense fallback={<p role="status">Schulkarte wird geladen</p>}><OpenStreetSchoolMap schools={state.data.schools} /></React.Suspense>;
 };
 
-/* ─── Landingpage ─── */
+const variants = [
+  { name: 'Übersicht', copyLayout: 'pt-10 pb-8 md:pt-16 md:pb-10' },
+  { name: 'Nebeneinander', copyLayout: 'pt-10 pb-8 lg:py-0' },
+  { name: 'Module entdecken', copyLayout: 'pt-10 pb-8 text-center md:pt-16 [&>p]:mx-auto [&>div]:justify-center' },
+];
+
+const demoViews = [
+  { label: 'Übersicht', path: '/demo/dashboard' },
+  { label: 'Stundenplan', path: '/demo/timetable' },
+  { label: 'Vertretungsplan', path: '/demo/vertretungsplan' },
+] as const;
+
+const HOME_TITLE = 'App für das Schulportal Hessen';
+const HOME_DESCRIPTION = 'Lanis bringt Stundenplan, Vertretungsplan, Hausaufgaben und Nachrichten aus dem Schulportal Hessen an einen Ort. Probiere die App ohne Anmeldung aus.';
 
 interface LandingpageProps {
-  /** Replaces the navbar and hero. Everything below the hero stays the homepage. */
   hero?: React.ReactNode;
   seo?: { title: string; description: string; path: string; noindex?: boolean; structuredData?: Record<string, unknown> };
 }
 
 const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
-  const navigate = useNavigate();
-  const [sliderPos, setSliderPos] = useState(50);
-  const [isDragging, setIsDragging] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [heroVisible, setHeroVisible] = useState(import.meta.env.SSR);
+  const [variantIndex, setVariantIndex] = useState(0);
+  const [demoView, setDemoView] = useState<(typeof demoViews)[number]>(demoViews[0]);
   const [schoolMap, setSchoolMap] = useState<SchoolMapState>({ status: 'loading' });
-
-  useEffect(() => { setHeroVisible(true); }, []);
+  const variant = variants[variantIndex];
+  const split = variantIndex === 1;
+  const showModules = variantIndex === 2;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -263,251 +230,159 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
     return () => controller.abort();
   }, []);
 
-  const handleMove = useCallback((clientX: number) => {
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const pct = Math.max(10, Math.min(90, ((clientX - rect.left) / rect.width) * 100));
-    setSliderPos(pct);
-  }, []);
-
-  useEffect(() => {
-    if (!isDragging) return;
-    const onMove = (e: MouseEvent) => handleMove(e.clientX);
-    const onTouch = (e: TouchEvent) => handleMove(e.touches[0].clientX);
-    const onEnd = () => setIsDragging(false);
-    window.addEventListener('mousemove', onMove);
-    window.addEventListener('mouseup', onEnd);
-    window.addEventListener('touchmove', onTouch, { passive: true });
-    window.addEventListener('touchend', onEnd);
-    return () => {
-      window.removeEventListener('mousemove', onMove);
-      window.removeEventListener('mouseup', onEnd);
-      window.removeEventListener('touchmove', onTouch);
-      window.removeEventListener('touchend', onEnd);
-    };
-  }, [isDragging, handleMove]);
-
   return (
-    <div className="min-h-screen bg-[#fcfcf9] dark:bg-surface-950 text-[#1a1a1a] dark:text-surface-100 overflow-x-hidden transition-colors duration-300">
+    <div className="min-h-screen bg-[#fcfcf9] text-surface-900 dark:bg-surface-950 dark:text-surface-100">
       <SEO
-        title={seo?.title ?? 'Das Schulportal Hessen, neu gedacht'}
-        description={seo?.description ?? 'Lanis ist die modernere, inoffizielle Oberfläche für das Schulportal Hessen: Hausaufgaben direkt im Stundenplan, Push-Benachrichtigungen und Ladezeiten unter 50 Millisekunden.'}
+        title={seo?.title ?? HOME_TITLE}
+        description={seo?.description ?? HOME_DESCRIPTION}
         path={seo?.path ?? '/'}
         noindex={seo?.noindex}
         structuredData={seo?.structuredData}
+        titleOrder={seo ? 'title-first' : 'site-first'}
       />
 
-      <div className="relative z-10">
-        {hero ?? (
-          <>
-        {/* ═══ Navigation ═══ */}
-        <nav className="flex items-center justify-between px-6 py-6 max-w-6xl mx-auto">
-          <div className="flex items-center gap-2.5">
-            <AppIcon alt="Lanis" className="w-7 h-7 rounded-lg" />
-            <span className="text-sm font-semibold text-[#555] dark:text-surface-300 tracking-tight">Lanis</span>
-          </div>
-          <div className="flex items-center gap-5">
-            <button
-              onClick={() => navigate('/login')}
-              className="px-5 py-2.5 rounded-xl bg-[#1a1a1a] dark:bg-surface-100 hover:bg-[#333] dark:hover:bg-white text-white dark:text-surface-900 text-xs font-semibold transition-all duration-300 active:scale-[0.97]">
-              Login
-            </button>
+      {!hero && (
+        <nav aria-label="Hauptnavigation" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-6">
+          <Link to="/" className="flex items-center gap-2.5 text-sm font-semibold">
+            <AppIcon alt="" className="h-7 w-7 rounded-lg" />
+            Lanis
+          </Link>
+          <div className="flex items-center gap-3 sm:gap-5">
+            <Link to="/schulen" className="text-sm font-medium text-surface-600 hover:text-surface-900 dark:text-surface-300 dark:hover:text-white">Schulen</Link>
+            <Link to="/login" className="btn btn-secondary">Anmelden</Link>
           </div>
         </nav>
-
-        {/* ═══ Hero ═══ */}
-        <section className="max-w-6xl mx-auto px-6 pt-16 md:pt-28 pb-16">
-          <h1 className={`text-[clamp(2.5rem,6vw,5rem)] font-bold tracking-tighter leading-[0.95] max-w-4xl transition-all duration-1000 delay-100 ease-[cubic-bezier(0.16,1,0.3,1)] ${heroVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-            Schulportal 2.0
-            <span className="text-primary-500 block">modern und verlässlich</span>
-          </h1>
-          <p className={`mt-6 text-[#666] dark:text-surface-400 text-lg max-w-xl leading-relaxed transition-all duration-1000 delay-200 ease-[cubic-bezier(0.16,1,0.3,1)] ${heroVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-            Die gleichen Daten, die gleichen Funktionen - nur schneller, klarer und angenehmer zu bedienen.
-          </p>
-          <div className={`flex gap-3 mt-8 transition-all duration-1000 delay-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${heroVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-8'}`}>
-            <button
-              onClick={() => navigate('/login')}
-              className="px-7 py-3.5 rounded-xl bg-primary-500 hover:bg-primary-400 text-white font-semibold text-sm transition-all duration-300 active:scale-[0.97] shadow-[0_4px_16px_rgb(var(--color-primary-500)/0.25)]"
-            >
-              Jetzt nutzen
-            </button>
-            <button
-              onClick={() => navigate('/demo')}
-              className="px-7 py-3.5 rounded-xl bg-white dark:bg-surface-900 hover:bg-[#f5f5f5] dark:hover:bg-surface-800 text-[#555] dark:text-surface-300 font-medium text-sm transition-all duration-300 border border-black/[0.06] dark:border-white/[0.08] shadow-sm dark:shadow-none"
-            >
-              Demo ansehen
-            </button>
-          </div>
-        </section>
-          </>
-        )}
-
-        {/* ═══ Comparison Slider (school pages show the inline live demo here instead) ═══ */}
-        {hero ? <DemoPreview /> : (
-        <section id="compare" className="max-w-6xl mx-auto px-6 pb-10">
-          <Reveal delay={150}>
-            <div
-              ref={containerRef}
-              className="relative w-full aspect-[16/10] rounded-2xl overflow-hidden border border-black/[0.06] dark:border-white/[0.08] bg-[#f5f5f2] dark:bg-surface-900 shadow-[0_8px_40px_-12px_rgba(0,0,0,0.08)] dark:shadow-[0_12px_50px_-16px_rgba(0,0,0,0.65)]"
-            >
-              <div className="absolute inset-0" style={{ clipPath: `inset(0 ${100 - sliderPos}% 0 0)` }}>
-                <LandingImage
-                  src="/landing/lanis-dashboard.png"
-                  alt="Lanis UI Dashboard"
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-              </div>
-              <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${sliderPos}%)` }}>
-                <LandingImage
-                  src="/landing/sph-dashboard.png"
-                  alt="Schulportal Hessen Dashboard"
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-              </div>
-              <div
-                className="absolute top-0 bottom-0 w-0.5 bg-[#1a1a1a] dark:bg-white/80 shadow-[0_0_16px_rgba(0,0,0,0.1)] cursor-ew-resize z-20"
-                style={{ left: `${sliderPos}%`, transform: 'translateX(-50%)' }}
-              />
-              <div
-                className="absolute top-1/2 -translate-y-1/2 z-30 cursor-ew-resize group"
-                style={{ left: `${sliderPos}%`, transform: 'translate(-50%, -50%)' }}
-                onMouseDown={(e) => { e.preventDefault(); setIsDragging(true); }}
-                onTouchStart={(e) => { e.preventDefault(); setIsDragging(true); }}
-              >
-                <div className="w-10 h-10 rounded-full bg-[#1a1a1a] shadow-[0_4px_20px_rgba(0,0,0,0.15)] flex items-center justify-center group-hover:scale-110 transition-transform duration-200">
-                  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" className="text-white">
-                    <rect x="7.5" y="2" width="1" height="12" rx="0.5" fill="currentColor" fillOpacity="0.5" />
-                    <path d="M5 8L7.5 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    <path d="M11 8L8.5 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    <path d="M6 5.5L4 8L6 10.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                    <path d="M10 5.5L12 8L10 10.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                </div>
+      )}
+      <main>
+        {hero ? <>{hero}<DemoPreview /></> : (
+          <section aria-label="Lanis für das Schulportal Hessen" className={`mx-auto max-w-6xl px-6 pb-16 md:pb-24 ${split ? 'lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-center lg:gap-10 lg:pt-12' : ''}`}>
+            <div className={variant.copyLayout}>
+              <h1 className={`font-bold leading-[1.04] tracking-tight ${split ? 'text-[clamp(2.4rem,5vw,3.8rem)]' : 'text-[clamp(2.4rem,6vw,5rem)]'}`}>
+                Lanis für das <span className="block text-primary-700 dark:text-primary-400">Schulportal Hessen</span>
+              </h1>
+              <p className="mt-5 max-w-lg text-base leading-relaxed text-surface-600 dark:text-surface-400 sm:text-lg">
+                Stundenplan, Vertretungsplan, Hausaufgaben und Nachrichten an einem Ort. Die Demo zeigt dir Lanis mit Beispieldaten.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link to="/login" className="btn btn-primary">Mit Schulportal-Konto anmelden</Link>
+                <Link to="/demo/dashboard" className="btn btn-secondary">Demo ohne Anmeldung öffnen</Link>
               </div>
             </div>
-          </Reveal>
-        </section>
+
+            <div className="min-w-0">
+              {showModules && (
+                <div role="group" aria-label="Demo-Modul wählen" className="mb-3 flex flex-wrap justify-center gap-2">
+                  {demoViews.map((view) => (
+                    <button
+                      key={view.path}
+                      type="button"
+                      aria-pressed={demoView.path === view.path}
+                      className={`btn !px-2.5 sm:!px-4 ${demoView.path === view.path ? 'btn-primary' : 'btn-secondary'}`}
+                      onClick={() => setDemoView(view)}
+                    >
+                      {view.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <DemoPreview
+                inline
+                path={showModules ? demoView.path : undefined}
+                label={showModules ? demoView.label : undefined}
+                compact={split}
+              />
+            </div>
+          </section>
         )}
 
-        {/* ═══ Stats bar ═══ */}
-        <section className="max-w-6xl mx-auto px-6 pb-24">
-          <div className={`grid grid-cols-2 gap-3 ${schoolMap.status === 'ready' ? 'md:grid-cols-5' : 'md:grid-cols-3'}`}>
-            {schoolMap.status === 'ready' ? (
-              <>
-                <Stat value={formatCount.format(schoolMap.data.known_users)} label="Konten" />
-                <Stat value={formatCount.format(schoolMap.data.known_schools)} label="Schulen" />
-              </>
-            ) : null}
-            <Stat value="47 ms" label="Ladezeit aus dem Cache" delay={100} />
-            <Stat value="6" label="Farbthemen" delay={200} />
-            <Stat value="3" label="Klicks bis zu jedem Modul" delay={300} />
-          </div>
-        </section>
-
         {/* ═══ Feature Rows ═══ */}
-        <section className="max-w-6xl mx-auto px-6 pb-32 space-y-32">
+        <section className="max-w-6xl mx-auto px-6 pb-20 space-y-16 md:pb-28 md:space-y-24">
           <FeatureRow
-            label="Verfügbarkeit"
-            title="Deine Daten bleiben verfügbar"
-            desc="Bereits geladene Inhalte bleiben bei Schulportal-Störungen bis zu 24 Stunden verfügbar."
-            delay={500}
+            title="Zugriff bei Schulportal-Störungen"
+            desc="Bereits geladene Inhalte kannst du bei einer Störung bis zu 24 Stunden lang weiter ansehen."
           >
             <UptimePreview />
           </FeatureRow>
           <FeatureRow
-            label="Statistiken"
-            title="Lanis wächst"
+            title="Schulen, an denen Lanis genutzt wird"
             reversed
             desc={schoolMap.status === 'ready' ? (
               <p>{growthDescription(schoolMap.data)}</p>
             ) : (
               <p>
                 {schoolMap.status === 'loading'
-                  ? 'Die aktuellen Konto- und Schulzahlen werden geladen.'
-                  : 'Die aktuellen Konto- und Schulzahlen sind gerade nicht verfügbar.'}
+                  ? 'Die Nutzungszahlen werden geladen.'
+                  : 'Die Nutzungszahlen sind gerade nicht verfügbar.'}
               </p>
             )}
           >
             <SchoolMapPanel state={schoolMap} />
           </FeatureRow>
           <FeatureRow
-            label="Hausaufgaben"
-            title="Steht direkt im Stundenplan"
-            desc="An jeder Stunde siehst du auf einen Blick, welche Aufgaben anstehen. Erledigtes häkst du direkt ab, ein umständlicher Blick in „Mein Unterricht“ ist nicht mehr nötig."
-            delay={200}
-            
+            title="Hausaufgaben im Stundenplan"
+            desc="Im Stundenplan siehst du, welche Hausaufgaben bis zur nächsten Stunde fällig sind. Erledigte Aufgaben kannst du direkt abhaken."
           >
             <TimetableMock />
           </FeatureRow>
           <FeatureRow
-            label="Benachrichtigungen"
-            title="Nichts mehr verpassen"
-            desc="Neue Nachricht oder geänderter Vertretungsplan? Lanis schickt dir eine Web-Push-Benachrichtigung, sobald etwas Wichtiges passiert, auch wenn du die Seite gerade nicht offen hast. Einmal in den Einstellungen aktivieren, fertig."
-            delay={300}
+            title="Benachrichtigungen für Nachrichten und Vertretungen"
+            desc="Aktiviere Push-Benachrichtigungen in den Einstellungen. Dann kann Lanis dich über neue Nachrichten und Änderungen im Vertretungsplan informieren, auch wenn du Lanis gerade geschlossen hast."
             reversed
           >
             <NotificationsMock />
           </FeatureRow>
           <FeatureRow
-            imagePath="/landing/loading-screen.png"
-            label="Tempo"
-            title="Sofort da"
-            desc="Besuchte Seiten sind dank intelligentem Caching in unter 50 Millisekunden wieder da. Kein Warten, keine Ladeanzeigen. Einfach weitermachen."
-            delay={400}
-
-          />
-          <FeatureRow
             imagePath="/landing/themes.png"
-            label="Design"
-            title="Modern statt Behörde"
-            desc="Dark Mode, sechs sorgfältig abgestimmte Farbthemen und klare Typografie: Lanis fühlt sich an wie moderne Software und nicht wie ein Formular der Verwaltung."
+            title="Dunkelmodus und Farben"
+            desc="Wähle zwischen hellem und dunklem Design und passe die Farben an."
             reversed
-            delay={600}
           />
           <FeatureRow
             imagePath="/landing/navigation.png"
-            label="Navigation"
-            title="Alles griffbereit"
-            desc="Direkte Sidebar statt verschachtelter Menüs, globale Suche und anpinnbare Module: Du kommst in höchstens drei Klicks zu jedem Modul, ganz ohne Suchen."
-            delay={700}
+            title="Suche und Schnellzugriff"
+            desc="Hefte häufig genutzte Schulportal-Module im Menü an oder finde sie über die Suche."
           />
         </section>
 
-        {/* ═══ Bottom CTA ═══ */}
-        <section className="max-w-6xl mx-auto px-6 pb-24">
-          <Reveal>
-            <div className="rounded-3xl bg-[#f5f5f2] dark:bg-surface-900 border border-black/[0.04] dark:border-white/[0.07] p-10 md:p-16 text-center">
-              <h2 className="text-2xl md:text-3xl font-bold text-[#111] dark:text-surface-100 tracking-tight mb-3">
-                Überzeug dich selbst
-              </h2>
-              <p className="text-[#888] dark:text-surface-500 text-sm max-w-md mx-auto mb-8">
-                Melde dich einfach mit deinem bestehenden Schulportal-Account an.
-              </p>
-              <button
-                onClick={() => navigate('/login')}
-                className="px-9 py-4 rounded-xl bg-primary-500 hover:bg-primary-400 text-white font-semibold text-sm transition-all duration-300 active:scale-[0.97] shadow-[0_4px_20px_rgb(var(--color-primary-500)/0.25)]"
-              >
-                Jetzt einloggen
-              </button>
-            </div>
-          </Reveal>
+        <section className="mx-auto max-w-6xl px-6 pb-20">
+          <div className="rounded-3xl border border-surface-200 bg-surface-50 p-7 dark:border-surface-800 dark:bg-surface-900 sm:p-12">
+            <h2 className="mb-3 text-2xl font-bold tracking-tight md:text-3xl">Wie melde ich mich bei Lanis an?</h2>
+            <p className="mb-6 max-w-2xl leading-relaxed text-surface-600 dark:text-surface-400">
+              Lanis ist eine inoffizielle App für das Schulportal Hessen. Wähle deine Schule aus und melde dich mit deinen bestehenden Schulportal-Zugangsdaten an.
+            </p>
+            <Link to="/schulen" className="btn btn-secondary">Schule in Hessen finden</Link>
+          </div>
         </section>
+      </main>
 
-        {/* ═══ Footer ═══ */}
-        <footer className="max-w-6xl mx-auto px-6 pb-12 text-center flex flex-wrap items-center justify-center gap-4">
-          <Link to="/status" className="text-xs text-surface-500 hover:text-surface-700 dark:hover:text-surface-300">Status</Link>
-          <Link to="/impressum" className="text-[11px] text-[#bbb] dark:text-surface-500 hover:text-[#888] dark:hover:text-surface-300 transition-colors">
-            Impressum
-          </Link>
-          <Link to="/privacy-policy" className="text-[11px] text-[#bbb] dark:text-surface-500 hover:text-[#888] dark:hover:text-surface-300 transition-colors">
-            Datenschutz
-          </Link>
-          <Link to="/terms-of-service" className="text-[11px] text-[#bbb] dark:text-surface-500 hover:text-[#888] dark:hover:text-surface-300 transition-colors">Nutzungsbedingungen</Link>
-          <Link to="/set-custom-backend" className="text-[11px] text-[#bbb] dark:text-surface-500 hover:text-[#888] dark:hover:text-surface-300 transition-colors">
-            Eigenes Backend
-          </Link>
-        </footer>
-      </div>
+      {/* ═══ Footer ═══ */}
+      <footer className="max-w-6xl mx-auto px-6 pb-24 text-center flex flex-wrap items-center justify-center gap-4">
+        <Link to="/status" className="text-xs text-surface-500 hover:text-surface-700 dark:hover:text-surface-300">Status</Link>
+        <Link to="/impressum" className="text-[11px] text-[#bbb] dark:text-surface-500 hover:text-[#888] dark:hover:text-surface-300 transition-colors">
+          Impressum
+        </Link>
+        <Link to="/privacy-policy" className="text-[11px] text-[#bbb] dark:text-surface-500 hover:text-[#888] dark:hover:text-surface-300 transition-colors">
+          Datenschutz
+        </Link>
+        <Link to="/terms-of-service" className="text-[11px] text-[#bbb] dark:text-surface-500 hover:text-[#888] dark:hover:text-surface-300 transition-colors">Nutzungsbedingungen</Link>
+        <Link to="/set-custom-backend" className="text-[11px] text-[#bbb] dark:text-surface-500 hover:text-[#888] dark:hover:text-surface-300 transition-colors">
+          Eigenes Backend
+        </Link>
+      </footer>
+      {!hero && (
+        <button
+          type="button"
+          className="btn btn-secondary fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-40 gap-2 shadow-sm"
+          onClick={() => {
+            setVariantIndex((index) => (index + 1) % variants.length);
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          }}
+          aria-label="Nächste Startseitenvariante"
+        >
+          <span aria-live="polite">{variantIndex + 1}/{variants.length} · {variant.name}</span>
+          <ArrowRightIcon className="h-4 w-4" aria-hidden="true" />
+        </button>
+      )}
     </div>
   );
 };

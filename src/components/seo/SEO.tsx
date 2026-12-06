@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet-async';
 
 interface SEOProps {
   title: string;
+  titleOrder?: 'title-first' | 'site-first';
   description: string;
   path?: string;
   image?: string;
@@ -16,6 +17,7 @@ const DEFAULT_IMAGE = '/opengraph.png?v=ruby-hat-d';
 
 const SEO: React.FC<SEOProps> = ({
   title,
+  titleOrder = 'title-first',
   description,
   path = '/',
   image = DEFAULT_IMAGE,
@@ -26,7 +28,7 @@ const SEO: React.FC<SEOProps> = ({
     window.matchMedia('(display-mode: standalone)').matches ||
     (window.navigator as Navigator & { standalone?: boolean }).standalone === true
   );
-  const fullTitle = isStandalone ? title : `${title} | ${SITE_NAME}`;
+  const fullTitle = isStandalone ? title : titleOrder === 'site-first' ? `${SITE_NAME} | ${title}` : `${title} | ${SITE_NAME}`;
   const url = `${BASE_URL}${path}`;
   const imageUrl = image.startsWith('http') ? image : `${BASE_URL}${image}`;
 
