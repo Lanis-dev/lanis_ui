@@ -103,42 +103,6 @@ const getWeekEventSegments = (weekDays: Date[], events: DayEvent[]): WeekEventSe
   });
 };
 
-const parseColor = (color: string): [number, number, number] | null => {
-  const value = color.trim().toLowerCase();
-  const hex = value.match(/^#([0-9a-f]{3,8})$/i);
-  if (hex) {
-    const normalized = hex[1].length <= 4
-      ? hex[1].split('').map((channel) => channel + channel).join('')
-      : hex[1];
-    if (normalized.length < 6) return null;
-    return [
-      parseInt(normalized.slice(0, 2), 16),
-      parseInt(normalized.slice(2, 4), 16),
-      parseInt(normalized.slice(4, 6), 16),
-    ];
-  }
-
-  const rgb = value.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/);
-  return rgb ? [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])] : null;
-};
-
-const getContrastingTextColor = (backgroundColor: string): '#000000' | '#ffffff' => {
-  const rgb = parseColor(backgroundColor);
-  if (!rgb) return '#ffffff';
-
-  const luminance = rgb.reduce((sum, channel, index) => {
-    const normalized = channel / 255;
-    const linear = normalized <= 0.03928
-      ? normalized / 12.92
-      : ((normalized + 0.055) / 1.055) ** 2.4;
-    return sum + linear * [0.2126, 0.7152, 0.0722][index];
-  }, 0);
-  const blackContrast = (luminance + 0.05) / 0.05;
-  const whiteContrast = 1.05 / (luminance + 0.05);
-
-  return blackContrast >= whiteContrast ? '#000000' : '#ffffff';
-};
-
 const Kalender: React.FC = () => {
   const { token } = useAuth();
   const [searchParams] = useSearchParams();
@@ -385,13 +349,13 @@ const Kalender: React.FC = () => {
                 })}
               </div>
 
-              <div className="pointer-events-none relative grid grid-cols-7 auto-rows-[20px] gap-y-0.5 px-0 pb-1 pt-8 sm:pt-9">
+              <div className="pointer-events-none relative grid grid-cols-7 auto-rows-[22px] gap-y-1 px-0 pb-1 pt-8 sm:pt-9">
                 {isLoading && events.length === 0 && days.map((day, column) => {
                   if (!isSameMonth(day, currentDate) || day.getDate() % 4 !== 2) return null;
                   const span = column < 4 && isSameMonth(days[column + 1], currentDate) ? 2 : 1;
                   return (
-                    <div key={column} className="mx-1 sm:mx-1.5" style={{ gridColumn: `${column + 1} / span ${span}`, gridRow: 1 }}>
-                      <Skeleton className="h-full w-full rounded" />
+                    <div key={column} className="mx-0.5 sm:mx-1.5" style={{ gridColumn: `${column + 1} / span ${span}`, gridRow: 1 }}>
+                      <Skeleton className="h-full w-full rounded-md" />
                     </div>
                   );
                 })}
@@ -404,7 +368,8 @@ const Kalender: React.FC = () => {
                   continuesFromPreviousWeek,
                   continuesIntoNextWeek,
                 }) => {
-                  const backgroundColor = category?.color || event.category_color;
+                  const accentColor = category?.color || event.category_color;
+                  const spansDays = startColumn !== endColumn || continuesFromPreviousWeek || continuesIntoNextWeek;
 
                   return (
                     <button
@@ -412,21 +377,24 @@ const Kalender: React.FC = () => {
                       onClick={() => handleEventClick(event)}
                       title={event.title}
                       className={clsx(
-                        'pointer-events-auto z-[1] mx-1 block min-w-0 truncate rounded px-1 py-0.5 text-left text-[11px] transition-[filter] hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-1 sm:mx-1.5',
+                        'calendar-entry',
+                        spansDays && 'calendar-entry-range',
                         continuesFromPreviousWeek && 'rounded-l-none',
-                        continuesIntoNextWeek && 'rounded-r-none',
-                        !backgroundColor && 'bg-surface-100 text-surface-700 hover:bg-surface-200 dark:bg-surface-700 dark:text-surface-300 dark:hover:bg-surface-600'
+                        continuesIntoNextWeek && 'rounded-r-none'
                       )}
                       style={{
                         gridColumn: `${startColumn + 1} / ${endColumn + 2}`,
                         gridRow: lane + 1,
-                        ...(backgroundColor ? {
-                          backgroundColor,
-                          color: getContrastingTextColor(backgroundColor),
-                        } : {}),
-                      }}
+                        ...(accentColor ? { '--calendar-entry-color': accentColor } : {}),
+                      } as React.CSSProperties}
                     >
-                      {event.title}
+                      {continuesFromPreviousWeek ? (
+                        <ChevronLeftIcon className="calendar-entry-chevron" aria-hidden="true" />
+                      ) : (
+                        <span className="calendar-entry-dot" aria-hidden="true" />
+                      )}
+                      <span className="min-w-0 flex-1 truncate">{event.title}</span>
+                      {continuesIntoNextWeek && <ChevronRightIcon className="calendar-entry-chevron" aria-hidden="true" />}
                     </button>
                   );
                 })}
