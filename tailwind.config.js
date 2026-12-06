@@ -68,7 +68,7 @@ export default {
         'fade-in': 'fadeIn 0.6s cubic-bezier(0.23, 1, 0.32, 1)',
         'slide-up': 'slideUp 0.5s cubic-bezier(0.23, 1, 0.32, 1)',
         'scale-in': 'scaleIn 0.3s cubic-bezier(0.23, 1, 0.32, 1)',
-        'shimmer': 'shimmer 2s infinite linear',
+        'shimmer': 'shimmer 2.4s infinite linear',
         'float': 'float 6s ease-in-out infinite',
         'pulse-soft': 'pulseSoft 3s ease-in-out infinite',
         'drawer-in': 'drawerIn 0.4s cubic-bezier(0.32, 0.72, 0, 1)',
@@ -88,8 +88,8 @@ export default {
           '100%': { transform: 'scale(1)', opacity: '1' },
         },
         shimmer: {
-          '0%': { backgroundPosition: '-200% 0' },
-          '100%': { backgroundPosition: '200% 0' },
+          '0%': { backgroundPosition: '200% 0' },
+          '100%': { backgroundPosition: '-100% 0' },
         },
         float: {
           '0%, 100%': { transform: 'translateY(0px)' },

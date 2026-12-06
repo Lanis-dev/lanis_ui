@@ -47,6 +47,10 @@ function load(path, require) {
 }
 const matching = load('src/utils/search.ts');
 const messageRoutes = load('src/utils/messageRoutes.ts');
+const skeleton = load('src/components/shared/Skeleton.tsx', name => {
+  if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx, Fragment: 'fragment' };
+  throw new Error(`Unexpected import ${name}`);
+});
 const semanticRequests = [];
 const personalCaches = {};
 let moduleReads = 0;
@@ -68,6 +72,7 @@ const Component = load('src/components/search/GlobalSearch.tsx', name => {
   if (name.endsWith('/AuthContext')) return { useAuth: () => ({ token: 'test', user: null }) };
   if (name.endsWith('/services/api')) return api;
   if (name.endsWith('/utils/search')) return matching;
+  if (name === '../shared/Skeleton') return skeleton;
   if (name.endsWith('/utils/messageRoutes')) return messageRoutes;
   if (name.endsWith('/hooks/useDialogFocus')) return { useDialogFocus() {} };
   if (name.endsWith('/moduleCache')) return { readModulesCache: () => { moduleReads++; return []; } };

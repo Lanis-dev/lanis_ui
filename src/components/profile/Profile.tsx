@@ -1,3 +1,4 @@
+import { Skeleton, SkeletonStatus } from '../shared/Skeleton';
 import { useCachedState } from '../../hooks/useCachedState';
 import { readPersonalCache, writePersonalCache } from '../../utils/accountDataWrites';
 import React, { useState, useEffect } from 'react';
@@ -100,7 +101,7 @@ const Profile: React.FC = () => {
         <Icon className="h-5 w-5 text-surface-400 flex-shrink-0" />
         <div>
           <div className="text-xs font-medium text-surface-500">{label}</div>
-          <div className="text-sm text-surface-900 dark:text-surface-100">{isLoading && !userDetails ? <div className="skeleton h-5 w-28 max-w-full" aria-hidden="true" /> : value}</div>
+          <div className="text-sm text-surface-900 dark:text-surface-100">{isLoading && !userDetails ? <span className="flex h-5 items-center"><Skeleton className="h-3 w-28" /></span> : value}</div>
         </div>
       </div>
     );
@@ -138,6 +139,7 @@ const Profile: React.FC = () => {
           </div>
         )}
 
+        {isLoading && !userDetails && <SkeletonStatus>Profilinformationen werden geladen</SkeletonStatus>}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2">
             <div className="card">
@@ -145,13 +147,15 @@ const Profile: React.FC = () => {
                 <div className="h-16 w-16 bg-primary-600 rounded-2xl flex items-center justify-center shadow-soft-md">
                   <UserIcon className="h-8 w-8 text-white" />
                 </div>
-                <div>
-                  <h2 className="text-xl font-bold text-surface-900 dark:text-surface-100">
-                    {isLoading && !userDetails ? <span className="skeleton block h-7 w-40" aria-hidden="true" /> : userDetails?.firstname && userDetails?.lastname
+                <div className="min-w-0">
+                  {isLoading && !userDetails ? (
+                    <div className="flex h-7 items-center"><Skeleton className="h-5 w-40" /></div>
+                  ) : <h2 className="text-xl font-bold text-surface-900 dark:text-surface-100">
+                    {userDetails?.firstname && userDetails?.lastname
                       ? `${userDetails.firstname} ${userDetails.lastname}`
                       : userDetails?.username || 'Benutzer'
                     }
-                  </h2>
+                  </h2>}
                   <p className="text-sm text-surface-500">Schüler/Student</p>
                 </div>
               </div>
