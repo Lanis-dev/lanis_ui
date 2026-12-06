@@ -253,7 +253,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
               <h1 id="landing-title" className="text-[clamp(2.4rem,6vw,5rem)] font-bold leading-[1.04] tracking-tight">
                 Lanis für das <span className="block text-primary-600 dark:text-primary-500">Schulportal Hessen</span>
               </h1>
-              <p className="mx-auto mt-5 max-w-lg text-base leading-relaxed text-surface-600 dark:text-surface-400 sm:text-lg">
+              <p className="mt-5 text-base leading-relaxed text-surface-600 dark:text-surface-400 sm:text-lg">
                 Stundenplan, Vertretungsplan, Hausaufgaben und Nachrichten an einem Ort.
               </p>
             </div>
