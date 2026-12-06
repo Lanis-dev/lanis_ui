@@ -8,6 +8,12 @@ interface DemoPreviewProps {
   label?: string;
 }
 
+const fadePreview = ({ currentTarget }: React.SyntheticEvent<HTMLIFrameElement>) => {
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    currentTarget.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: 'ease-out' });
+  }
+};
+
 const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, path = '/demo/dashboard', label }) => {
   const navigate = useNavigate();
   const cardRef = useRef<HTMLDivElement>(null);
@@ -64,13 +70,18 @@ const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, path = '/demo/dashboa
         <div ref={cardRef} className="group relative h-full w-full overflow-hidden rounded-3xl border border-black/[0.06] bg-[#f5f5f2] shadow-xl dark:border-white/[0.08] dark:bg-surface-900">
           <iframe
             src={`${path}?preview=1${inline ? '&view=content' : ''}`}
+            onLoad={inline ? fadePreview : undefined}
             title={label ? `Lanis-Demo – ${label}` : 'Lanis-Demo'}
             aria-hidden="true"
             tabIndex={-1}
             loading="lazy"
             // The school-page preview keeps the demo navigation and crops out its banner.
-            style={inline ? { height: '100%' } : { marginTop: -41, height: 'calc(100% + 41px)' }}
-            className="pointer-events-none w-full border-0 bg-white dark:bg-surface-950"
+            style={inline ? {
+              width: 'calc(100% / var(--demo-preview-scale))',
+              height: 'calc(100% / var(--demo-preview-scale))',
+              transform: 'scale(var(--demo-preview-scale))',
+            } : { marginTop: -41, height: 'calc(100% + 41px)' }}
+            className={`pointer-events-none w-full border-0 bg-white dark:bg-surface-950 ${inline ? 'origin-top-left [--demo-preview-scale:0.85] group-data-[expanding]:[--demo-preview-scale:1] motion-safe:transition-[width,height,transform] motion-safe:duration-[420ms] motion-safe:ease-[cubic-bezier(0.2,0.75,0.25,1)]' : ''}`}
           />
           <Link
             to={path}

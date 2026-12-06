@@ -251,7 +251,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
           <section aria-labelledby="landing-title" className="mx-auto max-w-6xl px-6 pb-16 md:pb-24">
             <div className="pb-8 pt-10 text-center md:pt-16">
               <h1 id="landing-title" className="text-[clamp(2.4rem,6vw,5rem)] font-bold leading-[1.04] tracking-tight">
-                Lanis für das <span className="block text-primary-700 dark:text-primary-400">Schulportal Hessen</span>
+                Lanis für das <span className="block text-primary-600 dark:text-primary-500">Schulportal Hessen</span>
               </h1>
               <p className="mx-auto mt-5 max-w-lg text-base leading-relaxed text-surface-600 dark:text-surface-400 sm:text-lg">
                 Stundenplan, Vertretungsplan, Hausaufgaben und Nachrichten an einem Ort.
@@ -332,16 +332,16 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
             </div>
           </section>
         ) : (
-          <section aria-labelledby="landing-faq" className="mx-auto max-w-3xl px-6 pb-16 md:pb-24">
+          <section aria-labelledby="landing-faq" className="mx-auto max-w-6xl px-6 pb-16 md:pb-24">
             <h2 id="landing-faq" className="mb-6 text-2xl font-bold tracking-tight md:text-3xl">Häufige Fragen</h2>
             <div className="divide-y divide-surface-200 border-y border-surface-200 dark:divide-surface-800 dark:border-surface-800">
               {faqEntries.map(({ question, answer }) => (
                 <details key={question} className="group">
                   <summary className="flex list-none cursor-pointer items-center justify-between gap-4 py-4 font-medium focus-visible:outline focus-visible:outline-primary-600 [&::-webkit-details-marker]:hidden">
                     {question}
-                    <ChevronDownIcon aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180" />
+                    <ChevronDownIcon aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180 motion-safe:transition-transform" />
                   </summary>
-                  <p className="pb-4 pr-8 leading-relaxed text-surface-600 dark:text-surface-400">{answer}</p>
+                  <p className="pb-4 pr-8 leading-relaxed text-surface-600 dark:text-surface-400 motion-safe:group-open:animate-fade-in">{answer}</p>
                 </details>
               ))}
             </div>
