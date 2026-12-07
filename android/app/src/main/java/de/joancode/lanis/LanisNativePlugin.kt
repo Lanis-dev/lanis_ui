@@ -26,6 +26,20 @@ import java.util.concurrent.Executors
 
 @CapacitorPlugin(name = "LanisNative", permissions = [Permission(alias = "notifications", strings = [Manifest.permission.POST_NOTIFICATIONS])])
 class LanisNativePlugin : Plugin() {
+    @PluginMethod fun openSchoolApp(call: PluginCall) {
+        activity.runOnUiThread {
+            val main = activity as MainActivity
+            if (main.appLock.locked || !main.hasWindowFocus()) {
+                return@runOnUiThread call.reject("LANIS ist gerade nicht aktiv.", "APP_INACTIVE")
+            }
+            try {
+                main.schoolAppBrowser.open(call)
+            } catch (_: RuntimeException) {
+                call.reject("Schulportal-App konnte nicht geöffnet werden.")
+            }
+        }
+    }
+
     @PluginMethod fun openFile(call: PluginCall) {
         try {
             val source = Uri.parse(call.getString("uri") ?: return call.reject("Datei fehlt."))
@@ -129,7 +143,12 @@ class LanisNativePlugin : Plugin() {
             call.resolve()
         }
     }
-    @PluginMethod fun clearSession(call: PluginCall) = task(call) {
+    @PluginMethod fun clearSession(call: PluginCall) {
+        activity.runOnUiThread { (activity as MainActivity).schoolAppBrowser.close() }
+        task(call) { clearStoredSession(call) }
+    }
+
+    private fun clearStoredSession(call: PluginCall) {
         synchronized(NativeStore.lock) {
             DeviceSync.cancel(context)
             NativeStore.clear(context)

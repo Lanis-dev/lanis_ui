@@ -1,3 +1,4 @@
+import type { SchoolAppLaunch } from '../platform/native';
 import { canUseOfflineTimetable } from '../platform/offline';
 import { isAndroid, LanisNative } from '../platform/native';
 import { authStorage, flushAuthStorage } from '../platform/authStorage';
@@ -525,6 +526,14 @@ export const authAPI = {
 
 // Apps and Modules API
 export const appsAPI = {
+  async startAndroidLaunch(token: string, name: string): Promise<SchoolAppLaunch> {
+    const response = await apiClient.post<SchoolAppLaunch>('/apps/android-launch', { name }, {
+      // Capacitor's native HTTP transport does not add the WebView origin.
+      headers: { 'X-Session-Token': token, Origin: window.location.origin },
+    });
+    return response.data;
+  },
+
   async getModules(token: string, signal?: AbortSignal): Promise<ModulesResponse> {
     const response = await apiClient.get<ModulesResponse>('/modules', {
       headers: { 'X-Session-Token': token },

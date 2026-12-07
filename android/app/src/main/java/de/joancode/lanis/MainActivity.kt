@@ -13,6 +13,7 @@ import com.getcapacitor.BridgeActivity
 class MainActivity : BridgeActivity() {
     lateinit var appLock: AppLock
         private set
+    internal val schoolAppBrowser by lazy { SchoolAppBrowser(this) }
     val appLockBack = object : androidx.activity.OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { moveTaskToBack(true) }
     }
@@ -52,6 +53,7 @@ class MainActivity : BridgeActivity() {
     }
 
     override fun onPause() {
+        schoolAppBrowser.close()
         if (::appLock.isInitialized) appLock.pause()
         super.onPause()
     }
