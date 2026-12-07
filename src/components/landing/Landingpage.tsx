@@ -194,7 +194,7 @@ const SchoolMapPanel: React.FC<{ state: SchoolMapState }> = ({ state }) => {
   );
 };
 
-const desktopPreviewQuery = '(min-width: 1024px) and (pointer: fine), (min-width: 1024px) and (pointer: none)';
+const desktopPreviewQuery = '(min-width: 768px) and (any-pointer: fine), (min-width: 768px) and (any-pointer: none)';
 const subscribeToPreviewLayout = (onChange: () => void) => {
   const media = window.matchMedia(desktopPreviewQuery);
   media.addEventListener('change', onChange);
