@@ -1,4 +1,4 @@
-import { isAndroid } from '../../platform/native';
+import { isAndroid, LanisNative } from '../../platform/native';
 import { startExperience } from '../../analytics/experience';
 import { Select, SelectOption } from '../ui/Select';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
@@ -10,7 +10,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { useBasePath } from '../../contexts/BasePathContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
-import { appsAPI } from '../../services/api';
+import { appsAPI, authAPI } from '../../services/api';
 import axios from 'axios';
 import { Module } from '../../types';
 import SEO from '../seo/SEO';
@@ -36,9 +36,12 @@ import ModuleIcon from './ModuleIcon';
 import { moduleDestination, prefetchModule } from '../../utils/modulePrefetch';
 import DashboardNotifications from './DashboardNotifications';
 import { readModulesCache, writeModulesCache } from '../../utils/moduleCache';
-import { captureAccountDataGeneration } from '../../utils/accountDataWrites';
+import { canWriteAccountData, captureAccountDataGeneration } from '../../utils/accountDataWrites';
 import AndroidBeta from '../beta/AndroidBeta';
 import InstallPromotion from '../pwa/InstallPromotion';
+
+const browserAppUrl = (name: string, token: string) =>
+  `${API_BASE_URL}/app/${encodeURIComponent(name)}?token=${encodeURIComponent(token)}`;
 
 type DropTarget = {
   moduleName: string;
@@ -61,12 +64,14 @@ const Dashboard: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedModule = searchParams.get('module');
   const openedModuleRef = useRef<string | null>(null);
+  const startingSchoolApp = useRef(false);
   const basePath = useBasePath();
   const [modules, setModules, hasModules] = useCachedState<Module[]>('modules', () => readModulesCache(user));
   const [isUpdating, setIsUpdating] = useState(false);
   const folders = [...new Set(modules.flatMap(module => module.folders))];
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [launchError, setLaunchError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedFolder, setSelectedFolder] = useState<string>('all');
   const [externalModule, setExternalModule] = useState<Module | null>(null);
@@ -121,6 +126,31 @@ const Dashboard: React.FC = () => {
   const warmModule = (module: Module) => {
     const id = moduleDestination(module);
     if (!isEditMode && id && token) void prefetchModule(id, token, preferences);
+  };
+
+  const openAndroidSchoolApp = async (name: string, accessToken: string) => {
+    if (startingSchoolApp.current) return;
+    startingSchoolApp.current = true;
+    setLaunchError('');
+    const generation = captureAccountDataGeneration();
+    try {
+      const launch = await appsAPI.startAndroidLaunch(accessToken, name);
+      if (canWriteAccountData(generation)) await LanisNative.openSchoolApp(launch);
+    } catch (error) {
+      if (axios.isCancel(error) || !canWriteAccountData(generation)
+        || (error as { code?: string })?.code === 'APP_INACTIVE') return;
+      if (axios.isAxiosError(error) && [401, 403].includes(error.response?.status ?? 0)) {
+        setLaunchError('Die App konnte nicht geöffnet werden.');
+        return;
+      }
+      // Older backends and WebView builds still support the existing browser login.
+      const currentToken = await authAPI.getValidSessionToken();
+      if (currentToken && !document.hidden && canWriteAccountData(generation)) {
+        await openExternal(browserAppUrl(name, currentToken));
+      }
+    } finally {
+      startingSchoolApp.current = false;
+    }
   };
 
   const handleModuleClick = (module: Module, confirmExternal = false) => {
@@ -183,8 +213,12 @@ const Dashboard: React.FC = () => {
       setExternalModule(module);
       return;
     }
+    if (isAndroid && module.proxy_app && token) {
+      void openAndroidSchoolApp(module.name, token).catch(() => setLaunchError('Die App konnte nicht geöffnet werden.'));
+      return;
+    }
     const destination = module.proxy_app
-      ? token && `${API_BASE_URL}/app/${encodeURIComponent(module.name)}?token=${encodeURIComponent(token)}`
+      ? token && browserAppUrl(module.name, token)
       : module.direct_url || module.url;
     if (!destination) return;
     if (isAndroid) void openExternal(destination).catch(error => console.error('Could not open module', error));
@@ -497,9 +531,9 @@ const Dashboard: React.FC = () => {
       {basePath !== '/demo' && <InstallPromotion />}
       {basePath !== '/demo' && !isLoading && !error && <AndroidBeta />}
 
-      {error && (
-        <div className="mb-6 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 px-4 py-3 rounded-xl text-sm animate-scale-in">
-          {error}
+      {(error || launchError) && (
+        <div role="alert" className="mb-6 bg-red-50 dark:bg-red-950 border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 px-4 py-3 rounded-xl text-sm animate-scale-in">
+          {error || launchError}
         </div>
       )}
 

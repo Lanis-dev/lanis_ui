@@ -26,7 +26,18 @@ export interface DeviceStatus {
 export type WidgetKind = 'today' | 'changes';
 export interface NativeSession { [key: string]: string }
 
+export interface SchoolAppLaunch {
+  url: string;
+  cookies: {
+    origin: string;
+    name: string;
+    value: string;
+    same_site: 'Strict' | 'Lax' | 'None';
+  }[];
+}
+
 interface LanisNativePlugin {
+  openSchoolApp(options: SchoolAppLaunch): Promise<void>;
   setLessonProgress(options: { enabled: boolean; breaks: boolean; beforeEndMinutes?: number }): Promise<DeviceStatus>;
   openGlyphSettings(): Promise<void>;
   openProgressSettings(): Promise<void>;
