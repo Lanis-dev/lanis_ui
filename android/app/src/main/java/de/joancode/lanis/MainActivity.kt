@@ -53,9 +53,14 @@ class MainActivity : BridgeActivity() {
     }
 
     override fun onPause() {
-        schoolAppBrowser.close()
+        if (AppLock.enabled(this)) schoolAppBrowser.close()
         if (::appLock.isInitialized) appLock.pause()
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        schoolAppBrowser.close()
+        super.onDestroy()
     }
 
     @Suppress("DEPRECATION")
