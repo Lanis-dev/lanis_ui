@@ -14,6 +14,10 @@ export default function LandingComparison() {
   const dragOffset = useRef(0);
   const [split, setSplit] = useState(58);
   const lanisImage = isDark ? 'comparison-lanis-dark.webp' : 'comparison-lanis.webp';
+  // The range thumb travels between centers inset by its radius.
+  const handlePosition = `calc(${split}% + ${handleRadius * (1 - split / 50)}px)`;
+  const isFullyRevealed = split === 0 || split === 100;
+  const imageBoundary = isFullyRevealed ? `${split}%` : handlePosition;
 
   return (
     <figure>
@@ -38,7 +42,7 @@ export default function LandingComparison() {
           aria-label="Lanis-Demo öffnen"
           tabIndex={split === 0 ? -1 : undefined}
           className="absolute inset-0 overflow-hidden bg-surface-50 dark:bg-surface-950"
-          style={{ clipPath: `inset(0 ${100 - split}% 0 0)` }}
+          style={{ clipPath: `inset(0 calc(100% - ${imageBoundary}) 0 0)` }}
         >
           <img
             src={import.meta.env.DEV ? '/landing/lanis-dashboard.png' : `/landing/${lanisImage}${imageVersion}`}
@@ -50,11 +54,13 @@ export default function LandingComparison() {
             draggable={false}
           />
         </Link>
-        <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow-sm" style={{ left: `${split}%` }} />
+        {!isFullyRevealed && (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow-sm" style={{ left: handlePosition }} />
+        )}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 grid h-11 w-11 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-surface-200 bg-white text-surface-900 shadow-md"
-          style={{ left: `calc(${split}% + ${handleRadius * (1 - split / 50)}px)` }}
+          style={{ left: handlePosition }}
         >
           <ArrowsRightLeftIcon className="h-5 w-5" />
         </div>
