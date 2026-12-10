@@ -37,6 +37,7 @@ import { moduleDestination, prefetchModule } from '../../utils/modulePrefetch';
 import DashboardNotifications from './DashboardNotifications';
 import { readModulesCache, writeModulesCache } from '../../utils/moduleCache';
 import { captureAccountDataGeneration } from '../../utils/accountDataWrites';
+import { isEmbeddedDemo } from '../../utils/demoMode';
 import AndroidBeta from '../beta/AndroidBeta';
 import InstallPromotion from '../pwa/InstallPromotion';
 
@@ -59,6 +60,7 @@ const Dashboard: React.FC = () => {
   const { preferences, updatePreferences } = usePreferences();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const isComparisonPreview = isEmbeddedDemo() && searchParams.get('view') === 'compare';
   const requestedModule = searchParams.get('module');
   const openedModuleRef = useRef<string | null>(null);
   const basePath = useBasePath();
@@ -492,7 +494,7 @@ const Dashboard: React.FC = () => {
         )}
       </div>
 
-      <DashboardNotifications />
+      {!isComparisonPreview && <DashboardNotifications />}
 
       {basePath !== '/demo' && <InstallPromotion />}
       {basePath !== '/demo' && !isLoading && !error && <AndroidBeta />}

@@ -1,3 +1,4 @@
+import { isEmbeddedDemo } from '../utils/demoMode';
 import { authStorage, flushAuthStorage } from '../platform/authStorage';
 import { getApiBaseUrl } from '../utils/backendConfig';
 import { capture, configureAccountAnalytics, resetAnalyticsIdentity } from '../analytics/client';
@@ -47,9 +48,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   // Build-time public pages have no saved session; browser restoration still
   // blocks mounting until the account lifecycle checks have completed.
-  const [isLoading, setIsLoading] = useState(!import.meta.env.SSR);
+  const [isLoading, setIsLoading] = useState(!import.meta.env.SSR && !isEmbeddedDemo());
 
   useEffect(() => {
+    if (isEmbeddedDemo()) return;
     let mounted = true;
     const initializeAuth = async () => {
       try {
@@ -144,6 +146,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
   }, []);
 
   useEffect(() => {
+    if (isEmbeddedDemo()) return;
     const handleStorage = (event: StorageEvent) => {
       const authKeys = [
         ACCESS_TOKEN_KEY,

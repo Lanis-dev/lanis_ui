@@ -1,3 +1,4 @@
+import { isEmbeddedDemo } from '../../utils/demoMode';
 import clsx from 'clsx';
 import { Select, SelectOption } from '../ui/Select';
 import { useDialogFocus } from '../../hooks/useDialogFocus';
@@ -53,6 +54,7 @@ import { normalizeSidebarOrder, SidebarItemId, isDivider } from '../../utils/sid
 interface LayoutProps {
   children: React.ReactNode;
   basePath?: string;
+  contentOnly?: boolean;
 }
 
 type SidebarNavigationItem = {
@@ -64,7 +66,7 @@ type SidebarNavigationItem = {
 
 const SIDEBAR_COLLAPSED_KEY = 'lanis_sidebar_collapsed';
 
-const Layout: React.FC<LayoutProps> = ({ children, basePath = '' }) => {
+const Layout: React.FC<LayoutProps> = ({ children, basePath = '', contentOnly = false }) => {
   const { user, token, logout } = useAuth();
   const { preferences } = usePreferences();
   const { themeColor } = useTheme();
@@ -157,7 +159,7 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '' }) => {
   const manifestUrl = getThemeManifestUrl(themeColor);
 
   React.useEffect(() => {
-    window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(isSidebarCollapsed));
+    if (!isEmbeddedDemo()) window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(isSidebarCollapsed));
   }, [isSidebarCollapsed]);
 
   React.useLayoutEffect(() => {
@@ -220,7 +222,7 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '' }) => {
   }, [token, user?.school_id, user?.username]);
 
   React.useEffect(() => {
-    if (!token || !preloadModules.length) return;
+    if (!token || !preloadModules.length || isEmbeddedDemo()) return;
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       const active = window.location.pathname.replace(/^\/demo/, '').split('/')[1];
@@ -286,51 +288,59 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '' }) => {
   return (
     <PwaInstallProvider automaticPromotion={!isDemo && !androidPresentation}>
       <div className="flex h-[100dvh] flex-col overflow-hidden bg-surface-50 dark:bg-surface-950">
-      {isDemo && <DemoBar />}
-      {isSidebarOpen && (
-        <div id="mobile-menu" ref={menuRef} role="dialog" aria-modal="true" aria-label="Menü" tabIndex={-1} className={'fixed inset-x-0 bottom-0 flex z-40 md:hidden ' + (isDemo ? 'top-10' : 'inset-0')}>
-          <div className={'fixed inset-x-0 bottom-0 bg-surface-900/40 backdrop-blur-sm ' + (isSidebarClosing ? 'animate-sidebar-backdrop-out ' : '') + (isDemo ? 'top-10' : 'inset-0')} onClick={dismissSidebar} />
-          <div className={`relative flex flex-1 flex-col max-w-xs w-full bg-white dark:bg-surface-900 shadow-soft-lg ${isSidebarClosing ? 'animate-sidebar-drawer-out' : 'animate-drawer-in'}`}>
-            {renderSidebarContent({ navigation, showCloseButton: true })}
+      {!contentOnly && (
+        <>
+          {isDemo && <DemoBar />}
+          {isSidebarOpen && (
+            <div id="mobile-menu" ref={menuRef} role="dialog" aria-modal="true" aria-label="Menü" tabIndex={-1} className={'fixed inset-x-0 bottom-0 flex z-40 md:hidden ' + (isDemo ? 'top-10' : 'inset-0')}>
+              <div className={'fixed inset-x-0 bottom-0 bg-surface-900/40 backdrop-blur-sm ' + (isSidebarClosing ? 'animate-sidebar-backdrop-out ' : '') + (isDemo ? 'top-10' : 'inset-0')} onClick={dismissSidebar} />
+              <div className={`relative flex flex-1 flex-col max-w-xs w-full bg-white dark:bg-surface-900 shadow-soft-lg ${isSidebarClosing ? 'animate-sidebar-drawer-out' : 'animate-drawer-in'}`}>
+                {renderSidebarContent({ navigation, showCloseButton: true })}
+              </div>
+            </div>
+          )}
+
+          <div data-sidebar-collapsed={isSidebarCollapsed} className={'desktop-sidebar hidden md:flex md:flex-col md:fixed transition-[width] duration-300 ease-out ' + (isSidebarCollapsed ? 'md:w-[60px]' : 'md:w-64') + ' ' + (isDemo ? 'md:top-10 md:bottom-0' : 'md:inset-y-0')}>
+            <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-surface-900 border-r border-surface-100 dark:border-surface-800">
+              {renderSidebarContent({ navigation, isCollapsed: isSidebarCollapsed, canCollapse: true })}
+            </div>
           </div>
-        </div>
+
+          <div className="md:hidden relative h-14 shrink-0 z-30 flex items-center justify-between px-4 bg-white/80 dark:bg-surface-900/80 backdrop-blur-md border-b border-surface-100 dark:border-surface-800">
+            <button
+              type="button"
+              className="flex items-center justify-center h-11 w-11 rounded-lg text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+              aria-label="Menü öffnen"
+              aria-expanded={isSidebarOpen}
+              aria-controls="mobile-menu"
+              onClick={() => { setIsSidebarClosing(false); setIsSidebarOpen(true); }}
+            >
+              <Bars3Icon className="h-5 w-5" />
+            </button>
+            <Link
+              to={`${basePath}/dashboard`}
+              className="flex items-center gap-2 rounded-lg focus:outline-none"
+              aria-label="Zum Dashboard"
+            >
+              <AppIcon alt="Schulportal" className="h-7 w-7 rounded-lg" />
+              <span className="text-sm font-semibold text-surface-900 dark:text-surface-100">Lanis</span>
+            </Link>
+            <button
+              onClick={() => { setIsSidebarOpen(false); setIsSearchOpen(true); }}
+              className="flex items-center justify-center h-11 w-11 rounded-lg text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
+              aria-label="Suche"
+              title="Suche (Strg+K)"
+            >
+              <MagnifyingGlassIcon className="h-5 w-5" />
+            </button>
+          </div>
+        </>
       )}
-
-      <div data-sidebar-collapsed={isSidebarCollapsed} className={'desktop-sidebar hidden md:flex md:flex-col md:fixed transition-[width] duration-300 ease-out ' + (isSidebarCollapsed ? 'md:w-[60px]' : 'md:w-64') + ' ' + (isDemo ? 'md:top-10 md:bottom-0' : 'md:inset-y-0')}>
-        <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-surface-900 border-r border-surface-100 dark:border-surface-800">
-          {renderSidebarContent({ navigation, isCollapsed: isSidebarCollapsed, canCollapse: true })}
-        </div>
-      </div>
-
-      <div className="md:hidden relative h-14 shrink-0 z-30 flex items-center justify-between px-4 bg-white/80 dark:bg-surface-900/80 backdrop-blur-md border-b border-surface-100 dark:border-surface-800">
-        <button
-          type="button"
-          className="flex items-center justify-center h-11 w-11 rounded-lg text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
-          aria-label="Menü öffnen"
-          aria-expanded={isSidebarOpen}
-          aria-controls="mobile-menu"
-          onClick={() => { setIsSidebarClosing(false); setIsSidebarOpen(true); }}
-        >
-          <Bars3Icon className="h-5 w-5" />
-        </button>
-        <Link
-          to={`${basePath}/dashboard`}
-          className="flex items-center gap-2 rounded-lg focus:outline-none"
-          aria-label="Zum Dashboard"
-        >
-          <AppIcon alt="Schulportal" className="h-7 w-7 rounded-lg" />
-          <span className="text-sm font-semibold text-surface-900 dark:text-surface-100">Lanis</span>
-        </Link>
-        <button
-          onClick={() => { setIsSidebarOpen(false); setIsSearchOpen(true); }}
-          className="flex items-center justify-center h-11 w-11 rounded-lg text-surface-500 dark:text-surface-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors"
-          aria-label="Suche"
-          title="Suche (Strg+K)"
-        >
-          <MagnifyingGlassIcon className="h-5 w-5" />
-        </button>
-      </div>
-      <main ref={mainRef} className={'layout-main flex-1 min-h-0 min-w-0 focus:outline-none transition-[margin] duration-300 ease-out ' + (isMessagesPage ? 'flex flex-col overflow-hidden ' : 'overflow-y-auto ') + (isSidebarCollapsed ? 'md:ml-[60px]' : 'md:ml-64')}>
+      <main ref={mainRef} className={clsx(
+        'layout-main flex-1 min-h-0 min-w-0 focus:outline-none transition-[margin] duration-300 ease-out',
+        isMessagesPage ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
+        !contentOnly && (isSidebarCollapsed ? 'md:ml-[60px]' : 'md:ml-64'),
+      )}>
         <BasePathProvider basePath={basePath}>
           <div className={clsx(
             'animate-fade-in',

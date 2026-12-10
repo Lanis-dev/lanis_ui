@@ -13,7 +13,7 @@ const storage = {
   setItem(key, value) { values.set(key, String(value)); },
   removeItem(key) { values.delete(key); },
 };
-const window = { dispatchEvent(event) { events.push(event.type); }, localStorage: storage, location: { pathname: '/messages', href: '' }, addEventListener() {}, setInterval() { return 1; }, clearInterval() {} };
+const window = { dispatchEvent(event) { events.push(event.type); }, localStorage: storage, sessionStorage: { getItem: () => null }, location: { pathname: '/messages', href: '' }, addEventListener() {}, setInterval() { return 1; }, clearInterval() {} };
 const context = { Event, window, location: window.location, localStorage: storage, navigator: {}, console, URL, document: { cookie: '' }, setTimeout, clearTimeout, Blob, FormData, AbortController };
 const modules = new Map();
 function load(relative) {

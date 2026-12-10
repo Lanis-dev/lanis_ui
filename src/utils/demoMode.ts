@@ -23,6 +23,9 @@ export const isDemoRoute = (): boolean => {
   return window.location.pathname === '/demo' || window.location.pathname.startsWith('/demo/');
 };
 
+export const isEmbeddedDemo = (): boolean =>
+  isDemoRoute() && window.parent !== window && new URLSearchParams(window.location.search).get('preview') === '1';
+
 export const getDemoTabId = (): string | null => {
   if (typeof window === 'undefined') return null;
   const existing = window.sessionStorage.getItem(DEMO_TAB_ID_KEY);

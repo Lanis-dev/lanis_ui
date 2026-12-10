@@ -14,6 +14,7 @@ import {
   WahlenSubmitResponse,
   WahlenSubmission,
 } from '../types';
+import { isDemoRoute, isEmbeddedDemo } from '../utils/demoMode';
 import { getMockResponse } from '../components/demo/mockApi';
 import { agentLoginPath } from '../utils/agentBackend';
 import { DEFAULT_API_BASE_URL, getApiBaseUrl } from '../utils/backendConfig';
@@ -1347,7 +1348,7 @@ apiClient.interceptors.request.use(
     const generation = captureAccountDataGeneration();
     requestGenerations.set(config, generation);
     // Demo mode: mock all responses
-    if (localStorage.getItem('__demo_mode') === '1' && window.location.pathname.startsWith('/demo')) {
+    if (isEmbeddedDemo() || (isDemoRoute() && localStorage.getItem('__demo_mode') === '1')) {
       config.adapter = (mockConfig: any) => {
         const mock = getMockResponse(mockConfig.url || '', mockConfig.method || 'get', mockConfig);
         return Promise.resolve({
@@ -1401,7 +1402,7 @@ apiClient.interceptors.response.use(
 
     captureApiFailure(error);
     if (['/login', '/logout', '/notifications/unsubscribe'].includes(error.config?.url || '')) return Promise.reject(error);
-    if (error.response?.status === 401 && localStorage.getItem('__demo_mode') !== '1') {
+    if (error.response?.status === 401 && !isEmbeddedDemo() && localStorage.getItem('__demo_mode') !== '1') {
       if (isAccountDataDeletionInProgress()) return Promise.reject(error);
       // Don't try to refresh if the request was already to /auth/refresh
       const isRefreshRequest = error.config?.url === '/auth/refresh';
