@@ -209,9 +209,18 @@ const demoViews = [
 ] as const;
 
 const faqEntries = [
-  { question: 'Beispielfrage 1', answer: 'Hier steht später die Antwort auf die erste Frage.' },
-  { question: 'Beispielfrage 2', answer: 'Hier steht später die Antwort auf die zweite Frage.' },
-  { question: 'Beispielfrage 3', answer: 'Hier steht später die Antwort auf die dritte Frage.' },
+  {
+    question: 'Ist Lanis ein offizielles Angebot des Schulportals Hessen?',
+    answer: 'Nein. Lanis ist ein unabhängiges Projekt, das privat betrieben wird.',
+  },
+  {
+    question: 'Wie kann Lanis kostenlos sein?',
+    answer: 'Lanis macht keinen Umsatz. Die laufenden Kosten bezahle ich aus eigener Tasche. Deine Daten werden niemals verkauft.',
+  },
+  {
+    question: 'Wie funktioniert Lanis?',
+    answer: 'Du meldest dich bei Lanis mit deinem gewohnten Schulportal-Konto an. Unser Server ruft dann zum Beispiel deinen Stundenplan, deine Hausaufgaben und deine Nachrichten beim Schulportal ab. Diese Daten werden dir dann in Lanis angezeigt.',
+  },
 ];
 
 const HOME_TITLE = 'App für das Schulportal Hessen';
