@@ -1,0 +1,135 @@
+.homepage {
+  --ink: #102840;
+  --pen: #be2348;
+  --paper: #f6fbfe;
+  --grid: rgb(0 123 146 / 8%);
+  color: var(--ink);
+  font-family: Outfit, system-ui, sans-serif;
+}
+
+.dark .homepage {
+  --ink: rgb(var(--color-surface-100));
+  --pen: #ffa2b4;
+  --paper: rgb(var(--color-surface-900));
+  --grid: rgb(255 255 255 / 5%);
+}
+
+.homepage :is(a, button, summary):focus-visible {
+  outline: 3px solid var(--pen);
+  outline-offset: 3px;
+}
+
+.homepage nav a:hover { text-decoration: underline; }
+
+.home-action {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem;
+  padding: .65rem 1.25rem;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+
+.home-play {
+  margin-top: 1.5rem;
+  padding: .9rem 1.6rem;
+  background: var(--pen);
+}
+
+.home-action:hover { filter: brightness(1.15); }
+
+.home-paper {
+  border-block: 1px solid var(--grid);
+  background: linear-gradient(var(--grid) 1px, transparent 1px) center top / 28px 28px,
+              linear-gradient(90deg, var(--grid) 1px, transparent 1px) center top / 28px 28px,
+              var(--paper);
+  padding-block: clamp(2.75rem, 5vw, 5rem);
+}
+
+.home-intro {
+  position: relative;
+  text-align: center;
+  margin-bottom: clamp(2.5rem, 4vw, 4rem);
+}
+
+.home-intro h1 {
+  margin-bottom: 1.6rem;
+  font-size: clamp(2.25rem, 12vw, 5.75rem);
+  font-weight: 700;
+  letter-spacing: -.055em;
+  line-height: .99;
+}
+
+.home-intro h1 span { color: var(--pen); }
+.home-intro p { text-wrap: balance; }
+
+.home-note {
+  display: none;
+  position: absolute;
+  width: 11.5rem;
+  padding: 1.25rem;
+  text-align: left;
+  border-radius: 3px;
+  color: #102840;
+  font-size: .95rem;
+  box-shadow: 0 12px 18px -8px rgb(16 40 64 / 15%), 0 2px 3px rgb(16 40 64 / 8%);
+}
+
+.home-note::before {
+  content: '';
+  position: absolute;
+  width: 4.5rem;
+  height: 1.3rem;
+  left: 30%;
+  top: -.65rem;
+  background: rgb(217 226 231 / 70%);
+  transform: rotate(4deg);
+}
+
+.home-note span { font: 500 .8rem 'JetBrains Mono', monospace; }
+.home-note strong { display: block; margin: .25rem 0 .65rem; font-size: 1.35rem; }
+.home-lesson { left: 1%; top: 16%; transform: rotate(-8deg); background: #ffe68b; }
+.home-task { right: 1%; bottom: 10%; transform: rotate(7deg); background: #e1dcff; }
+
+@media (min-width: 68rem) {
+  .home-note { display: block; }
+}
+
+.home-demo button {
+  padding: .75rem 1.5rem;
+  border-radius: 1rem 1rem 0 0;
+  background: var(--grid);
+  font-weight: 500;
+}
+
+.home-demo button[aria-pressed=true] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.home-demo button:hover { text-decoration: underline; }
+.homepage #funktionen .feature-row {
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.homepage .feature-row > div { flex: none; }
+.homepage .feature-preview { background: var(--paper); }
+
+/* Keep the lesson and its homework visible in narrow tablet columns. */
+@media (min-width: 48rem) {
+  .homepage .feature-example { min-height: 23rem; }
+}
+
+.homepage #funktionen h2, .homepage #landing-faq { color: var(--ink); }
+.homepage #landing-faq { font-size: clamp(2rem, 4vw, 3rem); }
+.homepage footer { border-top: 1px solid var(--grid); }
+
+@media (prefers-reduced-motion: reduce) {
+  html:has(.homepage) { scroll-behavior: auto; }
+}

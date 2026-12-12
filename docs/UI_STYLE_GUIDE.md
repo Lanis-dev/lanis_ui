@@ -4,7 +4,7 @@ The source of truth for these styles is `src/index.css` (`@layer components`).
 Use the shared classes rather than copying their Tailwind utilities into each module.
 This guide covers authenticated modules, including their demo and loading views.
 Landing pages, authentication and legal content have their own composition.
-The desktop homepage demo uses the module layout without app navigation. Its module controls sit below the preview. Narrow or touch-first screens use a comparison slider with prerendered dashboard images and a link that opens the live demo.
+The desktop homepage demo uses the module layout without app navigation. Its module controls sit above the preview as folder tabs. The public homepage uses Outfit, squared paper and sample notes outside the module preview. Narrow or touch-first screens use a comparison slider with prerendered dashboard images and a link that opens the live demo.
 
 ## Layout
 

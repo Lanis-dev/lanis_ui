@@ -1,3 +1,4 @@
+import './Homepage.css';
 import DemoPreview from './DemoPreview';
 import LandingComparison from './LandingComparison';
 import LandingImage from './LandingImage';
@@ -10,6 +11,9 @@ import type { HomepageUserMapResponse } from '../../types';
 import UptimePreview from '../status/UptimePreview';
 import { hasSchoolCoordinates } from './schoolMapCoordinates';
 import {
+  ArrowRightIcon,
+  PlayIcon,
+  CheckIcon,
   BookOpenIcon,
   ChatBubbleLeftRightIcon,
   ArrowPathIcon,
@@ -22,13 +26,13 @@ import {
 const FeatureRow: React.FC<{
   title: string; desc: React.ReactNode; imagePath?: string; children?: React.ReactNode;
 }> = ({ title, desc, imagePath, children }) => (
-  <div className="flex flex-col items-center gap-4 md:flex-row md:gap-20 md:even:flex-row-reverse">
+  <div className="feature-row flex flex-col items-center gap-4 md:flex-row md:gap-20 md:even:flex-row-reverse">
     <div className="w-full flex-1">
       <h2 className="mb-3 text-2xl font-bold tracking-tight text-surface-900 dark:text-surface-100 md:text-3xl">{title}</h2>
       <div className="max-w-md leading-relaxed text-surface-600 dark:text-surface-400">{desc}</div>
     </div>
     <div className="flex-1 w-full">
-      <div className={`w-full rounded-2xl bg-[#f5f5f2] dark:bg-surface-900 border border-black/[0.03] dark:border-white/[0.07] flex items-center justify-center overflow-hidden sm:rounded-3xl ${imagePath ? 'aspect-[4/3]' : 'md:aspect-[4/3]'}`}>
+      <div className={`feature-preview w-full rounded-2xl bg-[#f5f5f2] dark:bg-surface-900 border border-black/[0.03] dark:border-white/[0.07] flex items-center justify-center overflow-hidden sm:rounded-3xl ${imagePath ? 'aspect-[4/3]' : 'feature-example md:aspect-[4/3]'}`}>
         {imagePath ? (
           <div className="w-full h-full select-none"><LandingImage src={imagePath} loading="lazy" decoding="async" alt={title} className="w-full h-full object-cover" /></div>
         ) : children}
@@ -252,7 +256,9 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#fcfcf9] text-surface-900 dark:bg-surface-950 dark:text-surface-100">
+    <div className={`min-h-screen dark:bg-surface-950 ${hero
+      ? 'bg-[#fcfcf9] text-surface-900 dark:text-surface-100'
+      : 'homepage bg-white'}`}>
       <SEO
         title={seo?.title ?? HOME_TITLE}
         description={seo?.description ?? HOME_DESCRIPTION}
@@ -263,49 +269,66 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
       />
 
       {!hero && (
-        <nav aria-label="Hauptnavigation" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 md:py-6">
-          <Link to="/" className="flex min-h-11 items-center gap-2.5 text-sm font-semibold md:min-h-0">
-            <AppIcon alt="" className="h-7 w-7 rounded-lg" />
+        <nav aria-label="Hauptnavigation" className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
+          <Link to="/" className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+            <AppIcon alt="" className="h-9 w-9 rounded-xl" />
             Lanis
           </Link>
-          <Link to="/login" className="btn btn-secondary min-h-11 md:min-h-0">Anmelden</Link>
+          <div className="hidden items-center gap-8 text-sm font-medium sm:flex">
+            <a href="#funktionen">Funktionen</a>
+            <Link to="/schulen">Schulen</Link>
+            <a href="#landing-faq">Häufige Fragen</a>
+          </div>
+          <Link to="/login" className="home-action">Anmelden <ArrowRightIcon aria-hidden className="h-4 w-4" /></Link>
         </nav>
       )}
       <main>
         {hero ? <>{hero}<DemoPreview /></> : (
-          <section aria-labelledby="landing-title" className="mx-auto max-w-6xl px-4 pb-16 sm:px-6 md:pb-24">
-            <div className="pb-9 pt-12 text-center md:pb-8 md:pt-16">
-              <h1 id="landing-title" className="text-[clamp(2.375rem,11vw,3.8rem)] font-bold leading-[1.04] tracking-tight max-md:[text-wrap:balance] md:text-[clamp(2.4rem,6vw,5rem)]">
-                Lanis für das <span className="block text-primary-600 dark:text-primary-500">Schulportal Hessen</span>
-              </h1>
-              <p className="mt-4 text-base leading-relaxed text-surface-600 dark:text-surface-400 max-md:[text-wrap:pretty] md:mt-5 md:text-lg">
-                Stundenplan, Vertretungsplan, Hausaufgaben und Nachrichten an einem Ort.
-              </p>
-            </div>
-
-            {desktopPreview ? (
-              <>
-                <DemoPreview inline path={demoView.path} label={demoView.label} />
-                <div role="group" aria-label="Demo-Modul wählen" className="mt-4 flex flex-wrap justify-center gap-2">
-                  {demoViews.map((view) => (
-                    <button
-                      key={view.path}
-                      type="button"
-                      aria-pressed={demoView.path === view.path}
-                      className={`btn ${demoView.path === view.path ? 'btn-primary' : 'btn-secondary'}`}
-                      onClick={() => setDemoView(view)}
-                    >
-                      {view.label}
-                    </button>
-                  ))}
+          <section aria-labelledby="landing-title" className="home-paper">
+            <div className="mx-auto max-w-6xl px-4 sm:px-6">
+              <div className="home-intro">
+                <div aria-hidden="true" className="home-note home-lesson">
+                  <span>08:00 – 09:30</span>
+                  <strong>Mathematik</strong>
+                  <MapPinIcon className="inline h-4 w-4" /> Raum <s>A12</s> → B04
                 </div>
-              </>
-            ) : <LandingComparison />}
+                <h1 id="landing-title">Dein Schultag<br /><span>auf einen Blick.</span></h1>
+                <p className="mx-auto max-w-lg text-base leading-relaxed text-surface-600 dark:text-surface-300 sm:text-xl">
+                  Lanis bringt Stundenplan, Vertretungen, Hausaufgaben und Nachrichten aus dem Schulportal Hessen zusammen.
+                </p>
+                <Link to={desktopPreview ? demoView.path : '/demo/dashboard'} className="home-action home-play">
+                  <PlayIcon aria-hidden className="h-4 w-4 fill-current" /> Demo ausprobieren
+                </Link>
+                <div aria-hidden="true" className="home-note home-task">
+                  <span>Bis morgen</span>
+                  <strong>Englisch</strong>
+                  <CheckIcon className="inline h-5 w-5 rounded-md border border-current p-0.5" /> <s>Vokabeln lernen</s>
+                </div>
+              </div>
+              {desktopPreview ? (
+                <div className="home-demo">
+                  <div role="group" aria-label="Demo-Modul wählen" className="flex justify-center gap-1">
+                    {demoViews.map((view) => (
+                      <button
+                        key={view.path}
+                        type="button"
+                        aria-pressed={demoView.path === view.path}
+                        onClick={() => setDemoView(view)}
+                      >
+                        {view.label}
+                      </button>
+                    ))}
+                  </div>
+                  <DemoPreview inline path={demoView.path} label={demoView.label} />
+                </div>
+              ) : <LandingComparison />}
+            </div>
           </section>
         )}
 
-        {/* ═══ Feature Rows ═══ */}
-        <section className="mx-auto max-w-6xl space-y-12 px-4 pb-16 sm:space-y-16 sm:px-6 sm:pb-20 md:space-y-24 md:pb-28">
+        <section id="funktionen" className={`mx-auto max-w-6xl px-4 pb-16 sm:px-6 sm:pb-20 md:pb-28 ${hero
+          ? 'space-y-12 sm:space-y-16 md:space-y-24'
+          : 'grid gap-x-10 gap-y-12 pt-12 md:grid-cols-2 md:gap-y-20 md:pt-24'}`}>
           <FeatureRow
             title="Zugriff bei Schulportal-Störungen"
             desc="Bereits geladene Inhalte kannst du bei einer Störung bis zu 24 Stunden lang weiter ansehen."
@@ -362,7 +385,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
           </section>
         ) : (
           <section aria-labelledby="landing-faq" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 sm:pb-16 md:pb-24">
-            <h2 id="landing-faq" className="mb-6 text-2xl font-bold tracking-tight md:text-3xl">Häufige Fragen</h2>
+            <h2 id="landing-faq" className="mb-6 scroll-mt-8 text-2xl font-bold tracking-tight md:text-3xl">Häufige Fragen</h2>
             <div className="divide-y divide-surface-200 dark:divide-surface-800">
               {faqEntries.map(({ question, answer }) => (
                 <details key={question} className="group">
