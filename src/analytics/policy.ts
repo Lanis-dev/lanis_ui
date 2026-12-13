@@ -63,6 +63,7 @@ export const eventRules = {
   message_sent: {}, message_replied: {},
   homework_updated: { done: [true, false] },
   settings_updated: { section: ['appearance', 'dashboard', 'timetable', 'homework', 'sidebar', 'notifications'] },
+  android_beta: { source: ['automatic', 'dashboard', 'timetable', 'settings', 'shared'], action: ['view', 'start', 'group', 'test', 'store', 'later'] },
   install_requested: { source: ['promotion', 'settings'] }, install_dismissed: { permanent: [true, false] }, app_installed: {},
   api_request_failed: {
     module: ['auth', 'messages', 'courses', 'calendar', 'timetable', 'files', 'substitution', 'settings', 'notifications', 'other'],

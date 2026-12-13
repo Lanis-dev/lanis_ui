@@ -1,6 +1,8 @@
 # Android beta screenshot gallery
 
-Current UI with the compact App & Hilfe card and Google account-selection action.
+See the [current guided enrollment screenshots](../beta-guide/README.md).
+
+Previous UI with the compact App & Hilfe card and Google account-selection action.
 Actual components use production CSS with deterministic auth/API fixtures. These
 are component captures, not signed-in production sessions, membership confirmation
 or proof that the closed release is live. Mobile: 390 × 844 light; desktop:

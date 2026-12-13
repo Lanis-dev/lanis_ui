@@ -19,6 +19,11 @@ assert.equal(policy.sanitizeEventProperties('$identify', {$set:{email:'PRIVATE'}
 assert.equal(policy.sanitizeEventProperties('$snapshot', {}), null);
 assert.equal(policy.sanitizeEventProperties('constructor', {}), null);
 const dirty = {done:true, subject:'PRIVATE', token:'PRIVATE', $current_url:'PRIVATE', $set:{email:'PRIVATE'}, $exception_message:'PRIVATE', distinct_id:'random_browser_id_12345'};
+const beta = policy.sanitizeEventProperties('android_beta', { ...dirty, action: 'store', source: 'timetable' });
+assert.equal(beta.action, 'store');
+assert.equal(beta.source, 'timetable');
+assert.equal(JSON.stringify(beta).includes('PRIVATE'), false);
+assert.equal(policy.sanitizeEventProperties('android_beta', { source: 'private', action: 'enrolled' }).action, undefined);
 const clean = policy.sanitizeEventProperties('homework_updated', dirty);
 assert.equal(clean.done, true);
 assert.equal(JSON.stringify(clean).includes('PRIVATE'), false);

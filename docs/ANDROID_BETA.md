@@ -10,14 +10,11 @@ Backend configuration:
 - `ANDROID_BETA_GROUP_URL=https://groups.google.com/g/lanis-beta/about`
 - `ANDROID_BETA_JOIN_URL=https://play.google.com/apps/testing/de.joancode.lanis`
 
-After dashboard load, eligible Android browsers receive an invitation when due,
-excluding Capacitor and waiting for onboarding/other dialogs. Showing it starts a
-seven-day account-backed presentation cooldown. The single Nicht mehr anzeigen
-button permanently suppresses automatic invitations; Escape does the same. Settings → App & Hilfe has a compact card whose Beta ansehen
-button opens the same popup manually, including after permanent dismissal. It
-does not reset that preference or automatically open the dialog. The card gates
-its button on availability and supports loading/error/retry states. Disabled
-recruitment or a failed preference load shows no automatic invitation.
+Eligible Android browsers see a dashboard invitation and a timetable banner when recruitment is due. The dashboard waits for onboarding and other dialogs before opening the guide. The web install promotion is the fallback. Showing the guide starts the existing seven-day cooldown. The X and Escape close immediately and snooze automatic recruitment for seven days. Existing permanent dismissals remain in force. Settings → App & Hilfe and shared links stay available without changing that preference. Native clients and demo views skip recruitment.
+
+The guide uses both PNGs from the Android widget picker and three steps. Users advance manually. Session storage remembers the current step in the tab. Desktop dashboard visitors can open the guide manually without an automatic popup. They can scan a locally rendered QR code linking to the current origin with only /?joinbeta. The Play Store destination is de.joancode.lanis.
+
+With analytics consent, filter android_beta by source (automatic, dashboard, timetable, settings, shared) and action (view, start, group, test, store, later). Count unique accounts for each step. The three outbound actions represent clicks only. Compare against Play Console counts separately.
 
 The first action opens Google AccountChooser with the configured group/about
 page as its return URL. This avoids the group page's generic sign-in link, which
@@ -38,15 +35,7 @@ email registry on migration while preserving recruitment preferences. Privacy co
 and the [operator runbook](https://github.com/Lanis-dev/lanis_api/blob/feat/android-beta-signup/docs/android-closed-beta.md)
 describe activation and genuine 12-tester/14-day participation requirements.
 
-Validation: `npm test`, `npm run test:beta`, `npm run build`, and after building,
-`CHROME_PATH=/path/to/chromium npm run test:beta:browser`. Browser coverage includes
-390px/1440px dark layouts, both URLs, no email field, activation gating, native
-exclusion, cooldown/dismissal, single-button permanent dismissal, save-failure local close, preference-load recovery
-and onboarding/modal arbitration. Manual-card checks cover dismissal preservation,
-focus return, availability gating and failed-load recovery. Screenshots go to `/tmp`.
-
-The normal build → Cloudflare PR-preview pipeline is authorized. Production and
-backend deployments remain outside scope. Local checks are recorded in the PR.
+Run npm run typecheck, npm run test:analytics, npm run test:beta and CHROME_PATH=/path/to/chromium npm run test:beta:browser. The browser test renders source styles with Tailwind and uses fixture accounts. Screenshots go to /tmp.
 
 ### Shared invitation link
 

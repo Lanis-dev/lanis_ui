@@ -1,3 +1,4 @@
+import AndroidBeta from '../beta/AndroidBeta';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { capture } from '../../analytics/client';
 import { format, isToday } from 'date-fns';
@@ -323,6 +324,7 @@ const Timetable: React.FC = () => {
             })}
           </div>
         )}
+        {basePath !== '/demo' && <AndroidBeta timetable />}
       </div>
     </div>
   );
