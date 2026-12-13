@@ -3,9 +3,9 @@ const root=path.resolve(__dirname, '..');
 const esbuild=require(root+'/node_modules/esbuild');
 const puppeteer=require(root+'/node_modules/puppeteer-core');
 (async()=>{
-const bundle=await esbuild.build({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import AndroidBeta from './src/components/beta/AndroidBeta';import BetaJoinEntry from './src/components/beta/BetaJoinEntry';import{BrowserRouter,Routes,Route}from'react-router-dom';createRoot(document.getElementById('root')).render(<BrowserRouter><BetaJoinEntry><Routes><Route path='/login' element={<p>Login fixture</p>}/><Route path='*' element={location.search.includes('dashboard-error') ? <p>Dashboard module error</p> : <AndroidBeta manual={location.search.includes('manual')}/>}/></Routes></BetaJoinEntry></BrowserRouter>);`,resolveDir:root,loader:'tsx'},bundle:true,write:false,format:'iife',plugins:[{name:'mock',setup(build){build.onLoad({filter:/contexts\/AuthContext.tsx$/},()=>({contents:"export const useAuth=()=>({token:'test',isAuthenticated:!location.search.includes('signedout')});",loader:'ts'}));build.onLoad({filter:/services\/api.ts$/},()=>({contents:'export const androidBetaAPI=window.betaAPI;',loader:'ts'}));}}]});
-const css=fs.readdirSync(root+'/dist/assets').find(x=>x.startsWith('index-')&&x.endsWith('.css'));
-const server=http.createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/bundle.js'?'text/javascript':req.url==='/style.css'?'text/css':'text/html');res.end(req.url==='/bundle.js'?bundle.outputFiles[0].text:req.url==='/style.css'?fs.readFileSync(root+'/dist/assets/'+css):'<html><head><link rel="stylesheet" href="/style.css"></head><body class="bg-surface-50 dark:bg-surface-950"><pwa-install></pwa-install><main id="root" class="p-4 mx-auto max-w-3xl"></main><script src="/bundle.js"></script></body></html>')});await new Promise(r=>server.listen(0,'127.0.0.1',r));
+const bundle=await esbuild.build({stdin:{contents:`import React from 'react';import{createRoot}from'react-dom/client';import AndroidBeta from './src/components/beta/AndroidBeta';import BetaJoinEntry from './src/components/beta/BetaJoinEntry';import{BrowserRouter,Routes,Route}from'react-router-dom';createRoot(document.getElementById('root')).render(<BrowserRouter><BetaJoinEntry><Routes><Route path='/login' element={<p>Login fixture</p>}/><Route path='*' element={location.search.includes('dashboard-error') ? <p>Dashboard module error</p> : <AndroidBeta timetable={location.search.includes('timetable')} manual={location.search.includes('manual')}/>}/></Routes></BetaJoinEntry></BrowserRouter>);`,resolveDir:root,loader:'tsx'},bundle:true,write:false,format:'iife',plugins:[{name:'mock',setup(build){build.onLoad({filter:/analytics\/client.ts$/},()=>({contents:'export const capture=(event, properties)=>window.events.push(properties);',loader:'ts'}));build.onLoad({filter:/contexts\/AuthContext.tsx$/},()=>({contents:"export const useAuth=()=>({token:'test',isAuthenticated:!location.search.includes('signedout')});",loader:'ts'}));build.onLoad({filter:/services\/api.ts$/},()=>({contents:'export const androidBetaAPI=window.betaAPI;',loader:'ts'}));}}]});
+const {css}=await require('postcss')([require('tailwindcss')]).process(fs.readFileSync(root+'/src/index.css','utf8'),{from:root+'/src/index.css'});
+const server=http.createServer((req,res)=>{res.setHeader('Content-Type',req.url==='/bundle.js'?'text/javascript':req.url==='/style.css'?'text/css':'text/html');res.end(req.url==='/bundle.js'?bundle.outputFiles[0].text:req.url==='/style.css'?css:'<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/style.css"></head><body class="bg-surface-50 dark:bg-surface-950"><pwa-install></pwa-install><main id="root" class="p-4 mx-auto max-w-3xl"></main><script src="/bundle.js"></script></body></html>')});await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const browser=await puppeteer.launch({executablePath:process.env.CHROME_PATH || '/usr/bin/chromium',headless:true,args:['--no-sandbox']});
 try{
 const page=await browser.newPage();page.on('pageerror',e=>{throw e});await page.setUserAgent('Mozilla/5.0 (Linux; Android 14) Chrome/130 Mobile Safari/537.36');
@@ -13,16 +13,29 @@ await page.evaluateOnNewDocument(()=>{
 window.betaState={available:!location.search.includes('disabled'),group_url:'https://groups.google.com/g/lanis-beta/about',join_url:'https://play.google.com/apps/testing/de.joancode.lanis',dismissed:false,prompt_after:0,invitation_due:true};
 if(location.search.includes('dismissed')){window.betaState.dismissed=true;window.betaState.invitation_due=false;}
 document.addEventListener('DOMContentLoaded',()=>{const pwa=document.querySelector('pwa-install');pwa.isDialogHidden=false;pwa.isInstallAvailable=location.search.includes('pwa-open');});
-window.calls=[];window.fail=location.search.includes('offline');
+window.events=[];window.calls=[];window.fail=location.search.includes('offline');
 window.betaAPI={get:async()=>{if(window.fail)throw Error('offline');return {...window.betaState}},change:async(token,action)=>{window.calls.push({action});if(window.fail)throw Error('offline');window.betaState.invitation_due=false;if(action==='dismiss')window.betaState.dismissed=true;return {...window.betaState}}};
 if(location.search.includes('native'))window.Capacitor={isNativePlatform:()=>true};
 });
 const url='http://127.0.0.1:'+server.address().port;
 await page.setViewport({width:390,height:844});await page.goto(url);await page.waitForSelector('dialog[open]');
 await page.screenshot({path:'/tmp/lanis-beta-groups-mobile.png'});
-if(await page.$$eval('dialog button',nodes=>nodes.length)!==1)throw Error('Expected one dismiss button');
-const links=await page.$$eval('dialog a',nodes=>nodes.map(n=>n.href));
-if(JSON.stringify(links)!==JSON.stringify(['https://accounts.google.com/AccountChooser?hl=de&continue=https%3A%2F%2Fgroups.google.com%2Fg%2Flanis-beta%2Fabout','https://play.google.com/apps/testing/de.joancode.lanis']))throw Error('Wrong two-step links');
+const press=async label=>page.evaluate(label=>[...document.querySelectorAll('button')].find(b=>b.textContent===label).click(),label);
+await press('Android-Beta ausprobieren');
+await page.waitForSelector('dialog a');
+const links=[await page.$eval('dialog a',a=>a.href)];
+await page.screenshot({path:'/tmp/lanis-guide-group.png'});
+await press('Gruppe beigetreten →');
+await page.waitForFunction(()=>document.querySelector('dialog h3')?.textContent==='Test aktivieren');
+links.push(await page.$eval('dialog a',a=>a.href));
+await page.screenshot({path:'/tmp/lanis-guide-test.png'});
+await press('Test aktiviert →');
+await page.waitForFunction(()=>document.querySelector('dialog h3')?.textContent==='LANIS installieren');
+links.push(await page.$eval('dialog a',a=>a.href));
+await page.click('details summary');
+await page.screenshot({path:'/tmp/lanis-guide-install.png'});
+if(!await page.evaluate(()=>window.events.some(e=>e.source==='automatic'&&e.action==='start')))throw Error('Missing start event');
+if(JSON.stringify(links)!==JSON.stringify(['https://accounts.google.com/AccountChooser?hl=de&continue=https%3A%2F%2Fgroups.google.com%2Fg%2Flanis-beta%2Fabout','https://play.google.com/apps/testing/de.joancode.lanis','https://play.google.com/store/apps/details?id=de.joancode.lanis']))throw Error('Wrong guide links');
 if(await page.$('input[type=email]'))throw Error('Email collection remains');
 if(!await page.evaluate(()=>window.calls.some(c=>c.action==='presented')))throw Error('Presentation cooldown missing');
 if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw Error('Mobile overflow');
@@ -36,6 +49,13 @@ if(!await page.evaluate(()=>window.betaState.invitation_due&&!window.betaState.d
 await page.goto(url);await page.waitForSelector('dialog[open]');await page.evaluate(()=>{window.fail=true;[...document.querySelectorAll('dialog button')].find(b=>b.textContent==='Nicht mehr anzeigen').click()});await page.waitForSelector('dialog[open] [role=alert]');
 await page.evaluate(()=>[...document.querySelectorAll('dialog button')].find(b=>b.textContent==='Ohne Speichern schließen').click());await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
 if(await page.evaluate(()=>window.betaState.dismissed))throw Error('Failed permanent dismissal claimed success');
+await page.goto(url+'?timetable');await page.waitForSelector('section button');
+await (await page.$('section')).screenshot({path:'/tmp/lanis-timetable-beta.png'});
+await page.click('section button');await page.waitForSelector('dialog[open]');
+if(await page.$eval('dialog h3',n=>n.textContent)!=='LANIS installieren')throw Error('Guide progress lost');
+await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+if(!await page.evaluate(()=>window.calls.at(-1).action==='later'&&!window.betaState.dismissed))throw Error('Escape did not snooze');
+await page.evaluate(()=>sessionStorage.clear());
 await page.setViewport({width:1440,height:900});await page.goto(url);await page.waitForSelector('dialog[open]');await page.evaluate(()=>document.documentElement.classList.add('dark'));await page.screenshot({path:'/tmp/lanis-beta-groups-desktop.png'});
 await page.goto(url+'?offline');await new Promise(r=>setTimeout(r,1800));if(await page.$('dialog[open]'))throw Error('Failed preference load invited user');
 await page.evaluate(()=>{window.fail=false;window.dispatchEvent(new Event('focus'))});await page.waitForSelector('dialog[open]');
@@ -54,7 +74,14 @@ await page.goto(url+'?manual&disabled');await page.waitForSelector('section butt
 await page.goto(url+'?manual&offline');await page.waitForSelector('section [role=alert]');await page.evaluate(()=>{window.fail=false;[...document.querySelectorAll('button')].find(b=>b.textContent==='Erneut versuchen').click()});await page.waitForSelector('section button:not([disabled])');
 // Explicit shared links bypass automatic dismissal, survive login, and are consumed once.
 await page.setUserAgent('Mozilla/5.0 Desktop Chrome');
-await page.goto(url+'?joinbeta&dismissed&dashboard-error&keep=1#example');await page.waitForSelector('dialog[open]');
+await page.goto(url);await page.waitForSelector('section button');
+await new Promise(r=>setTimeout(r,1800));
+if(await page.$('dialog[open]'))throw Error('Desktop invitation auto-opened');
+await press('Android-Beta ansehen');await page.waitForSelector('dialog[open] svg title');
+await page.evaluate(()=>document.documentElement.classList.add('dark'));
+await page.screenshot({path:'/tmp/lanis-desktop-qr.png'});
+await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
+await page.goto(url+'?joinbeta&dismissed&dashboard-error&keep=1#example');await page.waitForSelector('dialog[open] svg title');
 if(new URL(page.url()).searchParams.has('joinbeta')||!page.url().includes('keep=1')||!page.url().endsWith('#example'))throw Error('Join URL was not cleaned safely');
 if(await page.evaluate(()=>window.calls.some(c=>c.action==='presented')))throw Error('Explicit link changed automatic cooldown');
 await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.querySelector('dialog[open]'));
@@ -67,6 +94,6 @@ await page.keyboard.press('Escape');await page.waitForFunction(()=>!document.que
 await page.goto(url+'?joinbeta&dismissed&offline&dashboard-error');await page.waitForSelector('[role=alert]');
 await page.evaluate(()=>{window.fail=false;[...document.querySelectorAll('button')].find(b=>b.textContent==='Erneut versuchen').click()});await page.waitForSelector('dialog[open]');
 console.log('Shared-link checks passed: desktop explicit intent, permanent-dismissal override, URL cleanup, one-time consumption, login and reload persistence.');
-console.log('Browser checks passed: two-step links, no email, presentation/cooldown/dismissal, save failures/local close and load recovery, native exclusion, activation gate, onboarding/modal arbitration, mobile and desktop dark layout.');
+console.log('Browser checks passed: guided links, no email, presentation/cooldown/dismissal, save failures/local close and load recovery, native exclusion, activation gate, onboarding/modal arbitration, mobile and desktop dark layout.');
 }finally{await browser.close();server.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
