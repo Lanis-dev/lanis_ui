@@ -1,3 +1,4 @@
+import { WidgetFeedback } from '../android/WidgetGuide';
 import { isEmbeddedDemo } from '../../utils/demoMode';
 import clsx from 'clsx';
 import { Select, SelectOption } from '../ui/Select';
@@ -349,7 +350,12 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '', contentOnly = 
           )}>
             <AndroidConnectivity />
             {!isDemo && <OutageNotice />}
-            {children}
+            <WidgetFeedback.Provider value={isDemo || !preferences.sidebar.show_feedback_button ? null : opener => {
+              feedbackOpenerRef.current = opener;
+              setIsFeedbackOpen(true);
+            }}>
+              {children}
+            </WidgetFeedback.Provider>
           </div>
         </BasePathProvider>
       </main>

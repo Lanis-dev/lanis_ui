@@ -98,7 +98,7 @@ const settingsSections: Array<{
   description: string;
   icon: React.ComponentType<React.SVGProps<SVGSVGElement>>;
 }> = [
-  { id: 'android', title: 'Android', description: 'Navigation, App-Sperre und Unterrichtsfortschritt.', icon: DevicePhoneMobileIcon },
+  { id: 'android', title: 'Android', description: 'Widgets, Navigation, App-Sperre und Unterrichtsfortschritt.', icon: DevicePhoneMobileIcon },
   {
     id: 'appearance',
     title: 'Erscheinungsbild',

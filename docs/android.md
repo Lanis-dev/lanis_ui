@@ -111,3 +111,11 @@ Recent Apps receives a task icon matching the selected colour, restored at start
 `MainActivity` owns system-bar and keyboard insets. Capacitor SystemBars inset
 handling is disabled, and consumed insets prevent the WebView from applying the
 keyboard space a second time.
+
+### Widget setup
+
+The native dashboard offers a dismissible widget tip once data loads. Hiding it is local to the device. Settings → Android keeps both widget choices available. A pin request still needs launcher confirmation. If the launcher rejects the request, use the manual instructions. Feedback opens the existing dialog when the feedback preference allows it.
+
+With analytics consent, count unique accounts with android_dashboard_ready for observed native usage. Compare first observed use and returns seven days later in cohorts. This can include existing installations and excludes people without consent. It does not measure Play enrollment or installation.
+
+Run node scripts/test-widget-guide.cjs with Chromium for the React fixture. The test substitutes the bridge and analytics. Confirm both widget requests and cancellation on a device before shipping an Android release.

@@ -1,3 +1,4 @@
+import WidgetGuide from '../android/WidgetGuide';
 import { isAndroid } from '../../platform/native';
 import { startExperience } from '../../analytics/experience';
 import { Select, SelectOption } from '../ui/Select';
@@ -494,6 +495,7 @@ const Dashboard: React.FC = () => {
         )}
       </div>
 
+      {isAndroid && basePath !== '/demo' && !isComparisonPreview && !isLoading && !error && <WidgetGuide welcome />}
       {!isComparisonPreview && <DashboardNotifications />}
 
       {basePath !== '/demo' && <InstallPromotion />}

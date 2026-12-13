@@ -72,6 +72,7 @@ export const eventRules = {
   analytics_identity_unavailable: {},
   api_request_completed: { outcome: ['success', 'http_error', 'network_error', 'timeout', 'cancelled'], method: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'] },
   content_ready: { outcome: ['ready', 'empty', 'failed'], cached: [true, false] },
+  android_dashboard_ready: {},
   account_content_ready: { cached: [true, false] },
   content_refreshed: { outcome: ['ready', 'failed'] },
   message_read: {},

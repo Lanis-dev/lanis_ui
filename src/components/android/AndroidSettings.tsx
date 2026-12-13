@@ -1,3 +1,4 @@
+import WidgetGuide from './WidgetGuide';
 import { Select, SelectOption } from '../ui/Select';
 import { useEffect, useState } from 'react';
 import { App } from '@capacitor/app';
@@ -73,6 +74,7 @@ export default function AndroidSettings() {
     </section>
     {!nativeAvailable && <p role="status" className="rounded-2xl border border-primary-200 bg-primary-50 p-4 text-sm text-primary-900 dark:border-primary-800 dark:bg-primary-950 dark:text-primary-200">Vorschau · Geräteeinstellungen sind in der Android-App verfügbar.</p>}
     {error && <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-200">{error}<button className="ml-2 underline" disabled={busy} onClick={() => void run(load)}>Erneut versuchen</button></div>}
+    {nativeAvailable && <WidgetGuide />}
     {nativeAvailable && <AppLockSettings />}
     {nativeAvailable && status?.lessonProgressSupported && <section className="card">
       <h2 className="section-title">Unterrichtsfortschritt</h2>
