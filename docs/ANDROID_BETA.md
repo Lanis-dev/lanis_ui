@@ -10,11 +10,11 @@ Backend configuration:
 - `ANDROID_BETA_GROUP_URL=https://groups.google.com/g/lanis-beta/about`
 - `ANDROID_BETA_JOIN_URL=https://play.google.com/apps/testing/de.joancode.lanis`
 
-Eligible Android browsers see a dashboard invitation and a timetable banner when recruitment is due. The dashboard waits for onboarding and other dialogs before opening the guide. The web install promotion is the fallback. Showing the guide starts the existing seven-day cooldown. Escape, closing and Vielleicht später snooze automatic recruitment. Only Nicht mehr anzeigen permanently dismisses it. Settings → App & Hilfe and shared links stay available without changing that preference. Native clients and demo views skip recruitment.
+Eligible Android browsers see a dashboard invitation and a timetable banner when recruitment is due. The dashboard waits for onboarding and other dialogs before opening the guide. The web install promotion is the fallback. Showing the guide starts the existing seven-day cooldown. The X and Escape close immediately and snooze automatic recruitment for seven days. Existing permanent dismissals remain in force. Settings → App & Hilfe and shared links stay available without changing that preference. Native clients and demo views skip recruitment.
 
-The guide shows a sample timetable and three steps. Users advance manually. Session storage remembers the current step in the tab. Desktop dashboard visitors can open the guide manually without an automatic popup. They can scan a locally rendered QR code linking to the current origin with only /?joinbeta. The Play Store destination is de.joancode.lanis.
+The guide uses both PNGs from the Android widget picker and three steps. Users advance manually. Session storage remembers the current step in the tab. Desktop dashboard visitors can open the guide manually without an automatic popup. They can scan a locally rendered QR code linking to the current origin with only /?joinbeta. The Play Store destination is de.joancode.lanis.
 
-With analytics consent, filter android_beta by source (automatic, dashboard, timetable, settings, shared) and action (view, start, group, test, store, later, dismiss). Count unique accounts for each step. The three outbound actions represent clicks only. Compare against Play Console counts separately.
+With analytics consent, filter android_beta by source (automatic, dashboard, timetable, settings, shared) and action (view, start, group, test, store, later). Count unique accounts for each step. The three outbound actions represent clicks only. Compare against Play Console counts separately.
 
 The first action opens Google AccountChooser with the configured group/about
 page as its return URL. This avoids the group page's generic sign-in link, which
