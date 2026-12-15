@@ -43,10 +43,7 @@ export default function LandingComparison({ appearance, onChange, customized }: 
               className="absolute inset-0 h-full w-full object-cover"
               draggable={false}
             />
-            <Link
-              to={demoPath}
-              aria-label="Lanis-Demo öffnen"
-              tabIndex={split === 0 ? -1 : undefined}
+            <div
               className="absolute inset-0 overflow-hidden bg-surface-50 dark:bg-surface-950"
               style={{ clipPath: `inset(0 calc(100% - ${imageBoundary}) 0 0)` }}
             >
@@ -61,7 +58,7 @@ export default function LandingComparison({ appearance, onChange, customized }: 
                   draggable={false}
                 />
               )}
-            </Link>
+            </div>
             {!isFullyRevealed && (
               <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow-sm" style={{ left: handlePosition }} />
             )}
@@ -102,10 +99,13 @@ export default function LandingComparison({ appearance, onChange, customized }: 
           </div>
         </figure>
       </PreviewStyleControls>
-      <div className="mt-4 flex justify-center">
-        <Link to={demoPath} className="btn btn-primary min-h-11 gap-2">
-          Demo öffnen
+      <div className="mx-auto mt-5 flex max-w-xs flex-col items-center gap-1">
+        <Link to="/login" className="btn btn-primary min-h-11 w-full gap-2">
+          Anmelden
           <ArrowRightIcon aria-hidden="true" className="h-4 w-4" />
+        </Link>
+        <Link to={demoPath} className="inline-flex min-h-11 items-center text-sm font-medium text-surface-600 underline-offset-4 hover:underline dark:text-surface-300">
+          Demo mit Beispieldaten
         </Link>
       </div>
     </div>

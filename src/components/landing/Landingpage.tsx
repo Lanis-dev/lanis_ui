@@ -281,7 +281,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
             <AppIcon alt="" className="h-7 w-7 rounded-lg" />
             Lanis
           </Link>
-          <Link to="/login" className="btn btn-secondary min-h-11 md:min-h-0">Anmelden</Link>
+          <Link to="/login" className="btn btn-primary min-h-11 md:min-h-0">Anmelden</Link>
         </nav>
       )}
       <main>

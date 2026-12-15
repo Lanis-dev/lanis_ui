@@ -98,13 +98,11 @@ const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, appearance, path = '/
           <Link
             to={path}
             onClick={openDemo}
-            aria-label={label ? `${label} in der Demo öffnen` : 'Lanis-Demo öffnen'}
-            className="absolute inset-0 rounded-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary-600"
+            aria-label={label ? `${label} in der Demo mit Beispieldaten öffnen` : undefined}
+            className="btn btn-secondary absolute bottom-4 left-1/2 min-h-11 -translate-x-1/2 gap-2 whitespace-nowrap rounded-full shadow-md transition-opacity group-data-[expanding]:opacity-0"
           >
-            <span className="absolute bottom-4 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-primary-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_4px_16px_rgb(var(--color-primary-500)/0.35)] transition-opacity group-data-[expanding]:opacity-0">
-              <CursorArrowRaysIcon className="h-4 w-4" />
-              Demo öffnen
-            </span>
+            <CursorArrowRaysIcon aria-hidden="true" className="h-4 w-4" />
+            Demo mit Beispieldaten
           </Link>
         </div>
       </div>
