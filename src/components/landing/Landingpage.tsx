@@ -205,9 +205,9 @@ const subscribeToPreviewLayout = (onChange: () => void) => {
 const hasDesktopPreview = () => window.matchMedia(desktopPreviewQuery).matches;
 
 const demoViews = [
-  { label: 'Übersicht', path: '/demo/dashboard' },
-  { label: 'Stundenplan', path: '/demo/timetable' },
+  { label: 'Kursübersicht', path: '/demo/courses' },
   { label: 'Kursdetails', path: '/demo/courses/b2' },
+  { label: 'Stundenplan', path: '/demo/timetable' },
 ] as const;
 
 const faqEntries = [
