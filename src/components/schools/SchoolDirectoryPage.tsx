@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import SEO from '../seo/SEO';
 import { DEFAULT_API_BASE_URL } from '../../utils/backendConfig';
-import { fetchDirectory, parseDirectory, schoolPath, type SchoolListItem } from './schoolData';
+import { fetchDirectory, parseDirectory, schoolPath, schoolSlugs, type SchoolListItem } from './schoolData';
 
 function bootstrap(): SchoolListItem[] {
   if (typeof document === 'undefined') return [];
@@ -13,6 +13,7 @@ function bootstrap(): SchoolListItem[] {
 
 export default function SchoolDirectoryPage({ initialSchools }: { initialSchools?: SchoolListItem[] }) {
   const [schools, setSchools] = useState(initialSchools ?? bootstrap);
+  const slugs = useMemo(() => schoolSlugs(schools), [schools]);
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
@@ -36,7 +37,7 @@ export default function SchoolDirectoryPage({ initialSchools }: { initialSchools
     {!schools.length && !error && <p role="status" className="mt-6">Schulen werden geladen…</p>}
     <ul className="mt-8 grid gap-3 sm:grid-cols-2">
       {schools.map((school) => <li key={school.school_id}>
-        <a className="block rounded-xl border border-surface-200 p-4 hover:border-primary-500 dark:border-surface-700" href={schoolPath(school.school_id)}>
+        <a className="block rounded-xl border border-surface-200 p-4 hover:border-primary-500 dark:border-surface-700" href={schoolPath(slugs.get(school.school_id) ?? school.school_id)}>
           <strong>{school.name}</strong><span className="mt-1 block text-sm text-surface-500">{school.city}</span>
         </a>
       </li>)}
