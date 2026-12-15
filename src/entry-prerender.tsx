@@ -9,8 +9,8 @@ import PrivacyPolicy from './components/legal/PrivacyPolicy';
 import TermsOfService from './components/legal/TermsOfService';
 import { SchoolLandingPage, themeForColor } from './components/schools/SchoolPage';
 import SchoolDirectoryPage from './components/schools/SchoolDirectoryPage';
-import { schoolPath, type SchoolProfile, type SchoolListItem } from './components/schools/schoolData';
-export { parseDirectory, parseProfile, directoryProfile } from './components/schools/schoolData';
+import { schoolPath, type SchoolPageData, type SchoolListItem } from './components/schools/schoolData';
+export { parseDirectory, parseProfile, directoryProfile, schoolPath, schoolSlugs } from './components/schools/schoolData';
 export { DEFAULT_API_BASE_URL } from './utils/backendConfig';
 
 export const routes = [
@@ -21,14 +21,14 @@ export const routes = [
   { path: '/schulen', file: 'schulen.html' },
 ];
 
-export function render(path: string, data: { school?: SchoolProfile; schools?: SchoolListItem[] } = {}) {
-  const { school, schools } = data;
-  const page = school && path === schoolPath(school.school_id) ? <SchoolLandingPage school={school} />
+export function render(path: string, data: { schoolPage?: SchoolPageData; schools?: SchoolListItem[] } = {}) {
+  const { schoolPage, schools } = data;
+  const page = schoolPage && path === schoolPath(schoolPage.slug ?? schoolPage.school.school_id) ? <SchoolLandingPage {...schoolPage} />
     : path === '/privacy-policy' ? <PrivacyPolicy /> : path === '/terms-of-service' ? <TermsOfService />
     : path === '/' ? <Landingpage /> : path === '/status' ? <StatusPage />
       : path === '/schulen' && schools?.length ? <SchoolDirectoryPage initialSchools={schools} /> : null;
   if (!page) throw new Error(`No prerender data/component for ${path}`);
-  const theme = school ? themeForColor(school.palette.primary) : '#f43f5e';
+  const theme = schoolPage ? themeForColor(schoolPage.school.palette.primary) : '#f43f5e';
   const context: { helmet?: HelmetServerState | null } = {};
   const body = renderToString(
     <HelmetProvider context={context}>

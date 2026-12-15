@@ -94,3 +94,21 @@ test('invalid PR numbers fail before invoking Wrangler', t => {
   }
   assert.equal(fs.existsSync(path.join(root, 'invocation.json')), false);
 });
+
+test('production validates every school name and rejects numeric sitemap links', t => {
+  const {assets, invoke} = fixture(t);
+  fs.writeFileSync(path.join(assets, 'schulen.html'), 'directory');
+  fs.mkdirSync(path.join(assets, 'schule'));
+  for (const name of ['adolf-reichwein-gymnasium', '5201']) {
+    fs.writeFileSync(path.join(assets, 'schule', name + '.html'), 'school');
+  }
+  function deploy(...names) {
+    const links = names.map(name => `<loc>https://lanis.arg-server.de/schule/${name}</loc>`);
+    fs.writeFileSync(path.join(assets, 'sitemap.xml'), links.join(''));
+    return invoke({DEPLOY_KIND: 'production'});
+  }
+  const slug = 'adolf-reichwein-gymnasium';
+  assert.equal(deploy(slug).status, 0);
+  assert.match(deploy(slug, '5201').stderr, /Invalid school slug/);
+  assert.match(deploy(slug, 'missing-school').stderr, /Missing school missing-school/);
+});

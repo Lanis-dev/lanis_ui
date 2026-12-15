@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { THEME_COLOR_KEY, useTheme } from '../../contexts/ThemeContext';
+import { useTheme } from '../../contexts/ThemeContext';
 import { DEFAULT_API_BASE_URL } from '../../utils/backendConfig';
 import { normalizeThemeColor, getThemeIconUrl } from '../../utils/themeAssets';
 import type { ThemeColor } from '../../types';
@@ -10,7 +10,7 @@ import LoginForm from '../auth/LoginForm';
 import './school-page.css';
 
 import SEO from '../seo/SEO';
-import { loadSchool, readSchoolBootstrap, schoolPath, type SchoolProfile } from './schoolData';
+import { loadSchool, readSchoolBootstrap, schoolPath, type SchoolPageData, type SchoolProfile } from './schoolData';
 
 export function themeForColor(hex: string | null): ThemeColor {
   return normalizeThemeColor(hex) ?? '#06b6d4';
@@ -32,7 +32,6 @@ const SchoolBrand: React.FC<{ school: SchoolProfile }> = ({ school }) => (
   </div>
 );
 
-// First-time visitors use the nearest Lanis theme to the school colour. Saved preferences take precedence.
 // Shared school hero and login card; the rest of the page uses the Lanis homepage.
 const Hero: React.FC<{ school: SchoolProfile }> = ({ school }) => {
   const c = school.assets.campus;
@@ -62,7 +61,8 @@ const Hero: React.FC<{ school: SchoolProfile }> = ({ school }) => {
 };
 
 // Shared by the browser and build-time renderer: data is loaded before render.
-export const SchoolLandingPage: React.FC<{ school: SchoolProfile }> = ({ school }) => {
+export const SchoolLandingPage: React.FC<SchoolPageData> = ({ school, slug }) => {
+  const path = schoolPath(slug ?? school.school_id);
   return (
     <Landingpage
       hero={<Hero school={school} />}
@@ -70,12 +70,12 @@ export const SchoolLandingPage: React.FC<{ school: SchoolProfile }> = ({ school 
         // Target query: "schulportal <school name>"
         title: `Schulportal ${school.name} ${school.city} – Login, Vertretungsplan & Stundenplan`,
         description: `Das Schulportal vom ${school.name} in ${school.city}: Login mit deinen Schulportal-Hessen-Daten, Vertretungsplan, Stundenplan und Nachrichten - schneller, klarer und angenehmer in Lanis.`,
-        path: schoolPath(school.school_id),
+        path,
         noindex: false,
         structuredData: {
           '@context': 'https://schema.org',
           '@type': 'WebPage',
-          url: `https://lanis.arg-server.de${schoolPath(school.school_id)}`,
+          url: `https://lanis.arg-server.de${path}`,
           name: `Schulportal ${school.name} ${school.city}`,
           about: { '@type': 'School', name: school.name, address: { '@type': 'PostalAddress', addressLocality: school.city, addressRegion: 'Hessen', addressCountry: 'DE' } },
           inLanguage: 'de',
@@ -89,8 +89,9 @@ const SchoolPage: React.FC = () => {
   const { schoolId = '' } = useParams();
   const { isAuthenticated } = useAuth();
   const { setThemeColor } = useTheme();
-  const [loaded, setLoaded] = useState(() => ({ route: schoolId, school: readSchoolBootstrap(schoolId, DEFAULT_API_BASE_URL) }));
-  const school = loaded.route === schoolId ? loaded.school : null;
+  const [loaded, setLoaded] = useState(() => ({ route: schoolId, data: readSchoolBootstrap(schoolId, DEFAULT_API_BASE_URL) }));
+  const data = loaded.route === schoolId ? loaded.data : null;
+  const school = data?.school;
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
   const [revision, setRevision] = useState(0);
 
@@ -98,16 +99,16 @@ const SchoolPage: React.FC = () => {
     const ctrl = new AbortController();
     let active = true;
     const initial = readSchoolBootstrap(schoolId, DEFAULT_API_BASE_URL);
-    setLoaded({ route: schoolId, school: initial });
+    setLoaded({ route: schoolId, data: initial });
     setState(initial ? 'ready' : 'loading');
     const timeout = window.setTimeout(() => {
       ctrl.abort();
       if (active && !initial) setState('error');
     }, 20000);
-    loadSchool(schoolId, DEFAULT_API_BASE_URL, ctrl.signal)
+    loadSchool(schoolId, DEFAULT_API_BASE_URL, ctrl.signal, initial)
       .then((value) => {
         if (!active || ctrl.signal.aborted) return;
-        if (value) { setLoaded({ route: schoolId, school: value }); setState('ready'); }
+        if (value) { setLoaded({ route: schoolId, data: value }); setState('ready'); }
         else if (!initial) setState('missing');
       })
       .catch(() => { if (active && !initial) setState('error'); })
@@ -116,14 +117,11 @@ const SchoolPage: React.FC = () => {
   }, [schoolId, revision]);
 
   useEffect(() => {
-    if (school && !localStorage.getItem(THEME_COLOR_KEY)) setThemeColor(themeForColor(school.palette.primary));
-  }, [school, setThemeColor]);
+    if (school && !isAuthenticated) setThemeColor(themeForColor(school.palette.primary));
+  }, [school, isAuthenticated, setThemeColor]);
 
   if (isAuthenticated) return <Navigate to="/dashboard" replace />;
-  if (school) {
-    if (schoolId !== school.school_id) return <Navigate to={schoolPath(school.school_id)} replace />;
-    return <SchoolLandingPage key={school.school_id} school={school} />;
-  }
+  if (data) return <SchoolLandingPage key={data.school.school_id} {...data} />;
   return <main className="min-h-screen p-8 text-center">
     <SEO title="Schulseite" description="Schulseite von Lanis" path={schoolPath(schoolId)} noindex />
     {state === 'missing' ? <><h1>Schule nicht gefunden</h1><a href="/schulen">Alle Schulen ansehen</a></>
