@@ -3,8 +3,61 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createServer } from 'vite';
 import { loadSchools } from './school-cache.mjs';
 import { rendererFingerprint } from './school-renderer-fingerprint.mjs';
+
+test('school name and ID routes load the same profile and advertise working image URLs', async () => {
+  const vite = await createServer({
+    mode: 'production', appType: 'custom',
+    server: { middlewareMode: true, hmr: false, watch: null },
+  });
+  const originalFetch = globalThis.fetch;
+  try {
+    const { loadSchool, schoolSlugs } = await vite.ssrLoadModule('/src/components/schools/schoolData.ts');
+    const { render } = await vite.ssrLoadModule('/src/entry-prerender.tsx');
+    const apiBase = 'https://api.lanis.arg-server.de';
+    const school = {
+      school_id: '5201', name: 'Adolf-Reichwein-Gymnasium', city: 'Heusenstamm',
+      assets: {
+        logo: 'https://lanis-backend.joancode.dev/schools/5201/logo',
+        campus: {
+          lg: 'https://lanis-backend.joancode.dev/schools/5201/campus?size=lg',
+          sm: 'https://unrelated.test/schools/5201/campus?size=sm',
+          xs: 'https://lanis-backend.joancode.dev/schools/5502/campus?size=xs',
+        },
+      },
+    };
+    const schools = [school, { school_id: '10', name: 'Goetheschule', city: 'Kassel' },
+      { school_id: '11', name: 'Goetheschule', city: 'Fulda' }];
+    const slug = 'adolf-reichwein-gymnasium';
+    assert.deepEqual([...schoolSlugs(schools)], [
+      ['5201', slug], ['10', 'goetheschule-kassel'], ['11', 'goetheschule-fulda'],
+    ]);
+    const twins = [schools[1], { ...schools[1], school_id: '12345' }];
+    assert.deepEqual([...schoolSlugs(twins).values()], ['goetheschule-kassel-1', 'goetheschule-kassel-2']);
+    globalThis.fetch = async (url) => {
+      if (url === `${apiBase}/schools`) return Response.json({ success: true, schools });
+      assert.equal(url, `${apiBase}/schools/5201/data`);
+      return Response.json({ success: true, school });
+    };
+    const signal = new AbortController().signal;
+    const schoolPage = await loadSchool(slug, apiBase, signal, null);
+    assert.deepEqual(await loadSchool('5201', apiBase, signal, null), schoolPage);
+    assert.deepEqual(await loadSchool(`${slug}-heusenstamm`, apiBase, signal, null), schoolPage);
+    assert.equal(schoolPage.school.assets.logo, `${apiBase}/schools/5201/logo`);
+    assert.equal(schoolPage.school.assets.campus.lg, `${apiBase}/schools/5201/campus?size=lg`);
+    assert.equal(schoolPage.school.assets.campus.sm, null);
+    assert.equal(schoolPage.school.assets.campus.xs, null);
+
+    const { body, head } = render(`/schule/${slug}`, { schoolPage });
+    assert.ok(body.includes(schoolPage.school.assets.campus.lg));
+    assert.ok(head.includes(`href="https://lanis.arg-server.de/schule/${slug}"`));
+  } finally {
+    globalThis.fetch = originalFetch;
+    await vite.close();
+  }
+});
 
 test('school data survives 29 days, refreshes at 30 days and survives a refresh outage', async () => {
   const cacheDir = await mkdtemp(join(tmpdir(), 'school-cache-'));
@@ -16,11 +69,11 @@ test('school data survives 29 days, refreshes at 30 days and survives a refresh 
     parseProfile: value => { assert(value); return value; },
     directoryProfile: value => value };
   const DAY = 86400000;
-  async function seed(days) {
+  async function seed(days, format = 2) {
     const timestamp = Date.now() - days * DAY;
     await writeFile(join(cacheDir, 'data.json'), JSON.stringify({ version: 1, apiBase,
       directoryFetchedAt: timestamp, schools: [school],
-      profiles: { 1: { school, fetchedAt: timestamp, changedAt: timestamp, source: 'profile' } } }));
+      profiles: { 1: { school, fetchedAt: timestamp, changedAt: timestamp, source: 'profile', format } } }));
   }
   try {
     let requests = [];
@@ -32,6 +85,10 @@ test('school data survives 29 days, refreshes at 30 days and survives a refresh 
     await seed(29);
     await loadSchools(options);
     assert.deepEqual(requests, []);
+    await seed(1, 1);
+    await loadSchools(options);
+    assert.deepEqual(requests, [`${apiBase}/schools/1/data`]);
+    requests = [];
     await seed(30);
     await loadSchools(options);
     assert.deepEqual(requests, [`${apiBase}/schools`, `${apiBase}/schools/1/data`]);

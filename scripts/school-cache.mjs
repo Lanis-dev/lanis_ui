@@ -9,6 +9,7 @@ const ERROR_TTL = HOUR;
 const MAX_STALE = MONTH + 7 * 24 * HOUR;
 const FETCH_BUDGET = 7 * 60 * 1000;
 const CONCURRENCY = 2;
+const PROFILE_FORMAT = 2;
 
 async function readJson(file) {
   try {
@@ -70,7 +71,8 @@ export async function loadSchools({ cacheDir, apiBase, parseDirectory, parseProf
       } catch { old = null; }
       let entry;
       const ttl = old?.source === 'directory' ? ERROR_TTL : PROFILE_TTL;
-      if (old && age(old.fetchedAt) < ttl) {
+      // Older profile parsing dropped valid URLs on the legacy API hostname.
+      if (old?.format === PROFILE_FORMAT && age(old.fetchedAt) < ttl) {
         entry = old;
         reused++;
       } else {
@@ -79,7 +81,7 @@ export async function loadSchools({ cacheDir, apiBase, parseDirectory, parseProf
           if (payload.success !== true) throw new Error('Invalid school response');
           const school = parseProfile(payload.school, id, apiBase);
           const changedAt = old && JSON.stringify(old.school) === JSON.stringify(school) ? old.changedAt : now;
-          entry = { school, fetchedAt: now, changedAt, source: 'profile' };
+          entry = { school, fetchedAt: now, changedAt, source: 'profile', format: PROFILE_FORMAT };
           fetched++;
         } catch {
           // Preserve the last good SPH profile during a temporary outage.
@@ -88,7 +90,7 @@ export async function loadSchools({ cacheDir, apiBase, parseDirectory, parseProf
           if (old && age(old.fetchedAt) <= MAX_STALE) { entry = old; stale++; }
           else {
             const school = directoryProfile(item);
-            entry = { school, fetchedAt: now, changedAt: now, source: 'directory' };
+            entry = { school, fetchedAt: now, changedAt: now, source: 'directory', format: PROFILE_FORMAT };
             fallback++;
           }
         }

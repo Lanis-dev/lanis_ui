@@ -24,7 +24,7 @@ async function prerender() {
     server: { middlewareMode: true, hmr: false, watch: null },
   });
   try {
-    const { routes, render, DEFAULT_API_BASE_URL: apiBase, ...validators } = await vite.ssrLoadModule('/src/entry-prerender.tsx');
+    const { routes, render, schoolPath, schoolSlugs, DEFAULT_API_BASE_URL: apiBase, ...validators } = await vite.ssrLoadModule('/src/entry-prerender.tsx');
     const template = await readFile(join(dist, 'index.html'), 'utf8');
     if (!template.includes('<div id="root"></div>')) throw new Error('Expected an empty React root; run after Vite.');
     const shell = template
@@ -66,12 +66,15 @@ async function prerender() {
     await mkdir(markupDir, { recursive: true });
     await writeFile(join(cacheDir, 'renderer'), fingerprint);
     let rendered = 0, reused = 0;
+    const slugs = schoolSlugs(schools);
     const sitemap = [`<url><loc>${origin}/</loc></url>`, `<url><loc>${origin}/status</loc></url>`, `<url><loc>${origin}/schulen</loc></url>`];
     // Sequential rendering keeps peak memory bounded to one school's markup.
     for (const entry of entries) {
       const { school } = entry;
-      const route = { path: `/schule/${school.school_id}`, file: `schule/${school.school_id}.html` };
-      const key = hash(`${fingerprint}:${JSON.stringify(school)}`);
+      const schoolPage = { school, slug: slugs.get(school.school_id) };
+      const path = schoolPath(schoolPage.slug);
+      const route = { path, file: `${path.slice(1)}.html` };
+      const key = hash(`${fingerprint}:${JSON.stringify(schoolPage)}`);
       const cachedFile = join(markupDir, `${school.school_id}.json`);
       let result;
       try {
@@ -81,11 +84,14 @@ async function prerender() {
       } catch { /* Corrupt/missing cache entries are rendered again. */ }
       if (result) reused++;
       else {
-        result = render(route.path, { school });
+        result = render(route.path, { schoolPage });
         await writeFile(cachedFile, JSON.stringify({ key, ...result }));
         rendered++;
       }
-      await writePage(route, result, `<script id="school-page-data" type="application/json">${serialize(school)}</script>`);
+      const bootstrap = `<script id="school-page-data" type="application/json">${serialize(schoolPage)}</script>`;
+      await writePage(route, result, bootstrap);
+      const numericPath = schoolPath(school.school_id);
+      await writePage({ path: numericPath, file: `${numericPath.slice(1)}.html` }, result, bootstrap);
       sitemap.push(`<url><loc>${origin}${route.path}</loc><lastmod>${new Date(entry.changedAt).toISOString()}</lastmod></url>`);
     }
     await writeFile(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemap.join('\n')}\n</urlset>\n`);
