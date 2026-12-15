@@ -53,11 +53,11 @@ export function PreviewStyleControls({ appearance, onChange, children }: Preview
   );
 }
 
-export function StylePreviewFrame({ appearance, timetable = false }: { appearance: PreviewStyle; timetable?: boolean }) {
+export function StylePreviewFrame({ appearance, view = 'dashboard' }: { appearance: PreviewStyle; view?: 'dashboard' | 'courses' }) {
   return (
     <iframe
-      src={`/demo/${timetable ? 'timetable' : 'dashboard'}?preview=1&view=content`}
-      title={timetable ? 'Design-Vorschau im Stundenplan' : 'Design-Vorschau im Dashboard'}
+      src={`/demo/${view}?preview=1&view=content`}
+      title={view === 'courses' ? 'Design-Vorschau in der Kursübersicht' : 'Design-Vorschau im Dashboard'}
       data-preview-color={appearance.color}
       data-preview-mode={appearance.mode}
       loading="lazy"

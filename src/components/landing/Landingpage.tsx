@@ -207,7 +207,7 @@ const hasDesktopPreview = () => window.matchMedia(desktopPreviewQuery).matches;
 const demoViews = [
   { label: 'Übersicht', path: '/demo/dashboard' },
   { label: 'Stundenplan', path: '/demo/timetable' },
-  { label: 'Vertretungsplan', path: '/demo/vertretungsplan' },
+  { label: 'Kursdetails', path: '/demo/courses/b2' },
 ] as const;
 
 const faqEntries = [
@@ -365,7 +365,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
             )}
           >
             <div className="relative aspect-[4/3] w-full overflow-hidden">
-              <StylePreviewFrame appearance={appearance} timetable />
+              <StylePreviewFrame appearance={appearance} view="courses" />
             </div>
           </FeatureRow>
           <FeatureRow
