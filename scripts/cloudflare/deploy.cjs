@@ -37,10 +37,14 @@ for (const file of requiredFiles) {
 // ensure every URL advertised in the sitemap has a static page before publishing.
 if (fs.existsSync(path.join(assets, 'schulen.html'))) {
   const sitemap = fs.readFileSync(path.join(assets, 'sitemap.xml'), 'utf8');
-  const ids = [...sitemap.matchAll(/<loc>https:\/\/lanis\.arg-server\.de\/schule\/([0-9]{1,10})<\/loc>/g)];
-  if (!ids.length) throw new Error('School sitemap is empty');
-  for (const [, id] of ids) {
-    if (!fs.statSync(path.join(assets, 'schule', `${id}.html`)).isFile()) throw new Error(`Missing school ${id}`);
+  const pages = [...sitemap.matchAll(/<loc>https:\/\/lanis\.arg-server\.de\/schule\/([^<]*)<\/loc>/g)];
+  if (!pages.length) throw new Error('School sitemap is empty');
+  for (const [, slug] of pages) {
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || /^\d+$/.test(slug)) {
+      throw new Error('Invalid school slug');
+    }
+    const file = path.join(assets, 'schule', `${slug}.html`);
+    if (!fs.statSync(file, {throwIfNoEntry: false})?.isFile()) throw new Error(`Missing school ${slug}`);
   }
 }
 if (kind === 'preview') {
