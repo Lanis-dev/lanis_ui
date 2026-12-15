@@ -4,7 +4,7 @@ import type { ThemeColor, ThemeMode } from '../../types';
 import { THEME_COLOR_HEX } from '../../utils/themeAssets';
 
 export type PreviewStyle = { color: ThemeColor; mode: Exclude<ThemeMode, 'system'> };
-export type PreviewControls = { appearance: PreviewStyle; onChange: (style: Partial<PreviewStyle>) => void };
+type PreviewControls = { appearance: PreviewStyle; onChange: (style: Partial<PreviewStyle>) => void };
 
 const colors = [
   ['Rubin', THEME_COLOR_HEX.ruby], ['Bernstein', THEME_COLOR_HEX.amber],
@@ -53,11 +53,11 @@ export function PreviewStyleControls({ appearance, onChange, children }: Preview
   );
 }
 
-export function StylePreviewFrame({ appearance, view = 'dashboard' }: { appearance: PreviewStyle; view?: 'dashboard' | 'courses/b2' }) {
+export function StylePreviewFrame({ appearance }: { appearance: PreviewStyle }) {
   return (
     <iframe
-      src={`/demo/${view}?preview=1&view=content`}
-      title={view === 'courses/b2' ? 'Design-Vorschau in den Kursdetails' : 'Design-Vorschau im Dashboard'}
+      src="/demo/courses/b2?preview=1&view=content"
+      title="Design-Vorschau in den Kursdetails"
       data-preview-color={appearance.color}
       data-preview-mode={appearance.mode}
       loading="lazy"

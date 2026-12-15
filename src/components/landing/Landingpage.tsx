@@ -235,11 +235,9 @@ interface LandingpageProps {
 
 const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
   const { themeColor, isDark, isOled, setThemeMode, setThemeColor } = useTheme();
-  const [customized, setCustomized] = useState(false);
   const changeStyle = ({ color, mode }: Partial<PreviewStyle>) => {
     if (color) setThemeColor(color);
     if (mode) setThemeMode(mode);
-    setCustomized(true);
   };
   const appearance: PreviewStyle = {
     color: themeColor,
@@ -316,7 +314,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
                 </div>
               </>
             ) : (
-              <LandingComparison appearance={appearance} onChange={changeStyle} customized={customized || isOled || themeColor !== '#f43f5e'} />
+              <LandingComparison />
             )}
           </section>
         )}
@@ -359,13 +357,13 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
             title="Dunkelmodus und Farben"
             desc={(
               <>
-                Wähle Hell, Dunkel oder OLED und probiere verschiedene Akzentfarben aus.
-                <PreviewStyleControls appearance={appearance} onChange={changeStyle} />
+                {desktopPreview ? 'Wähle Hell, Dunkel oder OLED und probiere verschiedene Akzentfarben aus.' : 'In Lanis kannst du zwischen Hell, Dunkel und OLED wählen und deine Akzentfarbe anpassen.'}
+                {desktopPreview && <PreviewStyleControls appearance={appearance} onChange={changeStyle} />}
               </>
             )}
           >
             <div className="relative aspect-[4/3] w-full overflow-hidden">
-              <StylePreviewFrame appearance={appearance} view="courses/b2" />
+              <StylePreviewFrame appearance={appearance} />
             </div>
           </FeatureRow>
           <FeatureRow
