@@ -1,3 +1,4 @@
+import type { PreviewStyle } from './PreviewStyle';
 import React, { useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CursorArrowRaysIcon } from '@heroicons/react/24/outline';
@@ -5,6 +6,7 @@ import clsx from 'clsx';
 
 interface DemoPreviewProps {
   inline?: boolean;
+  appearance?: PreviewStyle;
   path?: `/demo/${string}`;
   label?: string;
 }
@@ -15,7 +17,7 @@ const fadePreview = ({ currentTarget }: React.SyntheticEvent<HTMLIFrameElement>)
   }
 };
 
-const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, path = '/demo/dashboard', label }) => {
+const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, appearance, path = '/demo/dashboard', label }) => {
   const navigate = useNavigate();
   const cardRef = useRef<HTMLDivElement>(null);
   const animationRef = useRef<Animation | null>(null);
@@ -70,6 +72,8 @@ const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, path = '/demo/dashboa
       <div className="h-[440px] sm:h-[500px] lg:h-[590px]">
         <div ref={cardRef} className="group relative h-full w-full overflow-hidden rounded-2xl border border-black/[0.06] bg-[#f5f5f2] shadow-xl dark:border-white/[0.08] dark:bg-surface-900 sm:rounded-3xl">
           <iframe
+            data-preview-color={appearance?.color}
+            data-preview-mode={appearance?.mode}
             src={`${path}?preview=1${inline ? '&view=content' : ''}`}
             onLoad={inline ? fadePreview : undefined}
             title={label ? `Lanis-Demo – ${label}` : 'Lanis-Demo'}
@@ -94,13 +98,11 @@ const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, path = '/demo/dashboa
           <Link
             to={path}
             onClick={openDemo}
-            aria-label={label ? `${label} in der Demo öffnen` : 'Lanis-Demo öffnen'}
-            className="absolute inset-0 rounded-[inherit] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-primary-600"
+            aria-label={label ? `${label} in der Demo mit Beispieldaten öffnen` : undefined}
+            className="btn btn-secondary absolute bottom-4 left-1/2 min-h-11 -translate-x-1/2 gap-2 whitespace-nowrap rounded-full shadow-md transition-opacity group-data-[expanding]:opacity-0"
           >
-            <span className="absolute bottom-4 left-1/2 inline-flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-primary-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_4px_16px_rgb(var(--color-primary-500)/0.35)] transition-opacity group-data-[expanding]:opacity-0">
-              <CursorArrowRaysIcon className="h-4 w-4" />
-              Demo öffnen
-            </span>
+            <CursorArrowRaysIcon aria-hidden="true" className="h-4 w-4" />
+            Demo mit Beispieldaten
           </Link>
         </div>
       </div>

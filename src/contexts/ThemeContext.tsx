@@ -63,6 +63,21 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode; initialColor?:
     return storedTheme ?? normalizeThemeColor(initialColor) ?? '#f43f5e';
   });
 
+  useEffect(() => {
+    const frame = isEmbeddedDemo() ? window.frameElement : null;
+    if (!frame) return;
+    const syncPreview = () => {
+      const color = normalizeThemeColor(frame.getAttribute('data-preview-color'));
+      const mode = frame.getAttribute('data-preview-mode');
+      if (color) setThemeColorState(color);
+      if (mode === 'light' || mode === 'dark' || mode === 'oled') setThemeModeState(mode);
+    };
+    syncPreview();
+    const observer = new MutationObserver(syncPreview);
+    observer.observe(frame, { attributeFilter: ['data-preview-color', 'data-preview-mode'] });
+    return () => observer.disconnect();
+  }, []);
+
   const isOled = themeMode === 'oled';
   const isDark = themeMode === 'dark' || isOled || (themeMode === 'system' && systemDark);
 

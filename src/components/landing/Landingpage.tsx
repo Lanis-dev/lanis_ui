@@ -1,3 +1,5 @@
+import { useTheme } from '../../contexts/ThemeContext';
+import { PreviewStyleControls, StylePreviewFrame, type PreviewStyle } from './PreviewStyle';
 import DemoPreview from './DemoPreview';
 import LandingComparison from './LandingComparison';
 import LandingImage from './LandingImage';
@@ -203,9 +205,9 @@ const subscribeToPreviewLayout = (onChange: () => void) => {
 const hasDesktopPreview = () => window.matchMedia(desktopPreviewQuery).matches;
 
 const demoViews = [
-  { label: 'Übersicht', path: '/demo/dashboard' },
+  { label: 'Kursübersicht', path: '/demo/courses' },
+  { label: 'Kursdetails', path: '/demo/courses/b2' },
   { label: 'Stundenplan', path: '/demo/timetable' },
-  { label: 'Vertretungsplan', path: '/demo/vertretungsplan' },
 ] as const;
 
 const faqEntries = [
@@ -232,6 +234,15 @@ interface LandingpageProps {
 }
 
 const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
+  const { themeColor, isDark, isOled, setThemeMode, setThemeColor } = useTheme();
+  const changeStyle = ({ color, mode }: Partial<PreviewStyle>) => {
+    if (color) setThemeColor(color);
+    if (mode) setThemeMode(mode);
+  };
+  const appearance: PreviewStyle = {
+    color: themeColor,
+    mode: isOled ? 'oled' : isDark ? 'dark' : 'light',
+  };
   const desktopPreview = useSyncExternalStore(subscribeToPreviewLayout, hasDesktopPreview, () => false);
   const [demoView, setDemoView] = useState<(typeof demoViews)[number]>(demoViews[0]);
   const [schoolMap, setSchoolMap] = useState<SchoolMapState>({ status: 'loading' });
@@ -268,7 +279,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
             <AppIcon alt="" className="h-7 w-7 rounded-lg" />
             Lanis
           </Link>
-          <Link to="/login" className="btn btn-secondary min-h-11 md:min-h-0">Anmelden</Link>
+          <Link to="/login" className="btn btn-primary min-h-11 md:min-h-0">Anmelden</Link>
         </nav>
       )}
       <main>
@@ -285,7 +296,9 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
 
             {desktopPreview ? (
               <>
-                <DemoPreview inline path={demoView.path} label={demoView.label} />
+                <PreviewStyleControls appearance={appearance} onChange={changeStyle}>
+                  <DemoPreview inline path={demoView.path} label={demoView.label} appearance={appearance} />
+                </PreviewStyleControls>
                 <div role="group" aria-label="Demo-Modul wählen" className="mt-4 flex flex-wrap justify-center gap-2">
                   {demoViews.map((view) => (
                     <button
@@ -300,7 +313,9 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
                   ))}
                 </div>
               </>
-            ) : <LandingComparison />}
+            ) : (
+              <LandingComparison />
+            )}
           </section>
         )}
 
@@ -339,10 +354,18 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
             <NotificationsMock />
           </FeatureRow>
           <FeatureRow
-            imagePath="/landing/themes.png"
             title="Dunkelmodus und Farben"
-            desc="Wähle zwischen hellem und dunklem Design und passe die Farben an."
-          />
+            desc={(
+              <>
+                {desktopPreview ? 'Wähle Hell, Dunkel oder OLED und probiere verschiedene Akzentfarben aus.' : 'In Lanis kannst du zwischen Hell, Dunkel und OLED wählen und deine Akzentfarbe anpassen.'}
+                {desktopPreview && <PreviewStyleControls appearance={appearance} onChange={changeStyle} />}
+              </>
+            )}
+          >
+            <div className="relative aspect-[4/3] w-full overflow-hidden">
+              <StylePreviewFrame appearance={appearance} />
+            </div>
+          </FeatureRow>
           <FeatureRow
             imagePath="/landing/navigation.png"
             title="Nachrichten, Kurse und Module finden"
