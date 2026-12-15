@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRightIcon, ArrowsRightLeftIcon } from '@heroicons/react/24/outline';
+import { ArrowsRightLeftIcon } from '@heroicons/react/24/outline';
 import { useTheme } from '../../contexts/ThemeContext';
 import './LandingComparison.css';
 
@@ -91,12 +91,6 @@ export default function LandingComparison() {
           }}
           className="landing-comparison-range pointer-events-none absolute inset-0 m-0 h-full w-full appearance-none touch-pan-y opacity-0"
         />
-      </div>
-      <div className="mt-4 flex justify-center">
-        <Link to={demoPath} className="btn btn-primary min-h-11 gap-2">
-          Demo öffnen
-          <ArrowRightIcon aria-hidden="true" className="h-4 w-4" />
-        </Link>
       </div>
     </figure>
   );

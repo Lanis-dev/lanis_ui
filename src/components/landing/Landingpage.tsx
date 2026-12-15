@@ -1,3 +1,5 @@
+import { useTheme, type ThemeColor } from '../../contexts/ThemeContext';
+import { THEME_COLOR_HEX } from '../../utils/themeAssets';
 import DemoPreview from './DemoPreview';
 import LandingComparison from './LandingComparison';
 import LandingImage from './LandingImage';
@@ -10,6 +12,10 @@ import type { HomepageUserMapResponse } from '../../types';
 import UptimePreview from '../status/UptimePreview';
 import { hasSchoolCoordinates } from './schoolMapCoordinates';
 import {
+  ArrowRightIcon,
+  CheckIcon,
+  MoonIcon,
+  SunIcon,
   BookOpenIcon,
   ChatBubbleLeftRightIcon,
   ArrowPathIcon,
@@ -194,6 +200,12 @@ const SchoolMapPanel: React.FC<{ state: SchoolMapState }> = ({ state }) => {
   );
 };
 
+const previewColors = [
+  ['Rubin', THEME_COLOR_HEX.ruby], ['Bernstein', THEME_COLOR_HEX.amber],
+  ['Smaragd', THEME_COLOR_HEX.emerald], ['Cyan', THEME_COLOR_HEX.cyan],
+  ['Saphir', THEME_COLOR_HEX.sapphire], ['Amethyst', THEME_COLOR_HEX.amethyst],
+] as const;
+
 const desktopPreviewQuery = '(min-width: 768px) and (any-pointer: fine), (min-width: 768px) and (any-pointer: none)';
 const subscribeToPreviewLayout = (onChange: () => void) => {
   const media = window.matchMedia(desktopPreviewQuery);
@@ -232,6 +244,9 @@ interface LandingpageProps {
 }
 
 const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
+  const { themeColor, isDark, isOled } = useTheme();
+  const [previewStyle, setPreviewStyle] = useState<{ color: ThemeColor; mode: string } | null>(null);
+  const appearance = previewStyle ?? { color: themeColor, mode: isOled ? 'oled' : isDark ? 'dark' : 'light' };
   const desktopPreview = useSyncExternalStore(subscribeToPreviewLayout, hasDesktopPreview, () => false);
   const [demoView, setDemoView] = useState<(typeof demoViews)[number]>(demoViews[0]);
   const [schoolMap, setSchoolMap] = useState<SchoolMapState>({ status: 'loading' });
@@ -283,24 +298,60 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
               </p>
             </div>
 
-            {desktopPreview ? (
-              <>
-                <DemoPreview inline path={demoView.path} label={demoView.label} />
-                <div role="group" aria-label="Demo-Modul wählen" className="mt-4 flex flex-wrap justify-center gap-2">
-                  {demoViews.map((view) => (
-                    <button
-                      key={view.path}
-                      type="button"
-                      aria-pressed={demoView.path === view.path}
-                      className={`btn ${demoView.path === view.path ? 'btn-primary' : 'btn-secondary'}`}
-                      onClick={() => setDemoView(view)}
-                    >
-                      {view.label}
-                    </button>
-                  ))}
-                </div>
-              </>
+            {desktopPreview || previewStyle ? (
+              <DemoPreview inline compact={!desktopPreview} appearance={appearance}
+                path={desktopPreview ? demoView.path : undefined} label={desktopPreview ? demoView.label : undefined} />
             ) : <LandingComparison />}
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+              <span className="text-sm font-semibold">Design ausprobieren</span>
+              <div role="group" aria-label="Helligkeit" className="flex rounded-full bg-surface-100 p-1 dark:bg-surface-800">
+                {([['light', 'Hell', SunIcon], ['dark', 'Dunkel', MoonIcon]] as const).map(([mode, label, Icon]) => (
+                  <button key={mode} type="button" aria-pressed={(appearance.mode === 'light') === (mode === 'light')}
+                    onClick={() => setPreviewStyle({ ...appearance, mode })}
+                    className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium aria-pressed:bg-white aria-pressed:shadow-sm dark:aria-pressed:bg-surface-700">
+                    <Icon className="h-4 w-4" aria-hidden="true" />{label}
+                  </button>
+                ))}
+              </div>
+              <div role="group" aria-label="Akzentfarbe" className="flex">
+                {previewColors.map(([name, color]) => (
+                  <button key={color} type="button" aria-label={name} title={name} aria-pressed={appearance.color === color}
+                    onClick={() => setPreviewStyle({ ...appearance, color })}
+                    className="grid h-11 w-10 place-items-center rounded-full">
+                    <span style={{ backgroundColor: color }} className={`grid h-7 w-7 place-items-center rounded-full ${appearance.color === color ? 'outline outline-2 outline-offset-2' : ''}`}>
+                      {appearance.color === color && <CheckIcon aria-hidden="true" strokeWidth={3} className="h-4 w-4 text-white drop-shadow" />}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            {desktopPreview ? (
+              <div role="group" aria-label="Demo-Modul wählen" className="mt-4 flex flex-wrap justify-center gap-2">
+                {demoViews.map((view) => (
+                  <button
+                    key={view.path}
+                    type="button"
+                    aria-pressed={demoView.path === view.path}
+                    className={`btn ${demoView.path === view.path ? 'btn-primary' : 'btn-secondary'}`}
+                    onClick={() => setDemoView(view)}
+                  >
+                    {view.label}
+                  </button>
+                ))}
+              </div>
+            ) : !previewStyle ? (
+              <div className="mt-4 flex justify-center">
+                <Link to="/demo/dashboard" className="btn btn-primary min-h-11 gap-2">
+                  Demo öffnen
+                  <ArrowRightIcon aria-hidden="true" className="h-4 w-4" />
+                </Link>
+              </div>
+            ) : (
+              <button type="button" className="btn btn-secondary mx-auto mt-3 flex w-fit" onClick={() => setPreviewStyle(null)}>
+                Zurück zum Vergleich
+              </button>
+            )}
           </section>
         )}
 
