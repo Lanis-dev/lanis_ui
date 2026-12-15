@@ -1,3 +1,4 @@
+import type { PreviewStyle } from './PreviewStyle';
 import React, { useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CursorArrowRaysIcon } from '@heroicons/react/24/outline';
@@ -5,8 +6,7 @@ import clsx from 'clsx';
 
 interface DemoPreviewProps {
   inline?: boolean;
-  appearance?: { color: string; mode: string };
-  compact?: boolean;
+  appearance?: PreviewStyle;
   path?: `/demo/${string}`;
   label?: string;
 }
@@ -17,7 +17,7 @@ const fadePreview = ({ currentTarget }: React.SyntheticEvent<HTMLIFrameElement>)
   }
 };
 
-const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, appearance, compact, path = '/demo/dashboard', label }) => {
+const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, appearance, path = '/demo/dashboard', label }) => {
   const navigate = useNavigate();
   const cardRef = useRef<HTMLDivElement>(null);
   const animationRef = useRef<Animation | null>(null);
@@ -69,7 +69,7 @@ const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, appearance, compact, 
           </p>
         </div>
       )}
-      <div className={compact ? 'mt-7 aspect-[8/5]' : 'h-[440px] sm:h-[500px] lg:h-[590px]'}>
+      <div className="h-[440px] sm:h-[500px] lg:h-[590px]">
         <div ref={cardRef} className="group relative h-full w-full overflow-hidden rounded-2xl border border-black/[0.06] bg-[#f5f5f2] shadow-xl dark:border-white/[0.08] dark:bg-surface-900 sm:rounded-3xl">
           <iframe
             data-preview-color={appearance?.color}
@@ -89,7 +89,7 @@ const DemoPreview: React.FC<DemoPreviewProps> = ({ inline, appearance, compact, 
             className={clsx(
               'pointer-events-none w-full border-0 bg-white dark:bg-surface-950',
               inline && [
-                'origin-top-left', compact ? '[--demo-preview-scale:0.68]' : '[--demo-preview-scale:0.85]',
+                'origin-top-left [--demo-preview-scale:0.85]',
                 'group-data-[expanding]:[--demo-preview-scale:1]',
                 'motion-safe:transition-[width,height,transform] motion-safe:duration-[420ms] motion-safe:ease-[cubic-bezier(0.2,0.75,0.25,1)]',
               ],
