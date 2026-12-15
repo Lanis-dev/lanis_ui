@@ -365,7 +365,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
             )}
           >
             <div className="relative aspect-[4/3] w-full overflow-hidden">
-              <StylePreviewFrame appearance={appearance} view="courses" />
+              <StylePreviewFrame appearance={appearance} view="courses/b2" />
             </div>
           </FeatureRow>
           <FeatureRow
