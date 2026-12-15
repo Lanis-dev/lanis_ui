@@ -234,9 +234,14 @@ interface LandingpageProps {
 }
 
 const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
-  const { themeColor, isDark, isOled } = useTheme();
-  const [previewStyle, setPreviewStyle] = useState<PreviewStyle | null>(null);
-  const appearance: PreviewStyle = previewStyle ?? {
+  const { themeColor, isDark, isOled, setThemeMode, setThemeColor } = useTheme();
+  const [customized, setCustomized] = useState(false);
+  const changeStyle = ({ color, mode }: Partial<PreviewStyle>) => {
+    if (color) setThemeColor(color);
+    if (mode) setThemeMode(mode);
+    setCustomized(true);
+  };
+  const appearance: PreviewStyle = {
     color: themeColor,
     mode: isOled ? 'oled' : isDark ? 'dark' : 'light',
   };
@@ -293,7 +298,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
 
             {desktopPreview ? (
               <>
-                <PreviewStyleControls appearance={appearance} onChange={setPreviewStyle}>
+                <PreviewStyleControls appearance={appearance} onChange={changeStyle}>
                   <DemoPreview inline path={demoView.path} label={demoView.label} appearance={appearance} />
                 </PreviewStyleControls>
                 <div role="group" aria-label="Demo-Modul wählen" className="mt-4 flex flex-wrap justify-center gap-2">
@@ -311,7 +316,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
                 </div>
               </>
             ) : (
-              <LandingComparison appearance={appearance} onChange={setPreviewStyle} customized={!!previewStyle} />
+              <LandingComparison appearance={appearance} onChange={changeStyle} customized={customized || isOled || themeColor !== '#f43f5e'} />
             )}
           </section>
         )}
@@ -355,7 +360,7 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
             desc={(
               <>
                 Wähle Hell, Dunkel oder OLED und probiere verschiedene Akzentfarben aus.
-                <PreviewStyleControls appearance={appearance} onChange={setPreviewStyle} />
+                <PreviewStyleControls appearance={appearance} onChange={changeStyle} />
               </>
             )}
           >

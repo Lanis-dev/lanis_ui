@@ -4,7 +4,7 @@ The source of truth for these styles is `src/index.css` (`@layer components`).
 Use the shared classes rather than copying their Tailwind utilities into each module.
 This guide covers authenticated modules, including their demo and loading views.
 Landing pages, authentication and legal content have their own composition.
-The desktop homepage demo uses the module layout without app navigation. Its module controls sit below the preview. Narrow or touch-first screens use a comparison slider with prerendered dashboard images and a link that opens the live demo. Choosing a style reveals the live LANIS dashboard inside the slider. Mode controls sit to the left of the preview and accent colors to the right. The feature section repeats these controls horizontally with a live timetable. Both previews share temporary settings without changing account preferences.
+The desktop homepage demo uses the module layout without app navigation. Its module controls sit below the preview. Narrow or touch-first screens use a comparison slider with prerendered dashboard images and a link that opens the live demo. Choosing a style reveals the live LANIS dashboard inside the slider. Mode controls sit to the left of the preview and accent colors to the right. The feature section repeats these controls horizontally with a live timetable. Both sets of controls update the site theme and save the selection in this browser. Comparison captions align with the image edges inside the controls.
 
 ## Layout
 

@@ -4,7 +4,7 @@ import type { ThemeColor, ThemeMode } from '../../types';
 import { THEME_COLOR_HEX } from '../../utils/themeAssets';
 
 export type PreviewStyle = { color: ThemeColor; mode: Exclude<ThemeMode, 'system'> };
-export type PreviewControls = { appearance: PreviewStyle; onChange: (style: PreviewStyle) => void };
+export type PreviewControls = { appearance: PreviewStyle; onChange: (style: Partial<PreviewStyle>) => void };
 
 const colors = [
   ['Rubin', THEME_COLOR_HEX.ruby], ['Bernstein', THEME_COLOR_HEX.amber],
@@ -31,7 +31,7 @@ export function PreviewStyleControls({ appearance, onChange, children }: Preview
       <div role="group" aria-label="Anzeigemodus" className={group}>
         {modes.map(([mode, label, Icon]) => (
           <button type="button" key={mode} title={label} aria-label={label} aria-pressed={appearance.mode === mode}
-            onClick={() => onChange({ ...appearance, mode })}
+            onClick={() => onChange({ mode })}
             className={`${button} text-surface-500 hover:text-surface-900 aria-pressed:bg-surface-200 aria-pressed:text-surface-900 dark:text-surface-400 dark:hover:text-white dark:aria-pressed:bg-surface-700 dark:aria-pressed:text-white ${vertical ? 'h-10 w-9 sm:h-11 sm:w-11' : 'h-10 w-11'}`}>
             {Icon ? <Icon aria-hidden="true" className="h-5 w-5" /> : <span className="text-[10px] font-bold">OLED</span>}
           </button>
@@ -41,7 +41,7 @@ export function PreviewStyleControls({ appearance, onChange, children }: Preview
       <div role="group" aria-label="Akzentfarbe" className={group}>
         {colors.map(([name, color]) => (
           <button type="button" key={name} title={name} aria-label={name} aria-pressed={appearance.color === color}
-            onClick={() => onChange({ ...appearance, color })}
+            onClick={() => onChange({ color })}
             className={`${button} ${vertical ? 'h-9 w-9 sm:h-11 sm:w-11' : 'h-10 w-9'}`}>
             <span style={{ backgroundColor: color }} className="grid h-5 w-5 place-items-center rounded-full sm:h-6 sm:w-6">
               {appearance.color === color && <CheckIcon aria-hidden="true" strokeWidth={3} className="h-4 w-4 text-white drop-shadow" />}
