@@ -3,7 +3,6 @@ import { join } from 'node:path';
 
 const HOUR = 3600000;
 const MONTH = 30 * 24 * HOUR;
-const DIRECTORY_TTL = MONTH;
 const PROFILE_TTL = MONTH;
 const ERROR_TTL = HOUR;
 const MAX_STALE = MONTH + 7 * 24 * HOUR;
@@ -45,14 +44,12 @@ export async function loadSchools({ cacheDir, apiBase, parseDirectory, parseProf
   let schools;
   try { schools = parseDirectory({ success: true, schools: cache.schools }); } catch { /* Cache miss. */ }
   let directoryFetchedAt = cache.directoryFetchedAt;
-  if (!schools || age(directoryFetchedAt) >= DIRECTORY_TTL) {
-    try {
-      schools = parseDirectory(await getJson(`${apiBase}/schools`, deadline));
-      directoryFetchedAt = now;
-    } catch (error) {
-      if (!schools || age(directoryFetchedAt) > MAX_STALE) throw error;
-      console.warn(`Using cached school directory: ${error.message}`);
-    }
+  try {
+    schools = parseDirectory(await getJson(`${apiBase}/schools`, deadline));
+    directoryFetchedAt = now;
+  } catch (error) {
+    if (!schools || age(directoryFetchedAt) > MAX_STALE) throw error;
+    console.warn(`Using cached school directory: ${error.message}`);
   }
 
   const previous = cache.profiles && typeof cache.profiles === 'object' ? cache.profiles : {};

@@ -13,11 +13,17 @@ const origin = 'https://lanis.arg-server.de';
 const hash = (value) => createHash('sha256').update(value).digest('hex');
 const serialize = (value) => JSON.stringify(value).replace(/</g, '\\u003c');
 
-async function prerender() {
-  if (process.env.SKIP_PRERENDER === '1') {
-    console.log('SKIP_PRERENDER=1, skipping prerender step.');
-    return;
+async function writeSitemap(slugs, entries = []) {
+  const modified = new Map(entries.map(({ school, changedAt }) => [school.school_id, changedAt]));
+  const sitemap = [`<url><loc>${origin}/</loc></url>`, `<url><loc>${origin}/status</loc></url>`, `<url><loc>${origin}/schulen</loc></url>`];
+  for (const [id, slug] of slugs) {
+    const lastmod = modified.has(id) ? `<lastmod>${new Date(modified.get(id)).toISOString()}</lastmod>` : '';
+    sitemap.push(`<url><loc>${origin}/schule/${slug}</loc>${lastmod}</url>`);
   }
+  await writeFile(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemap.join('\n')}\n</urlset>\n`);
+}
+
+async function prerender() {
   // Vite loads the real TSX components without an HTTP listener or browser.
   const vite = await createServer({
     root, mode: 'production', appType: 'custom',
@@ -25,6 +31,13 @@ async function prerender() {
   });
   try {
     const { routes, render, schoolPath, schoolSlugs, DEFAULT_API_BASE_URL: apiBase, ...validators } = await vite.ssrLoadModule('/src/entry-prerender.tsx');
+    if (process.env.SKIP_PRERENDER === '1') {
+      const response = await fetch(`${apiBase}/schools`, { signal: AbortSignal.timeout(20000) });
+      if (!response.ok) throw new Error(`School directory returned HTTP ${response.status}`);
+      const schools = validators.parseDirectory(await response.json());
+      await writeSitemap(schoolSlugs(schools));
+      return;
+    }
     const template = await readFile(join(dist, 'index.html'), 'utf8');
     if (!template.includes('<div id="root"></div>')) throw new Error('Expected an empty React root; run after Vite.');
     const shell = template
@@ -67,7 +80,6 @@ async function prerender() {
     await writeFile(join(cacheDir, 'renderer'), fingerprint);
     let rendered = 0, reused = 0;
     const slugs = schoolSlugs(schools);
-    const sitemap = [`<url><loc>${origin}/</loc></url>`, `<url><loc>${origin}/status</loc></url>`, `<url><loc>${origin}/schulen</loc></url>`];
     // Sequential rendering keeps peak memory bounded to one school's markup.
     for (const entry of entries) {
       const { school } = entry;
@@ -92,9 +104,8 @@ async function prerender() {
       await writePage(route, result, bootstrap);
       const numericPath = schoolPath(school.school_id);
       await writePage({ path: numericPath, file: `${numericPath.slice(1)}.html` }, result, bootstrap);
-      sitemap.push(`<url><loc>${origin}${route.path}</loc><lastmod>${new Date(entry.changedAt).toISOString()}</lastmod></url>`);
     }
-    await writeFile(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemap.join('\n')}\n</urlset>\n`);
+    await writeSitemap(slugs, entries);
     console.log(`Prerendered ${schools.length} school pages: ${rendered} rendered, ${reused} markup cache hits; sitemap written.`);
   } finally { await vite.close(); }
 }

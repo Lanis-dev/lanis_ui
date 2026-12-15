@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
-import { THEME_COLOR_KEY, useTheme } from '../../contexts/ThemeContext';
+import { useTheme } from '../../contexts/ThemeContext';
 import { DEFAULT_API_BASE_URL } from '../../utils/backendConfig';
 import { normalizeThemeColor, getThemeIconUrl } from '../../utils/themeAssets';
 import type { ThemeColor } from '../../types';
@@ -32,7 +32,6 @@ const SchoolBrand: React.FC<{ school: SchoolProfile }> = ({ school }) => (
   </div>
 );
 
-// First-time visitors use the nearest Lanis theme to the school colour. Saved preferences take precedence.
 // Shared school hero and login card; the rest of the page uses the Lanis homepage.
 const Hero: React.FC<{ school: SchoolProfile }> = ({ school }) => {
   const c = school.assets.campus;
@@ -118,8 +117,8 @@ const SchoolPage: React.FC = () => {
   }, [schoolId, revision]);
 
   useEffect(() => {
-    if (school && !localStorage.getItem(THEME_COLOR_KEY)) setThemeColor(themeForColor(school.palette.primary));
-  }, [school, setThemeColor]);
+    if (school && !isAuthenticated) setThemeColor(themeForColor(school.palette.primary));
+  }, [school, isAuthenticated, setThemeColor]);
 
   if (isAuthenticated) return <Navigate to="/dashboard" replace />;
   if (data) return <SchoolLandingPage key={data.school.school_id} {...data} />;

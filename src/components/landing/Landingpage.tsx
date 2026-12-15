@@ -350,32 +350,20 @@ const Landingpage: React.FC<LandingpageProps> = ({ hero, seo }) => {
           />
         </section>
 
-        {hero ? (
-          <section className="mx-auto max-w-6xl px-6 pb-20">
-            <div className="rounded-3xl border border-surface-200 bg-surface-50 p-7 dark:border-surface-800 dark:bg-surface-900 sm:p-12">
-              <h2 className="mb-3 text-2xl font-bold tracking-tight md:text-3xl">Wie melde ich mich bei Lanis an?</h2>
-              <p className="mb-6 max-w-2xl leading-relaxed text-surface-600 dark:text-surface-400">
-                Lanis ist eine inoffizielle App für das Schulportal Hessen. Wähle deine Schule aus und melde dich mit deinen bestehenden Schulportal-Zugangsdaten an.
-              </p>
-              <Link to="/schulen" className="btn btn-secondary">Schule in Hessen finden</Link>
-            </div>
-          </section>
-        ) : (
-          <section aria-labelledby="landing-faq" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 sm:pb-16 md:pb-24">
-            <h2 id="landing-faq" className="mb-6 text-2xl font-bold tracking-tight md:text-3xl">Häufige Fragen</h2>
-            <div className="divide-y divide-surface-200 dark:divide-surface-800">
-              {faqEntries.map(({ question, answer }) => (
-                <details key={question} className="group">
-                  <summary className="flex list-none cursor-pointer items-center justify-between gap-4 py-4 font-medium focus-visible:outline focus-visible:outline-primary-600 [&::-webkit-details-marker]:hidden">
-                    {question}
-                    <ChevronDownIcon aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180 motion-safe:transition-transform" />
-                  </summary>
-                  <p className="pb-4 pr-8 leading-relaxed text-surface-600 dark:text-surface-400 motion-safe:group-open:animate-fade-in">{answer}</p>
-                </details>
-              ))}
-            </div>
-          </section>
-        )}
+        <section aria-labelledby="landing-faq" className="mx-auto max-w-6xl px-4 pb-12 sm:px-6 sm:pb-16 md:pb-24">
+          <h2 id="landing-faq" className="mb-6 text-2xl font-bold tracking-tight md:text-3xl">Häufige Fragen</h2>
+          <div className="divide-y divide-surface-200 dark:divide-surface-800">
+            {faqEntries.map(({ question, answer }) => (
+              <details key={question} className="group">
+                <summary className="flex list-none cursor-pointer items-center justify-between gap-4 py-4 font-medium focus-visible:outline focus-visible:outline-primary-600 [&::-webkit-details-marker]:hidden">
+                  {question}
+                  <ChevronDownIcon aria-hidden="true" className="h-4 w-4 shrink-0 group-open:rotate-180 motion-safe:transition-transform" />
+                </summary>
+                <p className="pb-4 pr-8 leading-relaxed text-surface-600 dark:text-surface-400 motion-safe:group-open:animate-fade-in">{answer}</p>
+              </details>
+            ))}
+          </div>
+        </section>
       </main>
 
       <footer className="mx-auto max-w-6xl px-4 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6">

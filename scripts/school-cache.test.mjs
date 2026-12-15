@@ -52,6 +52,9 @@ test('school name and ID routes load the same profile and advertise working imag
 
     const { body, head } = render(`/schule/${slug}`, { schoolPage });
     assert.ok(body.includes(schoolPage.school.assets.campus.lg));
+    const faq = render('/').body.match(/<section aria-labelledby="landing-faq".*?<\/section>/s);
+    assert.ok(faq && body.includes(faq[0]));
+    assert.doesNotMatch(body, /Wie melde ich mich bei Lanis an|Schule in Hessen finden/);
     assert.ok(head.includes(`href="https://lanis.arg-server.de/schule/${slug}"`));
   } finally {
     globalThis.fetch = originalFetch;
@@ -84,10 +87,11 @@ test('school data survives 29 days, refreshes at 30 days and survives a refresh 
     };
     await seed(29);
     await loadSchools(options);
-    assert.deepEqual(requests, []);
+    assert.deepEqual(requests, [`${apiBase}/schools`]);
+    requests = [];
     await seed(1, 1);
     await loadSchools(options);
-    assert.deepEqual(requests, [`${apiBase}/schools/1/data`]);
+    assert.deepEqual(requests, [`${apiBase}/schools`, `${apiBase}/schools/1/data`]);
     requests = [];
     await seed(30);
     await loadSchools(options);
