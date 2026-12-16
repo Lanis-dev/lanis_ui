@@ -21,10 +21,22 @@ const puppeteer = require('puppeteer-core');
       await page.click(toggle);
       await page.waitForSelector(toggle + '[aria-checked="true"]');
       const section = 'section:has(' + toggle + ')';
-      await page.$$eval(section + ' summary', items => items.forEach(item => item.click()));
-      await page.click(section + ' button[aria-pressed]');
-      await page.waitForSelector(section + ' button[aria-pressed="false"]');
-      assert.equal(await page.$eval(section, el => el.scrollWidth <= el.clientWidth), true);
+      const rows = await page.$$(section + ' button[aria-haspopup="dialog"]');
+      assert.equal(rows.length, 2);
+      for (const [index, row] of rows.entries()) {
+        await row.click();
+        await page.waitForSelector('dialog[open]');
+        await page.evaluate(() => Promise.all(document.querySelector('dialog[open]').getAnimations().map(a => a.finished)));
+        if (index === 0) {
+          await page.click('dialog[open] button[aria-pressed]');
+          await page.waitForSelector('dialog[open] button[aria-pressed="false"]');
+        } else {
+          await page.click('dialog[open] button[role="switch"]');
+        }
+        assert.equal(await page.$eval('dialog[open]', el => el.scrollWidth <= el.clientWidth), true);
+        await page.evaluate(() => window.dispatchEvent(new Event('lanis:back', { cancelable: true })));
+        await page.waitForSelector('dialog[open]', { hidden: true });
+      }
       await page.close();
       console.log('School Mode preview passed at', width);
     }
