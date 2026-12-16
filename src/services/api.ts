@@ -1496,7 +1496,7 @@ export const feedbackAPI = {
     const response = await apiClient.get<{ due: boolean }>("/feedback/experience", { headers: { "X-Session-Token": token } });
     return response.data.due;
   },
-  async submitSurvey(token: string, answers: { design: number; speed: number; usability: number; ranking: string[]; comment: string; interests: string[] }) {
+  async submitSurvey(token: string, answers: { design: number; speed: number; usability: number; clarity: number; reliability: number; satisfaction: number; ranking: string[]; comment: string; issues: string[] }) {
     const response = await apiClient.post<{ success: boolean }>("/feedback/experience", answers, { headers: { "X-Session-Token": token } });
     return response.data.success;
   },
