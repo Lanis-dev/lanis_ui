@@ -27,6 +27,8 @@ export type WidgetKind = 'today' | 'changes';
 export interface NativeSession { [key: string]: string }
 
 interface LanisNativePlugin {
+  schoolMode(options?: { config: SchoolConfig }): Promise<SchoolStatus>;
+  openSchoolSettings(options: { screen: "access" | "exact" | "modes" }): Promise<void>;
   setLessonProgress(options: { enabled: boolean; breaks: boolean; beforeEndMinutes?: number }): Promise<DeviceStatus>;
   openGlyphSettings(): Promise<void>;
   openProgressSettings(): Promise<void>;
@@ -46,3 +48,32 @@ interface LanisNativePlugin {
   openNotificationSettings(): Promise<void>;
 }
 export const LanisNative = registerPlugin<LanisNativePlugin>('LanisNative');
+
+export interface SchoolConfig {
+  skipDate?: string;
+  enabled: boolean;
+  days: number;
+  before: number;
+  after: number;
+  gap: number;
+  calls: number;
+  messages: number;
+  repeat: boolean;
+  alarms: boolean;
+  media: boolean;
+  events: boolean;
+  reminders: boolean;
+  popups: boolean;
+  ambient: boolean;
+}
+export interface SchoolStatus {
+  today?: string;
+  unsupported?: boolean;
+  config: Partial<SchoolConfig>;
+  access: boolean;
+  exact: boolean;
+  missing?: boolean;
+  disabled?: boolean;
+  scheduled?: boolean;
+  boundary?: number;
+}

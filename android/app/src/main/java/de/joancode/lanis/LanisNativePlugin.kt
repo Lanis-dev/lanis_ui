@@ -143,6 +143,21 @@ class LanisNativePlugin : Plugin() {
             call.resolve()
         }
     }
+    @PluginMethod fun schoolMode(call: PluginCall) = task(call) {
+        if (Build.VERSION.SDK_INT < 29) return@task call.resolve(JSObject().put("unsupported", true))
+        call.resolve(SchoolMode.reconcile(context, call.getObject("config")))
+    }
+
+    @PluginMethod fun openSchoolSettings(call: PluginCall) = task(call) {
+        val intent = when (call.getString("screen")) {
+            "exact" -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${context.packageName}"))
+            "modes" -> Intent(Settings.ACTION_SOUND_SETTINGS)
+            else -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+        }
+        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        call.resolve()
+    }
+
     @PluginMethod fun setLessonProgress(call: PluginCall) = task(call) {
         if (!LessonProgress.supported()) return@task call.reject("Dieses Gerät unterstützt Live-Updates nicht.")
         synchronized(NativeStore.lock) {
