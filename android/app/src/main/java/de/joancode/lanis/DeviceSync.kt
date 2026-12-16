@@ -243,6 +243,7 @@ object DeviceSync {
         WorkManager.getInstance(context).enqueueUniqueWork(name, ExistingWorkPolicy.KEEP, request)
     }
     fun cancel(context: Context) {
+        runCatching { SchoolMode.stop(context) }
         LessonProgress.stop(context)
         val workManager = WorkManager.getInstance(context)
         workManager.cancelUniqueWork(PERIODIC)

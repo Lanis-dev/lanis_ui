@@ -24,6 +24,7 @@ object Widgets {
     private val providers = listOf(NextLessonWidget::class.java, TodayWidget::class.java, ChangesWidget::class.java)
     fun updateAll(context: Context) {
         try {
+            SchoolMode.refresh(context)
             LessonProgress.update(context)
         } finally {
             renderAll(context)
