@@ -23,6 +23,7 @@ const puppeteer = require('puppeteer-core');
       const section = 'section:has(' + toggle + ')';
       const rows = await page.$$(section + ' button[aria-haspopup="dialog"]');
       assert.equal(rows.length, 2);
+      assert.equal(await rows[1].evaluate(row => getComputedStyle(row).borderTopWidth), "0px");
       for (const [index, row] of rows.entries()) {
         await row.click();
         await page.waitForSelector('dialog[open]');

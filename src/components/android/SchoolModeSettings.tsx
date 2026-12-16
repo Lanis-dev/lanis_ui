@@ -116,7 +116,7 @@ export default function SchoolModeSettings({ preview }: { preview: boolean }) {
       {!status.exact && <div className="space-y-2"><p>Android kann den Wechsel verzögern. Für pünktliche Wechsel erlaube „Wecker &amp; Erinnerungen“.</p>
         {settings('exact', 'Genaue Zeiten erlauben')}</div>}
     </>}
-    <div className="-mx-2 divide-y divide-surface-200 dark:divide-surface-700">
+    <div className="-mx-2">
       {rows.map(({ id, title, summary, Icon }) => (
         <button type="button" key={id} aria-haspopup="dialog" onClick={() => setPanel(id)}
           className="flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left transition-colors hover:bg-surface-100 active:bg-surface-200 dark:hover:bg-surface-800 dark:active:bg-surface-700">
