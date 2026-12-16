@@ -104,6 +104,8 @@ object SchoolMode {
                 if (change != null && existing.zenPolicy != policy(config)) {
                     existing.zenPolicy = policy(config)
                     check(manager.updateAutomaticZenRule(checkNotNull(oldId), existing))
+                    // Android 10–14 clears the condition when updating a rule.
+                    prefs.edit().remove("active").apply()
                 }
                 result.put("disabled", !existing.isEnabled)
                 checkNotNull(oldId)
