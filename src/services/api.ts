@@ -1492,6 +1492,14 @@ export const cacheStatusAPI = {
 export type FeedbackCategory = 'feature' | 'bug' | 'general';
 
 export const feedbackAPI = {
+  async surveyDue(token: string) {
+    const response = await apiClient.get<{ due: boolean }>("/feedback/experience", { headers: { "X-Session-Token": token } });
+    return response.data.due;
+  },
+  async submitSurvey(token: string, answers: { design: number; speed: number; usability: number; ranking: string[]; comment: string; interests: string[] }) {
+    const response = await apiClient.post<{ success: boolean }>("/feedback/experience", answers, { headers: { "X-Session-Token": token } });
+    return response.data.success;
+  },
   async submit(
     token: string,
     payload: { category: FeedbackCategory; title: string; details: string; page: string; support_context?: { release: string; page: string; request_ids: string[] } },
