@@ -199,6 +199,7 @@ object DeviceSync {
                     NativeStore.write(context, JSONObject().put("syncError", "Bitte melde dich erneut an, um deine Daten zu aktualisieren."))
                     cancel(context)
                     context.getSystemService(android.app.NotificationManager::class.java).cancelAll()
+                    MessageConversations.clear(context)
                 } else if (current.optLong("lastUpdated") == initialTimestamp) {
                     current.put("syncError", "Aktualisierung nicht möglich. Gespeicherte Daten bleiben verfügbar; neuere Änderungen können fehlen.")
                     NativeStore.write(context, current)

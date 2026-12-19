@@ -89,6 +89,7 @@ class LanisNativePlugin : Plugin() {
             (activity as MainActivity).appLock.setEnabled(enabled) { success, error ->
                 if (success) {
                     if (enabled) context.getSystemService(android.app.NotificationManager::class.java).cancelAll()
+                    if (enabled) MessageConversations.clear(context)
                     task(call) {
                         Widgets.updateAll(context)
                         call.resolve(status())
@@ -135,6 +136,7 @@ class LanisNativePlugin : Plugin() {
             NativeStore.clear(context)
             java.io.File(context.cacheDir, "lanis-share").deleteRecursively()
             (context.getSystemService(NotificationManager::class.java)).cancelAll()
+            MessageConversations.clear(context)
             Widgets.updateAll(context)
             if (BuildConfig.PUSH_CONFIGURED) runCatching {
                 FirebaseMessaging.getInstance().isAutoInitEnabled = false
@@ -286,6 +288,7 @@ class LanisNativePlugin : Plugin() {
                 synchronized(NativeStore.lock) {
                     val state = NativeStore.read(context).put("notificationsEnabled", false)
                     NativeStore.write(context, state)
+                    MessageConversations.clear(context)
                 }
                 if (BuildConfig.PUSH_CONFIGURED) runCatching { FirebaseMessaging.getInstance().isAutoInitEnabled = false }
                 task(call, networkExecutor) {

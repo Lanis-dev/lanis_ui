@@ -43,8 +43,9 @@ class LanisMessagingService : FirebaseMessagingService() {
                     .setContentTitle(title).setContentText(body)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                     .setContentIntent(pending).setAutoCancel(true).setOnlyAlertOnce(false)
-                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setCategory(NotificationCompat.CATEGORY_EVENT).build()
-                try { manager.notify(tag, 1, notification) } catch (_: SecurityException) { /* Permission revoked since the check. */ }
+                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setCategory(NotificationCompat.CATEGORY_EVENT)
+                if (!appLocked) MessageConversations.attach(this, notification, intent, tag, data["sender"], body)
+                try { manager.notify(tag, 1, notification.build()) } catch (_: SecurityException) { /* Permission revoked since the check. */ }
             }
         }
         DeviceSync.enqueue(this)
