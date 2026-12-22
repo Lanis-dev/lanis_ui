@@ -230,7 +230,7 @@ class LanisNativePlugin : Plugin() {
             val owner = call.getString("owner")
             if (owner.isNullOrEmpty() || state.optJSONObject("session")?.optString("auth_refresh_token") != owner) return@task call.resolve()
             if (!WidgetAppearance.save(state, call.getObject("appearance"), call.getBoolean("showSubstitutions", true) ?: true,
-                    call.getObject("classColors") ?: JSObject())) return@task call.reject("Ungültige Darstellung.")
+                    call.getObject("classColors") ?: JSObject(), call.getBoolean("earlyDismissal", false) == true)) return@task call.reject("Ungültige Darstellung.")
             call.getArray("holidays")?.let { state.getJSONObject("widgetPreferences").put("holidays", it) }
             NativeStore.write(context, state)
             Widgets.updateAll(context)

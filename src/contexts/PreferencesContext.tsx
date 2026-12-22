@@ -28,7 +28,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
     notification_show_read: false,
     notification_limit: 20,
   },
-  timetable: { view_mode: 'rolling', layout_mode: 'cards', show_substitutions: true, show_homework: true, show_exams: true, class_colors: {} },
+  timetable: { view_mode: 'rolling', layout_mode: 'cards', show_substitutions: true, show_homework: true, show_exams: true, pre_break_dismissal: 'ask', class_colors: {} },
   homework: { hide_completed_in_overview: false },
   vertretungsplan: { class_override: '' },
   onboarding: { version: 0, status: 'not_started', last_step: 'welcome' },

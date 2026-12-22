@@ -95,7 +95,7 @@ object Widgets {
         val data = state.optJSONObject("timetable")
         val holidays = WidgetHoliday.read(preferences)
         fun holidayOn(day: LocalDate) = holidays.firstOrNull { day in it.start..it.end }
-        val lessons = WidgetModel.lessons(data, changes || preferences?.optBoolean("showSubstitutions", true) != false)
+        val lessons = WidgetModel.scheduledLessons(state, changes || preferences?.optBoolean("showSubstitutions", true) != false)
             .filter { holidayOn(it.date) == null }
         val date = if (changes) WidgetModel.changesDay(data, lessons, now) else WidgetModel.schoolDay(lessons, now)
         val holiday = holidayOn(today) ?: holidayOn(today.plusDays(1))?.takeIf { date != today }
@@ -282,7 +282,7 @@ class WidgetTickWorker(context: Context, params: WorkerParameters) : Worker(cont
             if (state.optJSONObject("session")?.optString("auth_refresh_token").isNullOrEmpty()) return
             val now = Instant.now()
             val midnight = now.atZone(WidgetModel.zone).toLocalDate().plusDays(1).atStartOfDay(WidgetModel.zone).toInstant()
-            val next = (WidgetModel.lessons(state.optJSONObject("timetable")).flatMap { listOfNotNull(it.startInstant(), it.endInstant()) } + midnight)
+            val next = (WidgetModel.scheduledLessons(state).flatMap { listOfNotNull(it.startInstant(), it.endInstant()) } + midnight)
                 .filter { it.isAfter(now) }.minOrNull() ?: midnight
             val request = OneTimeWorkRequestBuilder<WidgetTickWorker>().setInitialDelay(Duration.between(now, next).seconds + 2, TimeUnit.SECONDS).build()
             WorkManager.getInstance(context).enqueueUniqueWork("lanis-widget-tick", ExistingWorkPolicy.REPLACE, request)

@@ -109,13 +109,14 @@ export default function AndroidRuntime() {
       if (!disposed && owner) await LanisNative.setWidgetPreferences({
         owner,
         holidays: widgetHolidays(district),
+        earlyDismissal: preferences.timetable.pre_break_dismissal === 'third',
         appearance: preferences.appearance,
         showSubstitutions: preferences.timetable.show_substitutions,
         classColors: preferences.timetable.class_colors,
       });
     }).catch(() => setFailure('Widget-Einstellungen konnten nicht aktualisiert werden.'));
     return () => { disposed = true; };
-  }, [isAuthenticated, token, district, preferencesLoading, preferences.appearance, preferences.timetable.show_substitutions, preferences.timetable.class_colors]);
+  }, [isAuthenticated, token, district, preferencesLoading, preferences.appearance, preferences.timetable.pre_break_dismissal, preferences.timetable.show_substitutions, preferences.timetable.class_colors]);
 
   if (!isAndroid || !failure) return null;
   return <button type="button" role="status" className="native-toast" onClick={() => setFailure('')}>{failure}<span className="sr-only"> Schließen</span></button>;

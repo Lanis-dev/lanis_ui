@@ -53,7 +53,7 @@ object LessonProgress {
             }
             val manager = context.getSystemService(NotificationManager::class.java)
             val now = Instant.now()
-            val interval = current(WidgetModel.lessons(state.optJSONObject("timetable")), now, state.optBoolean("glyphBreaksEnabled"))
+            val interval = current(WidgetModel.scheduledLessons(state), now, state.optBoolean("glyphBreaksEnabled"))
             val minutes = state.optInt("glyphBeforeEndMinutes", 0).coerceIn(0, 60)
             val active = visibleWindow(interval, now, minutes)
             if (active == null || !manager.areNotificationsEnabled() || !manager.canPostPromotedNotifications()) manager.cancel(ID)
@@ -75,7 +75,7 @@ object LessonProgress {
                     .setTimeoutAfter(Duration.between(now, active.end).toMillis()).build()
                 manager.notify(ID, notification)
             }
-            val nextStart = WidgetModel.lessons(state.optJSONObject("timetable")).filter { !it.cancelled }
+            val nextStart = WidgetModel.scheduledLessons(state).filter { !it.cancelled }
                 .mapNotNull { it.startInstant() }.filter { it.isAfter(now) }.minOrNull()
             val upcomingWindow = interval?.let { maxOf(it.start, it.end.minusSeconds(minutes * 60L)) }?.takeIf { it.isAfter(now) }
             val nextWake = listOfNotNull(nextStart, upcomingWindow).minOrNull()

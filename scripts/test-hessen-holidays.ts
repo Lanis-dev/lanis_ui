@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hessenDate, hessenHoliday, holidayMessage, widgetHolidays } from '../src/utils/hessenHolidays';
+import { hessenDate, hessenHoliday, holidayMessage, preBreakDay, widgetHolidays } from '../src/utils/hessenHolidays';
 
 test('Berlin calendar date in winter and summer', () => {
   assert.equal(hessenDate(new Date('2026-12-22T23:00Z')), '2026-12-23');
@@ -58,4 +58,15 @@ test('dashboard keeps the correct scene from countdown through the break', () =>
   }
   assert.equal(holidayMessage('2027-05-17')?.scene, 'pause');
   assert.equal(holidayMessage('2027-05-07', '14')?.scene, 'pause');
+});
+
+test('only visible final school days before vacations trigger the question', () => {
+  assert.equal(preBreakDay(['2026-12-21']), undefined);
+  assert.equal(preBreakDay(['2026-12-22'])?.name, 'Weihnachtsferien');
+  assert.equal(preBreakDay(['2026-12-22'], '14'), undefined);
+  assert.equal(preBreakDay(['2026-12-18'], '14')?.date, '2026-12-18');
+  assert.equal(preBreakDay(['2027-05-05'], '1'), undefined);
+  assert.equal(preBreakDay(['2027-06-25'])?.name, 'Sommerferien');
+  assert.equal(preBreakDay(['2028-12-22'])?.name, 'Weihnachtsferien');
+  assert.equal(widgetHolidays('14', '2026-12-18').find(r => r.name === 'Weihnachtsferien')?.lastSchoolDay, '2026-12-18');
 });

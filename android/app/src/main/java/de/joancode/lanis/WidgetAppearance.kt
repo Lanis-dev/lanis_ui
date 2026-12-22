@@ -21,12 +21,14 @@ object WidgetAppearance {
         if (mode !in listOf("light", "dark", "system", "oled")) return null
         return JSONObject().put("theme_color", color).put("theme_mode", mode)
     }
-    fun save(state: JSONObject, value: JSONObject?, substitutions: Boolean, colors: JSONObject): Boolean {
+    fun save(state: JSONObject, value: JSONObject?, substitutions: Boolean, colors: JSONObject,
+             earlyDismissal: Boolean = state.optJSONObject("widgetPreferences")?.optBoolean("earlyDismissal") == true): Boolean {
         val saved = appearance(value)
         if (value != null && saved == null) return false
         val valid = JSONObject()
         for (key in colors.keys()) normalizeColor(colors.optString(key))?.let { if (key.length <= 512) valid.put(key, it) }
         val prefs = JSONObject().put("showSubstitutions", substitutions).put("classColors", valid)
+        prefs.put("earlyDismissal", earlyDismissal)
         (saved ?: state.optJSONObject("widgetPreferences")?.optJSONObject("appearance"))?.let { prefs.put("appearance", it) }
         state.optJSONObject("widgetPreferences")?.optJSONArray("holidays")?.let { prefs.put("holidays", it) }
         state.put("widgetPreferences", prefs)
@@ -37,7 +39,9 @@ object WidgetAppearance {
         val prefs = response.optJSONObject("preferences") ?: return false
         val saved = appearance(prefs.optJSONObject("appearance")) ?: return false
         val timetable = prefs.optJSONObject("timetable") ?: return false
-        return save(state, saved, timetable.optBoolean("show_substitutions", true), timetable.optJSONObject("class_colors") ?: JSONObject())
+        return save(state, saved, timetable.optBoolean("show_substitutions", true), timetable.optJSONObject("class_colors") ?: JSONObject(),
+            if (timetable.has("pre_break_dismissal")) timetable.optString("pre_break_dismissal") == "third"
+            else state.optJSONObject("widgetPreferences")?.optBoolean("earlyDismissal") == true)
     }
     // Same primary palette calculation as applyThemeColorPalette in src/utils/themeAssets.ts.
     fun primary(color: String, white: Double = 0.0, black: Double = 0.0): String = "#" +

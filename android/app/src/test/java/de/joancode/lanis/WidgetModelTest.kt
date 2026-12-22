@@ -10,6 +10,24 @@ class WidgetModelTest {
         "days":[{"date":"$date","lessons":[$lessons]}],
         "time_slots":[{"period":1,"start_time":"08:00","end_time":"08:45"},{"period":2,"start_time":"08:45","end_time":"09:30"}]
     }""")
+    @Test fun thirdPeriodDismissalAppliesToWidgetsAndSchoolModeOnlyWhenChosen() {
+        val data = plan("""{"subject":"Deutsch","period":"3–4","start_time":"09:40","end_time":"11:10"},
+            {"subject":"Mathe","period":5,"start_time":"11:30","end_time":"12:15"}""", "2026-12-22")
+        val prefs = JSONObject("""{"holidays":[{"name":"Weihnachtsferien","start":"2026-12-23",
+            "end":"2027-01-12","back":"2027-01-13","lastSchoolDay":"2026-12-22"}]}""")
+        val state = JSONObject().put("timetable", data).put("widgetPreferences", prefs)
+        assertEquals(2, WidgetModel.scheduledLessons(state).size)
+        prefs.put("earlyDismissal", true)
+        val shortened = WidgetModel.scheduledLessons(state).single()
+        assertEquals("3", shortened.period)
+        assertEquals("10:25", shortened.end)
+        data.getJSONArray("time_slots").put(JSONObject("""{"period":3,"end_time":"10:20"}"""))
+        val actual = WidgetModel.scheduledLessons(state)
+        assertEquals("2026-12-22T09:20:00Z", schoolWindows(actual, JSONObject()).single().end.toString())
+        data.getJSONArray("days").getJSONObject(0).put("date", "2026-12-21")
+        assertEquals(2, WidgetModel.scheduledLessons(state).size)
+    }
+
     @Test fun currentLessonStaysUntilItsEnd() {
         val lessons = WidgetModel.lessons(plan("""{"subject":"Mathe","period":1,"start_time":"08:00","end_time":"08:45"},{"subject":"Deutsch","period":2,"start_time":"08:45","end_time":"09:30"}"""))
         assertEquals("Mathe", WidgetModel.next(lessons, Instant.parse("2026-10-16T06:20:00Z"))?.subject)

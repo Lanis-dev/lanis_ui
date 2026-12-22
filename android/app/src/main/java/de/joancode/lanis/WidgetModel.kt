@@ -19,7 +19,21 @@ object WidgetModel {
         return (0 until sources.length()).any { sources.optJSONObject(it)?.optBoolean("error") == true }
     }
 
-    fun lessons(data: JSONObject?, showSubstitutions: Boolean = true): List<Lesson> {
+    fun scheduledLessons(state: JSONObject, showSubstitutions: Boolean = true): List<Lesson> {
+        val preferences = state.optJSONObject("widgetPreferences")
+        val earlyDates = if (preferences?.optBoolean("earlyDismissal") == true)
+            WidgetHoliday.read(preferences).mapNotNull { it.lastSchoolDay }.toSet() else emptySet()
+        return lessons(state.optJSONObject("timetable"), showSubstitutions, earlyDates)
+    }
+
+    private fun splitEnd(start: String, end: String, kept: Int, total: Int): String = runCatching {
+        val first = LocalTime.parse(start)
+        val minutes = Duration.between(first, LocalTime.parse(end)).toMinutes()
+        require(minutes > 0)
+        first.plusMinutes(minutes * kept / total).toString()
+    }.getOrDefault("")
+
+    fun lessons(data: JSONObject?, showSubstitutions: Boolean = true, earlyDates: Set<LocalDate> = emptySet()): List<Lesson> {
         val result = mutableListOf<Lesson>()
         val days = data?.optJSONArray("days") ?: return result
         val slots = data.optJSONArray("time_slots")
@@ -47,11 +61,22 @@ object WidgetModel {
                     }
                     return ""
                 }
-                result += Lesson(date, lesson.text("start_time").ifEmpty { slotTime(periods.firstOrNull(), "start_time") },
-                    lesson.text("end_time").ifEmpty { slotTime(periods.lastOrNull(), "end_time") },
+                val first = periods.firstOrNull()
+                val start = lesson.text("start_time").ifEmpty { slotTime(first, "start_time") }
+                var end = lesson.text("end_time").ifEmpty { slotTime(periods.lastOrNull(), "end_time") }
+                var label = period
+                if (date in earlyDates && first != null && first > 0) {
+                    if (first > 3) continue
+                    val last = periods.getOrNull(1) ?: (first + lesson.optInt("duration", 1).coerceIn(1, 30) - 1)
+                    if (last > 3) {
+                        label = if (first == 3) "3" else "$first–3"
+                        end = slotTime(3, "end_time").ifEmpty { splitEnd(start, end, 4 - first, last - first + 1) }
+                    }
+                }
+                result += Lesson(date, start, end,
                     lesson.text("subject", "Unterricht"), lesson.text("room"), lesson.text("teacher"),
                     lesson.optBoolean("cancelled"), lesson.optJSONObject("substitution") != null,
-                    lesson.text("info").ifEmpty { lesson.optJSONObject("substitution")?.text("info") ?: "" }, period,
+                    lesson.text("info").ifEmpty { lesson.optJSONObject("substitution")?.text("info") ?: "" }, label,
                     original?.text("room", "") ?: "", original?.text("teacher", "") ?: "",
                     original?.text("subject", "") ?: "", classKey(resolved), lesson.text("course_id", ""),
                     if (showSubstitutions) substitution?.text("kind", "") ?: "" else "")

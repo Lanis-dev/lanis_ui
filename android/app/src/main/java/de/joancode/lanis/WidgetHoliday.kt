@@ -5,7 +5,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-data class WidgetHoliday(val start: LocalDate, val end: LocalDate, val name: String, val back: LocalDate) {
+data class WidgetHoliday(val start: LocalDate, val end: LocalDate, val name: String, val back: LocalDate, val lastSchoolDay: LocalDate? = null) {
     fun title(today: LocalDate): String = when {
         today < start -> name
         today.monthValue == 12 && today.dayOfMonth in 24..26 -> "Frohe Weihnachten!"
@@ -33,7 +33,8 @@ data class WidgetHoliday(val start: LocalDate, val end: LocalDate, val name: Str
                 runCatching {
                     val range = ranges.getJSONObject(index)
                     WidgetHoliday(LocalDate.parse(range.getString("start")), LocalDate.parse(range.getString("end")),
-                        range.getString("name"), LocalDate.parse(range.getString("back")))
+                        range.getString("name"), LocalDate.parse(range.getString("back")),
+                        runCatching { LocalDate.parse(range.optString("lastSchoolDay")) }.getOrNull())
                 }.getOrNull()
             }
         }

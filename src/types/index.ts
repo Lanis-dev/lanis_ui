@@ -132,6 +132,7 @@ export interface UserPreferences {
     show_substitutions: boolean;
     show_homework: boolean;
     show_exams: boolean;
+    pre_break_dismissal: 'ask' | 'regular' | 'third';
     class_colors: Record<string, string>;
   };
   homework: {
