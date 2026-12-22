@@ -93,8 +93,13 @@ object Widgets {
         val today = now.atZone(WidgetModel.zone).toLocalDate()
         val signedIn = sessionOwner != null
         val data = state.optJSONObject("timetable")
+        val holidays = WidgetHoliday.read(preferences)
+        fun holidayOn(day: LocalDate) = holidays.firstOrNull { day in it.start..it.end }
         val lessons = WidgetModel.lessons(data, changes || preferences?.optBoolean("showSubstitutions", true) != false)
+            .filter { holidayOn(it.date) == null }
         val date = if (changes) WidgetModel.changesDay(data, lessons, now) else WidgetModel.schoolDay(lessons, now)
+        val holiday = holidayOn(today) ?: holidayOn(today.plusDays(1))?.takeIf { date != today }
+        val hasNotice = changes && date != null && WidgetModel.notices(data, date).isNotEmpty()
         val unavailable = state.optString("syncError").isNotEmpty() || WidgetModel.hasSubstitutionSourceError(data)
         val refreshIcon = if (unavailable || refreshing) 0 else R.drawable.ic_refresh
         val refreshLabel = when {
@@ -136,6 +141,12 @@ object Widgets {
             widgetHeight < 170 -> {
                 views.setViewVisibility(R.id.widget_refresh_control, View.GONE)
                 message("Widget vergrößern", "Für den Stundenplan mehr Höhe wählen.")
+            }
+            holiday != null && !hasNotice -> {
+                views.setViewVisibility(R.id.widget_refresh_control, View.GONE)
+                message(holiday.title(today), holiday.detail())
+                views.setTextViewText(R.id.widget_empty, holiday.scene(today))
+                views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
             }
             data == null -> if (unavailable) {
                 message("Stundenplan nicht verfügbar", "Zum Öffnen tippen oder aktualisieren.")

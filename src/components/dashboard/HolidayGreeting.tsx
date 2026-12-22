@@ -3,7 +3,7 @@ import { useSchoolDistrict } from '../../hooks/useSchoolDistrict';
 import { hessenDate, holidayMessage } from '../../utils/hessenHolidays';
 import './HolidayGreeting.css';
 
-function SnowGlobe({ christmas }: { christmas: boolean }) {
+export function SnowGlobe({ christmas }: { christmas: boolean }) {
   const [shake, setShake] = useState(0);
   return (
     <button type="button" className="snow-globe shrink-0 rounded-full focus-visible:ring-2 focus-visible:ring-primary-500"

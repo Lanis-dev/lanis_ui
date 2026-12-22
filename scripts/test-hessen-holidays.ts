@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hessenDate, hessenHoliday, holidayMessage } from '../src/utils/hessenHolidays';
+import { hessenDate, hessenHoliday, holidayMessage, widgetHolidays } from '../src/utils/hessenHolidays';
 
 test('Berlin calendar date in winter and summer', () => {
   assert.equal(hessenDate(new Date('2026-12-22T23:00Z')), '2026-12-23');
@@ -34,4 +34,15 @@ test('district days stay local and unknown years fall back to statewide dates', 
   assert.ok(!hessenHoliday('2028-02-28', '14').local);
   assert.match(holidayMessage('2027-02-08', '2')!.detail, /abweichend/);
   assert.match(holidayMessage('2027-05-06', '1')!.detail, /10. Mai/);
+});
+
+test('dashboard countdown and widget ranges use the same return date', () => {
+  assert.equal(holidayMessage('2026-12-20')?.title, 'Noch 3 Tage bis zu den Weihnachtsferien!');
+  assert.equal(holidayMessage('2026-12-23')?.title, 'Es sind Weihnachtsferien!');
+  assert.equal(holidayMessage('2026-12-23')?.detail, 'Die Schule beginnt wieder am 13. Januar.');
+  const ranges = widgetHolidays('14', '2026-12-21');
+  assert.deepEqual(ranges.slice(0, 3).map(range => range.back), Array(3).fill('2027-01-13'));
+  assert.equal(ranges[2].name, 'Weihnachtsferien');
+  assert.equal(ranges[2].end, '2027-01-12');
+  assert.equal(widgetHolidays('2', '2027-02-08')[0].name, 'Osterferien');
 });

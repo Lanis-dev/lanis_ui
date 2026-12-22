@@ -64,3 +64,5 @@ Check the affected demo routes at a narrow mobile width and desktop width. Inclu
 Agents uses compact connection rows and shared controls. OAuth approval uses the existing themed AppIcon and three access presets; individual permissions appear only under Custom.
 
 The dashboard’s winter greeting uses a small interactive snow globe. Its illustration keeps a fixed night-sky, snow and gold palette across themes. The card and text use the standard theme tokens. Snow moves only on activation and respects reduced motion.
+
+In both timetable layouts, school holidays replace routine day columns. Keep explicit exams and substitution notices visible under the holiday card and offer the original timetable. A full Christmas break uses a night-sky background with high-contrast snow text and the dashboard snow globe.

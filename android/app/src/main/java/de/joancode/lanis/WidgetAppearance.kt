@@ -28,6 +28,7 @@ object WidgetAppearance {
         for (key in colors.keys()) normalizeColor(colors.optString(key))?.let { if (key.length <= 512) valid.put(key, it) }
         val prefs = JSONObject().put("showSubstitutions", substitutions).put("classColors", valid)
         (saved ?: state.optJSONObject("widgetPreferences")?.optJSONObject("appearance"))?.let { prefs.put("appearance", it) }
+        state.optJSONObject("widgetPreferences")?.optJSONArray("holidays")?.let { prefs.put("holidays", it) }
         state.put("widgetPreferences", prefs)
         return true
     }

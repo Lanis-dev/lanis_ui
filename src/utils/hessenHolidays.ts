@@ -80,6 +80,19 @@ export function hessenHoliday(date: string, district?: string) {
 
 const shortDate = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
+export function nextSchoolDay(date: string, district?: string) {
+  let next = shift(date, 1);
+  while (true) {
+    const day = hessenHoliday(next, district);
+    if (!day.holiday && !day.vacation && ![0, 6].includes(new Date(next).getUTCDay())) break;
+    next = shift(next, 1);
+  }
+  return next;
+}
+
+export const returnText = (date: string, district?: string) =>
+  'Die Schule beginnt wieder am ' + shortDate.format(Date.parse(nextSchoolDay(date, district))) + '.';
+
 export function holidayMessage(date: string, district?: string) {
   const { holiday, vacation, regional } = hessenHoliday(date, district);
   const md = date.slice(5);
@@ -89,21 +102,32 @@ export function holidayMessage(date: string, district?: string) {
     : md === '01-01' ? 'Frohes neues Jahr!'
     : md === '12-06' ? 'Schönen Nikolaustag!' : undefined;
   if (vacation || holiday) {
-    let next = shift(date, 1);
-    while (true) {
-      const day = hessenHoliday(next, district);
-      if (!day.holiday && !day.vacation && ![0, 6].includes(new Date(next).getUTCDay())) break;
-      next = shift(next, 1);
-    }
-    const title = greeting || holiday || 'Schöne Ferien!';
-    const label = [regional && 'Regional abweichend', holiday !== title && holiday, vacation?.name].filter(Boolean).join(' · ');
-    return { winter, title, detail: [label, 'Wieder Schule am ' + shortDate.format(Date.parse(next))].filter(Boolean).join(' · ') };
+    const title = greeting || (vacation ? 'Es sind ' + vacation.name + '!' : holiday!);
+    const detail = [regional && 'Regional abweichend', greeting && vacation?.name, returnText(vacation?.end || date, district)]
+      .filter(Boolean).join(' · ');
+    return { winter, title, detail };
   }
   const upcoming = breaks.find(b => b.start > date);
   if (upcoming && upcoming.start <= shift(date, 7)) {
     const days = (Date.parse(upcoming.start) - Date.parse(date)) / dayMs;
-    return { winter, title: greeting || (days === 1 ? 'Morgen beginnen die Ferien!' : 'Noch ' + days + ' Tage bis zu den Ferien!'),
-      detail: upcoming.name + ' ab ' + shortDate.format(Date.parse(upcoming.start)) };
+    return { winter, title: greeting || (days === 1 ? 'Morgen beginnen die ' + upcoming.name + '!' : 'Noch ' + days + ' Tage bis zu den ' + upcoming.name + '!'),
+      detail: shortDate.format(Date.parse(upcoming.start)) + ' – ' + shortDate.format(Date.parse(upcoming.end)) };
   }
   if (winter) return { winter, title: greeting || (md < '03-01' || md > '12-26' ? 'Schöne Winterzeit!' : 'Schöne Adventszeit!'), detail: 'Schüttle die Schneekugel' };
+}
+
+// Send compact ranges with the account preferences so native widgets can roll
+// over at Berlin midnight without a WebView, network access or a second calendar.
+export function widgetHolidays(district?: string, today = hessenDate()) {
+  const ranges = [];
+  const until = shift(today, 730);
+  for (let date = today; date <= until; date = shift(date, 1)) {
+    const { holiday, vacation, regional } = hessenHoliday(date, district);
+    if (!vacation && (!holiday || regional)) continue;
+    const end = vacation?.end || date;
+    ranges.push({ start: vacation?.start || date, end, name: vacation?.name || holiday!,
+      back: nextSchoolDay(end, district) });
+    date = end;
+  }
+  return ranges;
 }
