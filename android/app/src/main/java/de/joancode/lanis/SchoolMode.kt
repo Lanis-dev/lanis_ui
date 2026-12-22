@@ -111,7 +111,8 @@ object SchoolMode {
                 checkNotNull(oldId)
             }
             val now = Instant.now()
-            val next = schoolWindows(WidgetModel.lessons(state.optJSONObject("timetable")), config)
+            val holidays = WidgetHoliday.read(state.optJSONObject("widgetPreferences"))
+            val next = schoolWindows(WidgetModel.lessons(state.optJSONObject("timetable")), config, holidays)
                 .firstOrNull { it.end > now }
             val active = next != null && next.start <= now
             val boundary = if (active) next?.end else next?.start

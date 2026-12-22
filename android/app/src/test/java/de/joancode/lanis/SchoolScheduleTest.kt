@@ -35,4 +35,32 @@ class SchoolScheduleTest {
         assertEquals(second.endInstant(), schoolWindows(lessons, JSONObject().put("days", 1)).single().end)
         assertTrue(schoolWindows(lessons, JSONObject().put("days", 64)).isEmpty())
     }
+
+    @Test fun skipsCachedHolidayLessonsAndResumesOnFirstSchoolDay() {
+        val holidays = WidgetHoliday.read(JSONObject("""{"holidays":[
+            {"start":"2026-12-22","end":"2026-12-22","name":"Beweglicher Ferientag","back":"2027-01-13"},
+            {"start":"2026-12-23","end":"2027-01-12","name":"Weihnachtsferien","back":"2027-01-13"}
+        ]}"""))
+        val closed = listOf("2026-12-22", "2026-12-23", "2027-01-01", "2027-01-12")
+            .map { first.copy(date = LocalDate.parse(it)) }
+        val returning = first.copy(date = LocalDate.parse("2027-01-13"))
+        assertTrue(schoolWindows(closed, JSONObject(), holidays).isEmpty())
+        assertEquals(schoolWindows(listOf(returning), JSONObject()),
+            schoolWindows(closed + returning, JSONObject(), holidays))
+    }
+
+    @Test fun publicHolidayClipsPaddingAtBothBerlinMidnights() {
+        val date = LocalDate.parse("2027-05-06")
+        val holidays = listOf(WidgetHoliday(date, date, "Christi Himmelfahrt", date.plusDays(1)))
+        val options = JSONObject().put("before", 120).put("after", 120)
+        val lessons = listOf(
+            lesson("23:00", "23:45").copy(date = date.minusDays(1)),
+            first.copy(date = date),
+            lesson("00:15", "01:00").copy(date = date.plusDays(1)),
+        )
+        val windows = schoolWindows(lessons, options, holidays)
+        assertEquals(2, windows.size)
+        assertEquals("2027-05-05T22:00:00Z", windows.first().end.toString())
+        assertEquals("2027-05-06T22:00:00Z", windows.last().start.toString())
+    }
 }
