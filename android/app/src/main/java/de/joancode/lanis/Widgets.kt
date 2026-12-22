@@ -122,7 +122,7 @@ object Widgets {
             if (changes && signedIn && !locked && unavailable) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.widget_count, View.GONE)
         views.setViewVisibility(R.id.widget_detail, View.GONE)
-        views.setViewVisibility(R.id.widget_artwork, View.GONE)
+        views.setViewVisibility(R.id.widget_scene, View.GONE)
         views.setViewVisibility(R.id.widget_empty, View.GONE)
         views.setViewVisibility(R.id.widget_more, View.GONE)
         views.setViewVisibility(R.id.widget_refresh_control, if (signedIn && !changes) View.VISIBLE else View.GONE)
@@ -146,8 +146,10 @@ object Widgets {
             holiday != null && !hasNotice -> {
                 views.setViewVisibility(R.id.widget_refresh_control, View.GONE)
                 message(holiday.title(today), holiday.detail())
+                views.setTextColor(R.id.widget_headline, Color.WHITE)
+                views.setTextColor(R.id.widget_detail, Color.WHITE)
                 views.setImageViewResource(R.id.widget_artwork, holiday.artwork())
-                views.setViewVisibility(R.id.widget_artwork, View.VISIBLE)
+                views.setViewVisibility(R.id.widget_scene, View.VISIBLE)
             }
             data == null -> if (unavailable) {
                 message("Stundenplan nicht verfügbar", "Zum Öffnen tippen oder aktualisieren.")
