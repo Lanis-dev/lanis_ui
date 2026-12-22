@@ -236,13 +236,19 @@ const Timetable: React.FC = () => {
           <p role="status" className="mb-4 text-sm text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300">Aktualisierung fehlgeschlagen. Der zuletzt geladene Stand wird angezeigt. {error}</p>
         )}
         {!loading && !preferencesLoading && lastDay && dismissal == null && (
-          <section className="card mb-4 !p-4 lg:w-fit">
-            <h2 className="item-title">Schulschluss vor den Ferien?</h2>
-            <p className="mt-1 text-sm text-surface-600 dark:text-surface-300">
-              {format(new Date(lastDay.date + 'T12:00:00'), 'd. MMMM', { locale: de })} · Vor den {lastDay.name}
+          <section aria-labelledby="dismissal-question" className="card mb-4 max-w-3xl !p-4 lg:w-fit">
+            <p className="mb-1 text-xs font-medium text-primary-700 dark:text-primary-300">
+              {format(new Date(lastDay.date + 'T12:00:00'), 'd. MMMM', { locale: de })} · Letzter Schultag vor den {lastDay.name}
+            </p>
+            <h2 id="dismissal-question" className="item-title">Wann ist bei euch Schulschluss?</h2>
+            <p className="mt-1 max-w-prose text-sm text-surface-600 dark:text-surface-300">
+              Wenn ihr früher frei habt, wähle eure letzte Unterrichtsstunde. Lanis blendet spätere Stunden aus.
             </p>
             <DismissalSelect />
-            <p className="mt-2 text-xs text-surface-500 dark:text-surface-400">Gilt für alle Ferien. In den Einstellungen änderbar.</p>
+            <p className="mt-3 text-xs text-surface-600 dark:text-surface-300">
+              Deine Wahl gilt vor allen Ferien. Du kannst sie jederzeit in den{' '}
+              <Link className="font-medium underline underline-offset-2" to={`${basePath}/settings/timetable`}>Stundenplan-Einstellungen</Link> ändern.
+            </p>
           </section>
         )}
         {lastDay && syncError && <p role="status" className="mb-3 text-sm text-amber-700 dark:text-amber-300">{syncError}</p>}

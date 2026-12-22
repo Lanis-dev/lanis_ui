@@ -11,14 +11,14 @@ export function DismissalSelect({ settings = false }: { settings?: boolean }) {
 
   if (!settings) {
     return (
-      <div className="mt-3 flex flex-wrap gap-2">
+      <div role="group" aria-labelledby="dismissal-question" className="mt-3 grid gap-2 sm:flex sm:flex-wrap">
         <button type="button" className="btn btn-secondary" onClick={() => save(3)}>Nach der 3. Stunde</button>
-        <Select id="pre-break-dismissal" aria-label="Andere Stunde auswählen" className="sm:!w-auto"
+        <Select id="pre-break-dismissal" aria-label="Nach einer anderen Stunde" className="sm:!w-auto"
           value="" onValueChange={value => { if (value) save(Number(value)); }}>
-          <SelectOption value="" disabled>Andere Stunde</SelectOption>
+          <SelectOption value="" disabled>Nach einer anderen Stunde</SelectOption>
           {options}
         </Select>
-        <button type="button" className="btn btn-secondary" onClick={() => save(0)}>Keine Verkürzung</button>
+        <button type="button" className="btn btn-secondary" onClick={() => save(0)}>Kein früherer Schulschluss</button>
       </div>
     );
   }
@@ -28,7 +28,7 @@ export function DismissalSelect({ settings = false }: { settings?: boolean }) {
       value={preferences.timetable.pre_break_dismissal ?? ''}
       onValueChange={value => save(value === '' ? null : Number(value))}>
       <SelectOption value="">Nicht festgelegt</SelectOption>
-      <SelectOption value={0}>Keine Verkürzung</SelectOption>
+      <SelectOption value={0}>Kein früherer Schulschluss</SelectOption>
       <SelectOption value={3}>Nach der 3. Stunde</SelectOption>
       {options}
     </Select>
