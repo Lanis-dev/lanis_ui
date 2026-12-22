@@ -278,7 +278,7 @@ const Timetable: React.FC = () => {
               {format(new Date(shortDate + 'T12:00:00'), 'EEEE, d. MMMM', { locale: de })} · Schulschluss nach der {dismissal}. Stunde
             </p>}
             {(showOriginal || shortDate || visibleDays.length < planDays.length) && (
-              <button type="button" className="btn btn-ghost w-full" aria-expanded={showOriginal} onClick={() => setShowOriginal(value => !value)}>
+              <button type="button" className="btn-ghost w-full rounded-b-2xl px-4 py-2.5 text-sm font-medium transition-colors focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:!-outline-offset-4 focus-visible:outline-primary-500" aria-expanded={showOriginal} onClick={() => setShowOriginal(value => !value)}>
                 {showOriginal ? 'Originalplan ausblenden' : 'Originalplan anzeigen'}
               </button>
             )}
