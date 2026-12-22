@@ -218,7 +218,7 @@ const Timetable: React.FC = () => {
           <p role="status" className="mb-4 text-sm text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300">Aktualisierung fehlgeschlagen. Der zuletzt geladene Stand wird angezeigt. {error}</p>
         )}
         {!loading && breaks.size > 0 && (
-          <section className="card mb-4 !p-0 overflow-hidden">
+          <section className="card mb-4 !p-0 overflow-hidden lg:w-fit lg:max-w-full">
             {Array.from(breaks.values(), ({ name, start, end }) => {
               const winter = name === 'Weihnachtsferien';
               const landscape = winter && !visibleDays.length;
