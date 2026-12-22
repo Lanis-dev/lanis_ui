@@ -1,3 +1,5 @@
+import { useSchoolDistrict } from '../../hooks/useSchoolDistrict';
+import { hessenHoliday } from '../../utils/hessenHolidays';
 import AndroidBeta from '../beta/AndroidBeta';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { capture } from '../../analytics/client';
@@ -75,6 +77,18 @@ const Timetable: React.FC = () => {
     ? weekTypeForDate(new Date(), new Date(`${currentWeekData.week_start}T12:00:00`), currentWeekData.active_week)
     : undefined;
   const visibleDays = data?.days || [];
+  const district = useSchoolDistrict();
+  const daysOff = new Map<string, string[]>();
+  for (const { date } of visibleDays) {
+    const { holiday, vacation, regional } = hessenHoliday(date, district);
+    if (vacation) {
+      const range = [vacation.start, vacation.end].map(day => format(new Date(day + 'T12:00:00'), 'dd.MM.'));
+      daysOff.set(vacation.name, [range.join(' – ')]);
+    }
+    const label = regional
+      ? 'Beweglicher Ferientag (regional abweichend)' : holiday;
+    if (label) daysOff.set(label, [...(daysOff.get(label) || []), format(new Date(date + 'T12:00:00'), 'dd.MM.')]);
+  }
   const hasAlternatingWeeks = Boolean(data?.has_alternating_weeks);
   const activeWeek = data?.active_week;
   const referenceWeekStart = data?.week_start;
@@ -183,6 +197,11 @@ const Timetable: React.FC = () => {
           )}
         </div>
 
+        {!loading && daysOff.size > 0 && (
+          <aside className="mb-4 rounded-xl bg-primary-50 px-4 py-3 text-sm text-primary-900 dark:bg-primary-950 dark:text-primary-100">
+            {Array.from(daysOff, ([name, dates]) => <p key={name}><strong>{name}</strong> · {dates.join(' · ')}</p>)}
+          </aside>
+        )}
         {cachedAt && <p role="status" className="mb-4 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200">Gespeicherter Stundenplan · Stand {new Date(cachedAt).toLocaleString('de-DE')}. Neuere Änderungen können fehlen.</p>}
         <div role="status" className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-surface-500 [overflow-wrap:anywhere] dark:text-surface-400">
           {loading && <Skeleton className="h-3 w-32" />}

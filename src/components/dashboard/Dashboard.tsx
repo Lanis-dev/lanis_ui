@@ -1,3 +1,4 @@
+import HolidayGreeting from './HolidayGreeting';
 import { isAndroid } from '../../platform/native';
 import { startExperience } from '../../analytics/experience';
 import { Select, SelectOption } from '../ui/Select';
@@ -494,6 +495,7 @@ const Dashboard: React.FC = () => {
         )}
       </div>
 
+      {!isComparisonPreview && !isEditMode && <HolidayGreeting />}
       {!isComparisonPreview && <DashboardNotifications />}
 
       {basePath !== '/demo' && !isLoading && !error && <AndroidBeta><InstallPromotion /></AndroidBeta>}
