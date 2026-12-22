@@ -641,10 +641,9 @@ html.android-app { overscroll-behavior: none; -webkit-tap-highlight-color: trans
     overflow: hidden; transition: color 200ms, background-color 200ms;
   }
   .desktop-sidebar .nav-link > span { flex-shrink: 0; transition: max-width var(--sidebar-motion), opacity var(--sidebar-motion); }
-  .layout-main { transition: margin-left var(--sidebar-motion, 300ms cubic-bezier(0.4, 0, 0.2, 1)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .desktop-sidebar, .desktop-sidebar *, .layout-main { transition-duration: 0.01ms !important; }
+  .desktop-sidebar, .desktop-sidebar * { transition-duration: 0.01ms !important; }
 }
 
 @keyframes sidebar-drawer-out {

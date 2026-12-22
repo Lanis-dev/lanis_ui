@@ -237,12 +237,9 @@ const Timetable: React.FC = () => {
         )}
         {!loading && !preferencesLoading && lastDay && dismissal == null && (
           <section aria-labelledby="dismissal-question" className="card mb-4 max-w-3xl !p-4 lg:w-fit">
-            <p className="mb-1 text-xs font-medium text-primary-700 dark:text-primary-300">
-              {format(new Date(lastDay.date + 'T12:00:00'), 'd. MMMM', { locale: de })} · Letzter Schultag vor den {lastDay.name}
-            </p>
-            <h2 id="dismissal-question" className="item-title">Wann ist bei euch Schulschluss?</h2>
+            <h2 id="dismissal-question" className="item-title">Wann ist bei euch vor den Ferien Schulschluss?</h2>
             <p className="mt-1 max-w-prose text-sm text-surface-600 dark:text-surface-300">
-              Wenn ihr früher frei habt, wähle eure letzte Unterrichtsstunde. Lanis blendet spätere Stunden aus.
+              Am {format(new Date(lastDay.date + 'T12:00:00'), 'd. MMMM', { locale: de })} ist der letzte Schultag vor den {lastDay.name}. Wenn ihr früher frei habt, wähle die letzte Stunde. Lanis blendet spätere Stunden aus.
             </p>
             <DismissalSelect />
             <p className="mt-3 text-xs text-surface-600 dark:text-surface-300">

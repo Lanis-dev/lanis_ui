@@ -300,12 +300,6 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '', contentOnly = 
             </div>
           )}
 
-          <div data-sidebar-collapsed={isSidebarCollapsed} className={'desktop-sidebar hidden md:flex md:flex-col md:fixed transition-[width] duration-300 ease-out ' + (isSidebarCollapsed ? 'md:w-[60px]' : 'md:w-64') + ' ' + (isDemo ? 'md:top-10 md:bottom-0' : 'md:inset-y-0')}>
-            <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-surface-900 border-r border-surface-100 dark:border-surface-800">
-              {renderSidebarContent({ navigation, isCollapsed: isSidebarCollapsed, canCollapse: true })}
-            </div>
-          </div>
-
           <div className="md:hidden relative h-14 shrink-0 z-30 flex items-center justify-between px-4 bg-white/80 dark:bg-surface-900/80 backdrop-blur-md border-b border-surface-100 dark:border-surface-800">
             <button
               type="button"
@@ -336,23 +330,31 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '', contentOnly = 
           </div>
         </>
       )}
-      <main ref={mainRef} className={clsx(
-        'layout-main flex-1 min-h-0 min-w-0 focus:outline-none transition-[margin] duration-300 ease-out',
-        isMessagesPage ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
-        !contentOnly && (isSidebarCollapsed ? 'md:ml-[60px]' : 'md:ml-64'),
-      )}>
-        <BasePathProvider basePath={basePath}>
-          <div className={clsx(
-            'animate-fade-in',
-            isMessagesPage && 'flex flex-1 min-h-0 flex-col',
-            isCalendarPage && 'flex min-h-full flex-col',
-          )}>
-            <AndroidConnectivity />
-            {!isDemo && <OutageNotice />}
-            {children}
+      <div className="flex min-h-0 flex-1">
+        {!contentOnly && (
+          <div data-sidebar-collapsed={isSidebarCollapsed} className={'desktop-sidebar hidden md:flex md:flex-col shrink-0 min-h-0 ' + (isSidebarCollapsed ? 'md:w-[60px]' : 'md:w-64')}>
+            <div className="flex-1 flex flex-col min-h-0 bg-white dark:bg-surface-900 border-r border-surface-100 dark:border-surface-800">
+              {renderSidebarContent({ navigation, isCollapsed: isSidebarCollapsed, canCollapse: true })}
+            </div>
           </div>
-        </BasePathProvider>
-      </main>
+        )}
+        <main ref={mainRef} className={clsx(
+          'layout-main flex-1 min-h-0 min-w-0 focus:outline-none',
+          isMessagesPage ? 'flex flex-col overflow-hidden' : 'overflow-y-auto',
+        )}>
+          <BasePathProvider basePath={basePath}>
+            <div className={clsx(
+              'animate-fade-in',
+              isMessagesPage && 'flex flex-1 min-h-0 flex-col',
+              isCalendarPage && 'flex min-h-full flex-col',
+            )}>
+              <AndroidConnectivity />
+              {!isDemo && <OutageNotice />}
+              {children}
+            </div>
+          </BasePathProvider>
+        </main>
+      </div>
       <AndroidNavigation basePath={basePath} items={androidItems} onSearch={() => setIsSearchOpen(true)} />
       <GlobalSearch
         isOpen={isSearchOpen}
