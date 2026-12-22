@@ -41,6 +41,8 @@ function runtime(signedIn = true) {
         async getLaunchUrl() { launchReads++; return { url: 'https://localhost/timetable' }; },
       } };
       if (name === '@capacitor/browser') return { Browser: {} };
+      if (name.endsWith('/useSchoolDistrict')) return { useSchoolDistrict: () => '14' };
+      if (name.endsWith('/hessenHolidays')) return { widgetHolidays: district => [district] };
       if (name.endsWith('/AuthContext')) return { useAuth: () => ({ isAuthenticated: authenticated, token: authenticated ? 'test' : null }) };
       if (name.endsWith('/PreferencesContext')) return { usePreferences: () => ({ preferences, isLoading: preferencesLoading }) };
       if (name.endsWith('/ThemeContext')) return { useTheme: () => ({ isDark: false, themeColor: '#f43f5e', themeMode: 'light' }) };
@@ -103,6 +105,7 @@ test('widget preferences follow changes and remain account-owned outside demo mo
   const r = runtime();
   r.render(); await settle();
   assert.equal(r.widgetPreferences.length, 1);
+  assert.equal(r.widgetPreferences[0].holidays[0], '14');
   assert.equal(r.widgetPreferences[0].owner, 'test-owner');
   assert.equal(r.widgetPreferences[0].showSubstitutions, true);
   r.setPreferences({ timetable: { show_substitutions: false, class_colors: { 'subject:mathe': '#123456' } } });

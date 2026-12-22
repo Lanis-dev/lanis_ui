@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { hessenDate, hessenHoliday, holidayMessage, widgetHolidays } from '../src/utils/hessenHolidays';
+
+test('Berlin calendar date in winter and summer', () => {
+  assert.equal(hessenDate(new Date('2026-12-22T23:00Z')), '2026-12-23');
+  assert.equal(hessenDate(new Date('2027-06-27T22:00Z')), '2027-06-28');
+});
+
+test('Hessen holidays and Easter offsets', () => {
+  const dates = ['01-01', '04-03', '04-06', '05-01', '05-14', '05-25', '06-04', '10-03', '12-25', '12-26'];
+  for (const date of dates) assert.ok(hessenHoliday('2026-' + date).holiday, date);
+  assert.equal(hessenHoliday('2027-03-26').holiday, 'Karfreitag');
+  assert.equal(hessenHoliday('2028-04-17').holiday, 'Ostermontag');
+  assert.equal(hessenHoliday('2027-11-01').holiday, undefined);
+});
+
+test('Christmas, break boundaries and school return across adjacent holidays', () => {
+  assert.match(holidayMessage('2026-12-22')!.title, /Morgen/);
+  assert.equal(holidayMessage('2026-12-25')!.title, 'Frohe Weihnachten!');
+  assert.match(holidayMessage('2026-12-21', '14')!.detail, /13. Januar/);
+  assert.equal(hessenHoliday('2027-01-12').vacation?.name, 'Weihnachtsferien');
+  assert.equal(hessenHoliday('2027-01-13').vacation, undefined);
+  assert.match(holidayMessage('2028-04-14')!.detail, /18. April/);
+  assert.equal(holidayMessage('2027-06-15'), undefined);
+});
+
+test('district days stay local and unknown years fall back to statewide dates', () => {
+  assert.ok(hessenHoliday('2027-02-05', '1').local);
+  assert.ok(!hessenHoliday('2027-02-05', '6').local);
+  assert.ok(hessenHoliday('2027-02-09', '6').local);
+  assert.ok(!hessenHoliday('2027-02-09', '1').local);
+  assert.ok(!hessenHoliday('2027-02-09').local);
+  assert.ok(!hessenHoliday('2028-02-28', '14').local);
+  assert.match(holidayMessage('2027-02-08', '2')!.detail, /abweichend/);
+  assert.match(holidayMessage('2027-05-06', '1')!.detail, /10. Mai/);
+});
+
+test('dashboard countdown and widget ranges use the same return date', () => {
+  assert.equal(holidayMessage('2026-12-20')?.title, 'Noch 3 Tage bis zu den Weihnachtsferien!');
+  assert.equal(holidayMessage('2026-12-23')?.title, 'Es sind Weihnachtsferien!');
+  assert.equal(holidayMessage('2026-12-23')?.detail, 'Die Schule beginnt wieder am 13. Januar.');
+  const ranges = widgetHolidays('14', '2026-12-21');
+  assert.deepEqual(ranges.slice(0, 3).map(range => range.back), Array(3).fill('2027-01-13'));
+  assert.equal(ranges[2].name, 'Weihnachtsferien');
+  assert.equal(ranges[2].end, '2027-01-12');
+  assert.equal(widgetHolidays('2', '2027-02-08')[0].name, 'Osterferien');
+});
+
+test('dashboard keeps the correct scene from countdown through the break', () => {
+  for (const [before, during, name] of [
+    ['2027-03-20', '2027-03-26', 'Osterferien'],
+    ['2027-06-26', '2027-07-12', 'Sommerferien'],
+    ['2027-10-01', '2027-10-06', 'Herbstferien'],
+  ]) {
+    assert.equal(holidayMessage(before)?.scene, name);
+    assert.equal(holidayMessage(during)?.scene, name);
+  }
+  assert.equal(holidayMessage('2027-05-17')?.scene, 'pause');
+  assert.equal(holidayMessage('2027-05-07', '14')?.scene, 'pause');
+});

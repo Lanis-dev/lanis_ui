@@ -1,3 +1,5 @@
+import { useSchoolDistrict } from '../../hooks/useSchoolDistrict';
+import { widgetHolidays } from '../../utils/hessenHolidays';
 import { dismissInputPopup } from '../../utils/inputPopups';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -14,6 +16,7 @@ import { getThemeAssetName } from '../../utils/themeAssets';
 
 export default function AndroidRuntime() {
   const { isAuthenticated, token } = useAuth();
+  const district = useSchoolDistrict(isAndroid && isAuthenticated);
   const { isDark, themeColor, themeMode } = useTheme();
   const { preferences, isLoading: preferencesLoading } = usePreferences();
   const navigate = useNavigate();
@@ -105,13 +108,14 @@ export default function AndroidRuntime() {
       const owner = authStorage.getItem('auth_refresh_token');
       if (!disposed && owner) await LanisNative.setWidgetPreferences({
         owner,
+        holidays: widgetHolidays(district),
         appearance: preferences.appearance,
         showSubstitutions: preferences.timetable.show_substitutions,
         classColors: preferences.timetable.class_colors,
       });
     }).catch(() => setFailure('Widget-Einstellungen konnten nicht aktualisiert werden.'));
     return () => { disposed = true; };
-  }, [isAuthenticated, token, preferencesLoading, preferences.appearance, preferences.timetable.show_substitutions, preferences.timetable.class_colors]);
+  }, [isAuthenticated, token, district, preferencesLoading, preferences.appearance, preferences.timetable.show_substitutions, preferences.timetable.class_colors]);
 
   if (!isAndroid || !failure) return null;
   return <button type="button" role="status" className="native-toast" onClick={() => setFailure('')}>{failure}<span className="sr-only"> Schließen</span></button>;

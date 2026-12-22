@@ -1,0 +1,63 @@
+.holiday-scene {
+  display: block;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: linear-gradient(var(--sky), var(--horizon));
+  --branch: #365747;
+}
+.holiday-scene.spring {
+  --sky: #acdfed; --horizon: #fff6cf; --hill: #a4ca76; --tree: #52966b; --field: #82b765;
+}
+.holiday-scene.autumn {
+  --sky: #f9b882; --horizon: #fff1bc; --hill: #ed993a; --tree: #cf5430; --field: #d78a3e; --branch: #83372a;
+}
+.holiday-scene.summer { --sky: #71caed; --horizon: #e6fcf9; }
+.holiday-scene.pause {
+  --sky: #aaa7df; --horizon: #ffd1b6; --hill: #9287bc; --tree: #605786; --field: #8178a8; --branch: #4a4064;
+}
+.holiday-scene.mini { width: 64px; height: 64px; border-radius: 50%; }
+.holiday-scene.wide { width: 100%; max-width: 24rem; }
+.holiday-scene svg { width: 100%; display: block; }
+.holiday-scene:focus-visible { outline: 3px solid currentColor; outline-offset: -4px; }
+.holiday-scene .chick { transform: translateY(28px) scale(.5); opacity: 0; }
+.holiday-scene[aria-pressed=true] .chick { transform: translateY(-6px); opacity: 1; }
+.holiday-scene[aria-pressed=true] .shell { transform: translate(47px, 22px) rotate(72deg) scale(.6); }
+.holiday-scene .duck { transform-origin: 180px 100px; }
+.holiday-scene[aria-pressed=true] .duck { transform: translate(16px,-6px) rotate(10deg); }
+.holiday-scene[aria-pressed=true] .waves { transform: translateX(30px); }
+.holiday-scene[aria-pressed=true] .leaves { transform: translate(64px, 3px) rotate(12deg); }
+.holiday-scene[aria-pressed=true] .hedgehog { transform: translateY(-6px); }
+.holiday-scene .marshmallows { opacity: 0; transform: translateY(-30px); }
+.holiday-scene[aria-pressed=true] .marshmallows { opacity: 1; transform: none; }
+.holiday-scene .steam { opacity: .4; }
+.holiday-scene[aria-pressed=true] .steam { transform: translateY(-8px); opacity: 1; }
+.holiday-scene[aria-pressed=true] .heart { transform: scale(1.45); }
+@media (prefers-reduced-motion: no-preference) {
+  .holiday-scene :is(.chick, .shell, .duck, .waves, .leaves, .hedgehog, .steam, .heart, .marshmallows) {
+    transition: transform .55s cubic-bezier(.22,1.35,.45,1), opacity .3s;
+  }
+  .holiday-scene[aria-pressed=true] .chick { transition-delay: .16s; }
+  .holiday-scene[aria-pressed=true] .leaves { animation: scatter-leaves .7s ease-out; }
+  .holiday-scene[aria-pressed=true] .duck { animation: duck-dip 1.4s ease-in-out; }
+  .holiday-scene[aria-pressed=true] .waves { animation: duck-waves 1.4s ease-in-out; }
+  .holiday-scene[aria-pressed=true] .steam { animation: cocoa-steam 1.4s ease-in-out 2; }
+  @keyframes scatter-leaves {
+    from { transform: none; }
+    45% { transform: translate(24px,-38px) rotate(-35deg); }
+  }
+  @keyframes duck-dip {
+    from { transform: none; }
+    30% { transform: translate(4px,-12px) rotate(-14deg); }
+    65% { transform: translate(11px,5px) rotate(14deg); }
+  }
+  @keyframes duck-waves {
+    from { transform: none; }
+    30% { transform: translate(14px,-7px); }
+    65% { transform: translate(22px,4px); }
+  }
+  @keyframes cocoa-steam {
+    from { transform: translateY(3px); opacity: 0; }
+    45% { opacity: 1; }
+    95% { transform: translateY(-13px); opacity: 0; }
+  }
+}

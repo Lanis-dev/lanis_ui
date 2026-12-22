@@ -1,0 +1,46 @@
+.snow-globe { width: 64px; height: 68px; position: relative; }
+.snow-globe::after {
+  content: ''; position: absolute; bottom: 1px; left: 10px; width: 44px; height: 8px;
+  background: #355377; border-radius: 6px 6px 3px 3px; border-top: 2px solid #ffd47c;
+}
+.snow-globe span {
+  position: absolute; inset: 0 0 4px; overflow: hidden; border-radius: 50%;
+  background: radial-gradient(ellipse 75% 30% at 45% 100%, #ecfaff 85%, transparent 88%),
+    linear-gradient(#16315b, #70bbd9);
+  box-shadow: inset 3px 2px 2px #ecfaff80, inset 0 0 0 1px #70bbd9;
+}
+.snow-globe i { position: absolute; left: 10px; bottom: 12px; font-size: 22px; color: #ecfaff; }
+.snow-globe i:nth-child(2) { left: 24px; font-size: 31px; }
+.snow-globe .fa-star { left: 32px; bottom: 40px; font-size: 11px; color: #ffd47c; }
+.snow-globe b { position: absolute; background: #ecfaff; width: 2px; height: 2px; border-radius: 50%; }
+.snow-globe b:nth-child(3n) { width: 3px; height: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .snow-globe .snowfall { animation: globe-rock .45s ease-out; }
+  .snowfall b { animation: globe-flakes 2s ease-out; }
+  @keyframes globe-rock { 25% { transform: rotate(14deg); } 65% { transform: rotate(-10deg); } }
+  @keyframes globe-flakes {
+    0% { transform: translate(-8px, 56px); }
+    25% { transform: translate(9px, -24px); }
+    60% { transform: translate(-4px, -10px); }
+  }
+}
+
+.winter-break {
+  color: #ecfaff;
+  background: linear-gradient(#112643, #244c70);
+}
+.winter-forest {
+  position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(circle, #ecfaff80 1px, transparent 1.5px) 0 0 / 61px 71px,
+    radial-gradient(circle, #ecfaff50 1px, transparent 2px) 19px 24px / 89px 83px;
+  mask-image: linear-gradient(to right, black, transparent 36% 64%, black);
+}
+.winter-forest i { position: absolute; bottom: -0.15em; color: #112643; font-size: clamp(4rem, 14vw, 11rem); }
+.winter-forest i:nth-child(1) { left: -0.3em; }
+.winter-forest i:nth-child(2) { left: 7%; font-size: clamp(3rem, 9vw, 7rem); }
+.winter-forest i:nth-child(3) { left: 14%; bottom: -0.5em; }
+.winter-forest i:nth-child(4) { right: -0.2em; }
+.winter-forest i:nth-child(5) { right: 8%; font-size: clamp(3rem, 10vw, 8rem); }
+.winter-forest i:nth-child(6) { right: 15%; bottom: -0.65em; }
+.winter-break .snow-globe { transform: scale(1.2); }
+.winter-copy { text-wrap: balance; }

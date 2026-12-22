@@ -62,3 +62,9 @@ Use `Skeleton` for placeholder shapes and `SkeletonRegion` for a loading section
 Check the affected demo routes at a narrow mobile width and desktop width. Include loading, empty and populated states where available. Confirm long titles wrap or truncate appropriately, header actions fit, there is only one set of page gutters, and light/dark/OLED text remains legible. Run `npm run build`. When introducing a new recurring pattern, add its shared class and update this guide in the same PR.
 
 Agents uses compact connection rows and shared controls. OAuth approval uses the existing themed AppIcon and three access presets; individual permissions appear only under Custom.
+
+The dashboard’s winter greeting uses a small interactive snow globe. Its illustration keeps a fixed night-sky, snow and gold palette across themes. The card and text use the standard theme tokens. Snow moves only on activation and respects reduced motion.
+
+In both timetable layouts, school holidays replace routine day columns. Show only the original timetable toggle below the holiday card. Exams and substitution notices on those dates appear when expanded. A full Christmas break uses a night-sky background with high-contrast snow text and the dashboard snow globe.
+
+Easter, summer and autumn use an interactive meadow, beach and woodland in the timetable. The dashboard and mixed weeks use circular crops. Single days off use a cocoa scene. The artwork has fixed seasonal colors, with text on theme surfaces. Activation toggles between two poses, including when reduced motion disables transitions.

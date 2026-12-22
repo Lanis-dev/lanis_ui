@@ -1,3 +1,7 @@
+import { HolidayScene } from '../shared/HolidayScene';
+import { useSchoolDistrict } from '../../hooks/useSchoolDistrict';
+import { SnowGlobe } from '../dashboard/HolidayGreeting';
+import { hessenDate, hessenHoliday, returnText } from '../../utils/hessenHolidays';
 import AndroidBeta from '../beta/AndroidBeta';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { capture } from '../../analytics/client';
@@ -74,7 +78,19 @@ const Timetable: React.FC = () => {
   const currentWeek = currentWeekData?.week_start
     ? weekTypeForDate(new Date(), new Date(`${currentWeekData.week_start}T12:00:00`), currentWeekData.active_week)
     : undefined;
-  const visibleDays = data?.days || [];
+  const planDays = data?.days || [];
+  const district = useSchoolDistrict();
+  const [showOriginal, setShowOriginal] = useState(false);
+  const breaks = new Map<string, { name: string; start: string; end: string }>();
+  const visibleDays = useMemo(() => (data?.days || []).filter(day => {
+    const { holiday, vacation, regional } = hessenHoliday(day.date, district);
+    return showOriginal || (!holiday && !vacation) || regional;
+  }), [data, district, showOriginal]);
+  for (const { date } of planDays) {
+    const { holiday, vacation, regional } = hessenHoliday(date, district);
+    if (vacation) breaks.set(vacation.start, vacation);
+    else if (holiday) breaks.set(date, { name: regional ? holiday + ' (regional abweichend)' : holiday, start: date, end: date });
+  }
   const hasAlternatingWeeks = Boolean(data?.has_alternating_weeks);
   const activeWeek = data?.active_week;
   const referenceWeekStart = data?.week_start;
@@ -93,19 +109,19 @@ const Timetable: React.FC = () => {
 
   const weekOverride = timetableViewMode === 'week' && hasAlternatingWeeks ? selectedWeek : undefined;
   const displayedExams = preferences.timetable.show_exams ? exams : [];
-  const entriesByDate = useMemo(() => new Map((data?.days || []).map(day => [
+  const entriesByDate = useMemo(() => new Map(visibleDays.map(day => [
     day.date, timetableEntries(day.lessons, preferences.timetable.show_exams ? (data?.exams || []).filter(exam => exam.date === day.date) : [], data?.time_slots || []),
-  ])), [data, preferences.timetable.show_exams]);
+  ])), [data, visibleDays, preferences.timetable.show_exams]);
   const lessonFocus = useMemo(() => focusedTimetableEntry(entriesByDate, now), [entriesByDate, now]);
-  const viewKey = JSON.stringify([timetableViewMode, planMode, selectedWeek, preferences.timetable.layout_mode]);
+  const viewKey = JSON.stringify([timetableViewMode, planMode, selectedWeek, preferences.timetable.layout_mode, showOriginal, district]);
   const visibleExamCount = visibleDays.reduce((total, day) => total + displayedExams.filter(exam => exam.date === day.date).length, 0);
   const noticeCount = visibleDays.reduce((total, day) => total + (day.substitutionNotices || []).length, 0);
   const lessonCount = useMemo(() => visibleDays.reduce((total, day) => total + day.lessons.length, 0), [visibleDays]);
   const loadingDates = timetableDatesForMode(timetableViewMode, new Date());
-  const firstVisibleDate = visibleDays[0]?.date
-    ? new Date(`${visibleDays[0].date}T12:00:00`)
+  const firstVisibleDate = planDays[0]?.date
+    ? new Date(`${planDays[0].date}T12:00:00`)
     : loading ? loadingDates[0] : undefined;
-  const lastVisibleDay = visibleDays[visibleDays.length - 1];
+  const lastVisibleDay = planDays[planDays.length - 1];
   const lastVisibleDate = lastVisibleDay?.date
     ? new Date(`${lastVisibleDay.date}T12:00:00`)
     : loading ? loadingDates[loadingDates.length - 1] : undefined;
@@ -202,6 +218,37 @@ const Timetable: React.FC = () => {
         {error && data && (
           <p role="status" className="mb-4 text-sm text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300">Aktualisierung fehlgeschlagen. Der zuletzt geladene Stand wird angezeigt. {error}</p>
         )}
+        {!loading && breaks.size > 0 && (
+          <section className="card mb-4 !p-0 overflow-hidden lg:w-fit lg:max-w-full">
+            {Array.from(breaks.values(), ({ name, start, end }) => {
+              const winter = name === 'Weihnachtsferien';
+              const landscape = winter && !visibleDays.length;
+              const active = start <= hessenDate(now) && hessenDate(now) <= end;
+              const wide = !winter && !visibleDays.length;
+              return (
+                <div key={start} className={`relative isolate flex items-center justify-center gap-4 overflow-hidden px-4 ${landscape ? 'winter-break' : wide ? 'bg-surface-50 dark:bg-surface-800' : 'bg-primary-50 dark:bg-primary-950/50'} ${visibleDays.length ? 'py-5' : wide ? 'flex-col !px-0 pb-5 text-center' : 'flex-col py-12 text-center'}`}>
+                  {landscape && <div aria-hidden="true" className="winter-forest">
+                    {[0, 1, 2, 3, 4, 5].map(i => <i key={i} className="fa-solid fa-tree" />)}
+                  </div>}
+                  {winter ? <SnowGlobe christmas={hessenDate(now).slice(5, 7) === '12'} /> :
+                    <HolidayScene name={name} wide={wide} />}
+                  <div className={landscape ? 'winter-copy' : wide ? 'px-4' : ''}>
+                    <p className={landscape ? 'text-xs font-medium' : 'text-xs font-medium text-primary-800 dark:text-primary-200'}>
+                      {Array.from(new Set([start, end]), date => format(new Date(date + 'T12:00:00'), 'd. MMMM', { locale: de })).join(' – ')}
+                    </p>
+                    <h2 className={landscape ? 'my-1 text-xl font-bold' : 'section-title'}>{active && start !== end ? 'Es sind ' + name + '!' : name}</h2>
+                    <p className={landscape ? 'text-sm' : 'text-sm text-surface-600 dark:text-surface-300'}>{returnText(end, district)}</p>
+                  </div>
+                </div>
+              );
+            })}
+            {(showOriginal || visibleDays.length < planDays.length) && (
+              <button type="button" className="btn btn-ghost w-full" aria-expanded={showOriginal} onClick={() => setShowOriginal(value => !value)}>
+                {showOriginal ? 'Originalplan ausblenden' : 'Originalplan anzeigen'}
+              </button>
+            )}
+          </section>
+        )}
         {loading ? (
           <TimetableSkeleton dates={loadingDates} layoutMode={preferences.timetable.layout_mode} />
         ) : error && !data ? (
@@ -211,7 +258,7 @@ const Timetable: React.FC = () => {
             <p className="mt-1 max-w-md text-sm text-surface-500">{error}</p>
             <button className="btn btn-secondary mt-4" onClick={refresh}>Erneut versuchen</button>
           </div>
-        ) : lessonCount === 0 && visibleExamCount === 0 && noticeCount === 0 ? (
+        ) : !visibleDays.length && breaks.size ? null : lessonCount === 0 && visibleExamCount === 0 && noticeCount === 0 ? (
           <div className="card flex min-h-64 flex-col items-center justify-center text-center">
             <CalendarDaysIcon className="mb-3 h-10 w-10 text-surface-300" />
             <h2 className="empty-state-title">Keine Stunden eingetragen</h2>
