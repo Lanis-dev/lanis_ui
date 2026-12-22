@@ -46,3 +46,16 @@ test('dashboard countdown and widget ranges use the same return date', () => {
   assert.equal(ranges[2].end, '2027-01-12');
   assert.equal(widgetHolidays('2', '2027-02-08')[0].name, 'Osterferien');
 });
+
+test('dashboard keeps the correct scene from countdown through the break', () => {
+  for (const [before, during, name] of [
+    ['2027-03-20', '2027-03-26', 'Osterferien'],
+    ['2027-06-26', '2027-07-12', 'Sommerferien'],
+    ['2027-10-01', '2027-10-06', 'Herbstferien'],
+  ]) {
+    assert.equal(holidayMessage(before)?.scene, name);
+    assert.equal(holidayMessage(during)?.scene, name);
+  }
+  assert.equal(holidayMessage('2027-05-17')?.scene, 'pause');
+  assert.equal(holidayMessage('2027-05-07', '14')?.scene, 'pause');
+});

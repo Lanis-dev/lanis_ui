@@ -1,3 +1,4 @@
+import { HolidayScene } from '../shared/HolidayScene';
 import { useSchoolDistrict } from '../../hooks/useSchoolDistrict';
 import { SnowGlobe } from '../dashboard/HolidayGreeting';
 import { hessenDate, hessenHoliday, returnText } from '../../utils/hessenHolidays';
@@ -223,15 +224,15 @@ const Timetable: React.FC = () => {
               const winter = name === 'Weihnachtsferien';
               const landscape = winter && !visibleDays.length;
               const active = start <= hessenDate(now) && hessenDate(now) <= end;
-              const icon = name === 'Sommerferien' ? 'sun' : name === 'Herbstferien' ? 'leaf' : name === 'Osterferien' ? 'egg' : 'mug-hot';
+              const wide = !winter && !visibleDays.length;
               return (
-                <div key={start} className={`relative isolate flex items-center justify-center gap-4 overflow-hidden px-4 ${landscape ? 'winter-break' : 'bg-primary-50 dark:bg-primary-950/50'} ${visibleDays.length ? 'py-5' : 'flex-col py-12 text-center'}`}>
+                <div key={start} className={`relative isolate flex items-center justify-center gap-4 overflow-hidden px-4 ${landscape ? 'winter-break' : wide ? 'bg-surface-50 dark:bg-surface-800' : 'bg-primary-50 dark:bg-primary-950/50'} ${visibleDays.length ? 'py-5' : wide ? 'flex-col !px-0 pb-5 text-center' : 'flex-col py-12 text-center'}`}>
                   {landscape && <div aria-hidden="true" className="winter-forest">
                     {[0, 1, 2, 3, 4, 5].map(i => <i key={i} className="fa-solid fa-tree" />)}
                   </div>}
                   {winter ? <SnowGlobe christmas={hessenDate(now).slice(5, 7) === '12'} /> :
-                    <i aria-hidden="true" className={`fa-solid fa-${icon} text-3xl text-primary-600 dark:text-primary-300`} />}
-                  <div className={landscape ? 'winter-copy' : ''}>
+                    <HolidayScene name={name} wide={wide} />}
+                  <div className={landscape ? 'winter-copy' : wide ? 'px-4' : ''}>
                     <p className={landscape ? 'text-xs font-medium' : 'text-xs font-medium text-primary-800 dark:text-primary-200'}>
                       {Array.from(new Set([start, end]), date => format(new Date(date + 'T12:00:00'), 'd. MMMM', { locale: de })).join(' – ')}
                     </p>

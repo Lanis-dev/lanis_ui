@@ -105,15 +105,15 @@ export function holidayMessage(date: string, district?: string) {
     const title = greeting || (vacation ? 'Es sind ' + vacation.name + '!' : holiday!);
     const detail = [regional && 'Regional abweichend', greeting && vacation?.name, returnText(vacation?.end || date, district)]
       .filter(Boolean).join(' · ');
-    return { winter, title, detail };
+    return { winter, title, detail, scene: vacation?.name ?? 'pause' };
   }
   const upcoming = breaks.find(b => b.start > date);
   if (upcoming && upcoming.start <= shift(date, 7)) {
     const days = (Date.parse(upcoming.start) - Date.parse(date)) / dayMs;
-    return { winter, title: greeting || (days === 1 ? 'Morgen beginnen die ' + upcoming.name + '!' : 'Noch ' + days + ' Tage bis zu den ' + upcoming.name + '!'),
+    return { winter, scene: upcoming.name, title: greeting || (days === 1 ? 'Morgen beginnen die ' + upcoming.name + '!' : 'Noch ' + days + ' Tage bis zu den ' + upcoming.name + '!'),
       detail: shortDate.format(Date.parse(upcoming.start)) + ' – ' + shortDate.format(Date.parse(upcoming.end)) };
   }
-  if (winter) return { winter, title: greeting || (md < '03-01' || md > '12-26' ? 'Schöne Winterzeit!' : 'Schöne Adventszeit!'), detail: 'Schüttle die Schneekugel' };
+  if (winter) return { winter, scene: 'winter', title: greeting || (md < '03-01' || md > '12-26' ? 'Schöne Winterzeit!' : 'Schöne Adventszeit!'), detail: 'Schüttle die Schneekugel' };
 }
 
 // Send compact ranges with the account preferences so native widgets can roll

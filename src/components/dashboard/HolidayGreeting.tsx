@@ -1,3 +1,4 @@
+import { HolidayScene } from '../shared/HolidayScene';
 import { useEffect, useState } from 'react';
 import { useSchoolDistrict } from '../../hooks/useSchoolDistrict';
 import { hessenDate, holidayMessage } from '../../utils/hessenHolidays';
@@ -38,7 +39,7 @@ export default function HolidayGreeting() {
   return (
     <aside className="card mb-6 flex items-center gap-4 !py-3 !px-4">
       {message.winter ? <SnowGlobe christmas={date.slice(5, 7) === '12' && date.slice(8) <= '26'} /> :
-        <i aria-hidden="true" className="fa-solid fa-calendar-day text-xl text-primary-600 dark:text-primary-400" />}
+        <HolidayScene key={message.scene} name={message.scene} />}
       <div>
         <h2 className="item-title">{message.title}</h2>
         <p className="text-sm text-surface-600 dark:text-surface-300">{message.detail}</p>
