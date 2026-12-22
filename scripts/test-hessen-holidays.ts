@@ -70,3 +70,19 @@ test('only visible final school days before vacations trigger the question', () 
   assert.equal(preBreakDay(['2028-12-22'])?.name, 'Weihnachtsferien');
   assert.equal(widgetHolidays('14', '2026-12-18').find(r => r.name === 'Weihnachtsferien')?.lastSchoolDay, '2026-12-18');
 });
+
+import { startedBreak } from '../src/utils/breakStart';
+import type { TimetableResponse } from '../src/types';
+test('break starts at the final Berlin bell and spans the weekend', () => {
+  const plan = { days: [{ date: '2027-06-25', lessons: [
+    { subject: 'A', period: 3, end_time: '10:25' },
+    { subject: 'B', period: 4, end_time: '11:10' },
+    { subject: 'C', period: 5, end_time: '12:15', cancelled: true },
+  ] }] } as TimetableResponse;
+  const at = (time: string, cutoff: number | null) => startedBreak(new Date('2027-06-25T' + time + 'Z'), undefined, plan, cutoff);
+  assert.equal(at('08:24', 3), undefined);
+  assert.equal(at('08:25', 3)?.name, 'Sommerferien');
+  assert.equal(at('08:25', 0), undefined);
+  assert.equal(at('09:10', null)?.name, 'Sommerferien');
+  assert.equal(startedBreak(new Date('2027-06-26T00:00Z'), undefined, undefined, null)?.name, 'Sommerferien');
+});

@@ -91,6 +91,11 @@ function lastSchoolDay(start: string, district?: string) {
   }
 }
 
+export function upcomingBreak(today: string, district?: string) {
+  const next = breaks.find(b => b.start > today);
+  if (next) return { ...next, date: lastSchoolDay(next.start, district) };
+}
+
 export function preBreakDay(dates: string[], district?: string) {
   const next = breaks.find(b => dates.some(date => date < b.start));
   if (!next) return;

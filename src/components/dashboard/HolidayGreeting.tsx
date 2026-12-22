@@ -1,3 +1,9 @@
+import { useAuth } from '../../contexts/AuthContext';
+import { usePreferences } from '../../contexts/PreferencesContext';
+import { useCachedResource } from '../../hooks/useCachedResource';
+import { timetableAPI } from '../../services/api';
+import { startedBreak } from '../../utils/breakStart';
+import { upcomingBreak } from '../../utils/hessenHolidays';
 import { HolidayScene } from '../shared/HolidayScene';
 import { useEffect, useState } from 'react';
 import { useSchoolDistrict } from '../../hooks/useSchoolDistrict';
@@ -24,9 +30,20 @@ export function SnowGlobe({ christmas }: { christmas: boolean }) {
 
 export default function HolidayGreeting() {
   const district = useSchoolDistrict();
-  const [date, setDate] = useState(() => hessenDate());
+  const [now, setNow] = useState(() => new Date());
+  const date = hessenDate(now);
+  const { token } = useAuth();
+  const { preferences } = usePreferences();
+  const { data } = useCachedResource(
+    JSON.stringify(['timetable', 'rolling', 'personal', undefined, preferences.vertretungsplan.class_override, true, date]),
+    (signal, refresh) => timetableAPI.getResolvedTimetable(token!, {
+      view_mode: 'rolling', plan_mode: 'personal', show_substitutions: true, refresh,
+    }, signal),
+    upcomingBreak(date, district)?.date === date,
+  );
+  const early = startedBreak(now, district, data, preferences.timetable.pre_break_dismissal);
   useEffect(() => {
-    const refresh = () => setDate(hessenDate());
+    const refresh = () => setNow(new Date());
     const timer = window.setInterval(refresh, 60000);
     document.addEventListener('visibilitychange', refresh);
     return () => {
@@ -34,7 +51,7 @@ export default function HolidayGreeting() {
       document.removeEventListener('visibilitychange', refresh);
     };
   }, []);
-  const message = holidayMessage(date, district);
+  const message = holidayMessage(early?.start ?? date, district);
   if (!message) return null;
   return (
     <aside className="card mb-6 flex items-center gap-4 !py-3 !px-4">

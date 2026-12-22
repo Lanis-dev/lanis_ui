@@ -98,7 +98,7 @@ object Widgets {
         val lessons = WidgetModel.scheduledLessons(state, changes || preferences?.optBoolean("showSubstitutions", true) != false)
             .filter { holidayOn(it.date) == null }
         val date = if (changes) WidgetModel.changesDay(data, lessons, now) else WidgetModel.schoolDay(lessons, now)
-        val holiday = holidayOn(today) ?: holidayOn(today.plusDays(1))?.takeIf { date != today }
+        val holiday = holidays.firstOrNull { it.lastSchoolDay != null && it.started(now, lessons, data) } ?: holidayOn(today)
         val hasNotice = changes && date != null && WidgetModel.notices(data, date).isNotEmpty()
         val unavailable = state.optString("syncError").isNotEmpty() || WidgetModel.hasSubstitutionSourceError(data)
         val refreshIcon = if (unavailable || refreshing) 0 else R.drawable.ic_refresh
@@ -122,6 +122,7 @@ object Widgets {
             if (changes && signedIn && !locked && unavailable) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.widget_count, View.GONE)
         views.setViewVisibility(R.id.widget_detail, View.GONE)
+        views.setViewVisibility(R.id.widget_artwork, View.GONE)
         views.setViewVisibility(R.id.widget_empty, View.GONE)
         views.setViewVisibility(R.id.widget_more, View.GONE)
         views.setViewVisibility(R.id.widget_refresh_control, if (signedIn && !changes) View.VISIBLE else View.GONE)
@@ -145,8 +146,8 @@ object Widgets {
             holiday != null && !hasNotice -> {
                 views.setViewVisibility(R.id.widget_refresh_control, View.GONE)
                 message(holiday.title(today), holiday.detail())
-                views.setTextViewText(R.id.widget_empty, holiday.scene(today))
-                views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
+                views.setImageViewResource(R.id.widget_artwork, holiday.artwork())
+                views.setViewVisibility(R.id.widget_artwork, View.VISIBLE)
             }
             data == null -> if (unavailable) {
                 message("Stundenplan nicht verfügbar", "Zum Öffnen tippen oder aktualisieren.")

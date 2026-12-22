@@ -23,7 +23,7 @@ export const examPeriods = (value: string | null): number[] => {
   return [...periods].sort((a, b) => a - b);
 };
 
-const lessonPeriods = (lesson: TimetableLesson): number[] => {
+export const lessonPeriods = (lesson: TimetableLesson): number[] => {
   const parsed = examPeriods(String(lesson.period ?? ''));
   if (parsed.length !== 1) return parsed;
   return Array.from({ length: Math.max(1, lesson.duration || 1) }, (_, index) => parsed[0] + index);

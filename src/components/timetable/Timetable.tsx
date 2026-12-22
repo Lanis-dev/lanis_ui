@@ -1,3 +1,4 @@
+import { startedBreak } from '../../utils/breakStart';
 import { DismissalSelect } from './DismissalSelect';
 import { HolidayScene } from '../shared/HolidayScene';
 import { useSchoolDistrict } from '../../hooks/useSchoolDistrict';
@@ -84,18 +85,23 @@ const Timetable: React.FC = () => {
   const [showOriginal, setShowOriginal] = useState(false);
   const dismissal = preferences.timetable.pre_break_dismissal;
   const lastDay = useMemo(() => preBreakDay((data?.days || []).map(day => day.date), district), [data, district]);
-  const shortDate = dismissal ? lastDay?.date : undefined;
+  const early = planMode === 'personal' && !selectedWeek ? startedBreak(now, district, data, dismissal) : undefined;
+  const finished = early?.date;
+  const shortDate = dismissal && !finished ? lastDay?.date : undefined;
   const breaks = new Map<string, { name: string; start: string; end: string }>();
   const visibleDays = useMemo(() => (data?.days || []).filter(day => {
     const { holiday, vacation, regional } = hessenHoliday(day.date, district);
-    return showOriginal || (!holiday && !vacation) || regional;
+    return showOriginal || (day.date !== finished && !holiday && !vacation) || regional;
   }).map(day => !showOriginal && dismissal != null && day.date === shortDate
     ? { ...day, lessons: throughPeriod(day.lessons, data?.time_slots || [], dismissal) }
-    : day), [data, district, showOriginal, shortDate, dismissal]);
+    : day), [data, district, showOriginal, shortDate, dismissal, finished]);
   for (const { date } of planDays) {
     const { holiday, vacation, regional } = hessenHoliday(date, district);
     if (vacation) breaks.set(vacation.start, vacation);
     else if (holiday) breaks.set(date, { name: regional ? holiday + ' (regional abweichend)' : holiday, start: date, end: date });
+  }
+  if (early && planDays.some(day => day.date === early.date || (day.date > early.date && day.date < early.start))) {
+    breaks.set(early.start, early);
   }
   const hasAlternatingWeeks = Boolean(data?.has_alternating_weeks);
   const activeWeek = data?.active_week;
@@ -245,7 +251,7 @@ const Timetable: React.FC = () => {
             {Array.from(breaks.values(), ({ name, start, end }) => {
               const winter = name === 'Weihnachtsferien';
               const landscape = winter && !visibleDays.length;
-              const active = start <= hessenDate(now) && hessenDate(now) <= end;
+              const active = early?.start === start || start <= hessenDate(now) && hessenDate(now) <= end;
               const wide = !winter && !visibleDays.length;
               return (
                 <div key={start} className={`relative isolate flex items-center justify-center gap-4 overflow-hidden px-4 ${landscape ? 'winter-break' : wide ? 'bg-surface-50 dark:bg-surface-800' : 'bg-primary-50 dark:bg-primary-950/50'} ${visibleDays.length ? 'py-5' : wide ? 'flex-col !px-0 pb-5 text-center' : 'flex-col py-12 text-center'}`}>
