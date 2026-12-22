@@ -2,7 +2,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences } from '../../contexts/PreferencesContext';
 import { useCachedResource } from '../../hooks/useCachedResource';
 import { timetableAPI } from '../../services/api';
-import { startedBreak } from '../../utils/breakStart';
+import { breakStatus } from '../../utils/breakStart';
 import { upcomingBreak } from '../../utils/hessenHolidays';
 import { HolidayScene } from '../shared/HolidayScene';
 import { useEffect, useState } from 'react';
@@ -34,31 +34,37 @@ export default function HolidayGreeting() {
   const date = hessenDate(now);
   const { token } = useAuth();
   const { preferences } = usePreferences();
+  const lastDay = upcomingBreak(date, district)?.date;
   const { data } = useCachedResource(
     JSON.stringify(['timetable', 'rolling', 'personal', undefined, preferences.vertretungsplan.class_override, true, date]),
     (signal, refresh) => timetableAPI.getResolvedTimetable(token!, {
       view_mode: 'rolling', plan_mode: 'personal', show_substitutions: true, refresh,
     }, signal),
-    upcomingBreak(date, district)?.date === date,
+    !!lastDay && lastDay >= date && Date.parse(lastDay) - Date.parse(date) <= 6 * 86400000,
   );
-  const early = startedBreak(now, district, data, preferences.timetable.pre_break_dismissal);
+  const status = breakStatus(now, district, data, preferences.timetable.pre_break_dismissal);
   useEffect(() => {
-    const refresh = () => setNow(new Date());
-    const timer = window.setInterval(refresh, 60000);
+    let timer: number;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      setNow(new Date());
+      timer = window.setTimeout(refresh, 60000 - Date.now() % 60000);
+    };
+    refresh();
     document.addEventListener('visibilitychange', refresh);
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', refresh);
     };
   }, []);
-  const message = holidayMessage(early?.start ?? date, district);
+  const message = holidayMessage(status?.started ? status.start : date, district);
   if (!message) return null;
   return (
     <aside className="card mb-6 flex items-center gap-4 !py-3 !px-4">
       {message.winter ? <SnowGlobe christmas={date.slice(5, 7) === '12' && date.slice(8) <= '26'} /> :
         <HolidayScene key={message.scene} name={message.scene} />}
       <div>
-        <h2 className="item-title">{message.title}</h2>
+        <h2 className="item-title">{status?.name === message.scene && status.title ? status.title : message.title}</h2>
         <p className="text-sm text-surface-600 dark:text-surface-300">{message.detail}</p>
       </div>
     </aside>

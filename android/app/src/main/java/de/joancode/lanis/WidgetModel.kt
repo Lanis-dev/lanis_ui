@@ -24,7 +24,57 @@ object WidgetModel {
         val cutoff = preferences?.optInt("earlyDismissal") ?: 0
         val earlyDates = if (cutoff in 1..12)
             WidgetHoliday.read(preferences).mapNotNull { it.lastSchoolDay }.associateWith { cutoff } else emptyMap()
-        return lessons(state.optJSONObject("timetable"), showSubstitutions, earlyDates)
+        val data = state.optJSONObject("timetable")
+        val schedule = lessons(data, showSubstitutions, earlyDates)
+        if (earlyDates.isEmpty() || data == null || !data.has("exams")) return schedule
+        return withExams(data, earlyDates.keys, schedule)
+    }
+
+    // A portal exam replaces the normal lesson, even if it was cancelled or cut short.
+    private fun withExams(data: JSONObject, dates: Set<LocalDate>, schedule: List<Lesson>): List<Lesson> {
+        val exams = data.optJSONArray("exams") ?: return schedule
+        val days = data.optJSONArray("days") ?: return schedule
+        val available = (0 until days.length()).mapNotNull { days.optJSONObject(it)?.optString("date") }.toSet()
+        val slots = data.optJSONArray("time_slots")
+        val original = lessons(data)
+        val result = schedule.toMutableList()
+        val numbers = Regex("[0-9]+")
+        fun periods(label: String) = numbers.findAll(label).mapNotNull { it.value.toIntOrNull() }.toList()
+        fun time(date: LocalDate, period: Int, start: Boolean): String {
+            val key = if (start) "start_time" else "end_time"
+            for (i in 0 until (slots?.length() ?: 0)) {
+                val slot = slots?.optJSONObject(i) ?: continue
+                if (slot.optInt("period") == period && slot.text(key).isNotBlank()) return slot.text(key)
+            }
+            val lesson = original.firstOrNull {
+                it.date == date && (if (start) periods(it.period).firstOrNull() else periods(it.period).lastOrNull()) == period
+            } ?: return ""
+            return if (start) lesson.start else lesson.end
+        }
+        for (i in 0 until exams.length()) {
+            val exam = exams.optJSONObject(i) ?: continue
+            val date = dates.find { it.toString() == exam.text("date") } ?: continue
+            if (date.toString() !in available) continue
+            val hours = exam.text("hours")
+            if (':' in hours) continue
+            val occupied = sortedSetOf<Int>()
+            for (part in hours.split(',')) {
+                val values = periods(part)
+                val first = values.firstOrNull() ?: continue
+                if (first in 1..30 && values.last() in first..30) occupied.addAll(first..values.last())
+            }
+            for (first in occupied.filter { it - 1 !in occupied }) {
+                var last = first
+                while (last + 1 in occupied) last++
+                result.removeAll { lesson ->
+                    lesson.date == date && periods(lesson.period).let { it.isNotEmpty() && it.first() >= first && it.last() <= last }
+                }
+                result.add(Lesson(date, time(date, first, true), time(date, last, false),
+                    exam.text("course_name").ifBlank { "Klausur" }, "", "", false, false, exam.text("type"),
+                    if (first == last) "$first" else "$first–$last"))
+            }
+        }
+        return result.sortedWith(compareBy<Lesson> { it.date }.thenBy { it.start.ifEmpty { "99:99" } })
     }
 
     private fun splitEnd(start: String, end: String, kept: Int, total: Int): String = runCatching {

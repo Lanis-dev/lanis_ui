@@ -1,4 +1,4 @@
-import { startedBreak } from '../../utils/breakStart';
+import { breakStatus } from '../../utils/breakStart';
 import { DismissalSelect } from './DismissalSelect';
 import { HolidayScene } from '../shared/HolidayScene';
 import { useSchoolDistrict } from '../../hooks/useSchoolDistrict';
@@ -85,7 +85,8 @@ const Timetable: React.FC = () => {
   const [showOriginal, setShowOriginal] = useState(false);
   const dismissal = preferences.timetable.pre_break_dismissal;
   const lastDay = useMemo(() => preBreakDay((data?.days || []).map(day => day.date), district), [data, district]);
-  const early = planMode === 'personal' && !selectedWeek ? startedBreak(now, district, data, dismissal) : undefined;
+  const status = planMode === 'personal' && !selectedWeek ? breakStatus(now, district, data, dismissal) : undefined;
+  const early = status?.started ? status : undefined;
   const finished = early?.date;
   const shortDate = dismissal && !finished ? lastDay?.date : undefined;
   const breaks = new Map<string, { name: string; start: string; end: string }>();
@@ -100,8 +101,8 @@ const Timetable: React.FC = () => {
     if (vacation) breaks.set(vacation.start, vacation);
     else if (holiday) breaks.set(date, { name: regional ? holiday + ' (regional abweichend)' : holiday, start: date, end: date });
   }
-  if (early && planDays.some(day => day.date === early.date || (day.date > early.date && day.date < early.start))) {
-    breaks.set(early.start, early);
+  if (status && planDays.some(day => day.date >= status.date && day.date < status.start)) {
+    breaks.set(status.start, status);
   }
   const hasAlternatingWeeks = Boolean(data?.has_alternating_weeks);
   const activeWeek = data?.active_week;
@@ -267,7 +268,7 @@ const Timetable: React.FC = () => {
                     <p className={landscape ? 'text-xs font-medium' : 'text-xs font-medium text-primary-800 dark:text-primary-200'}>
                       {Array.from(new Set([start, end]), date => format(new Date(date + 'T12:00:00'), 'd. MMMM', { locale: de })).join(' – ')}
                     </p>
-                    <h2 className={landscape ? 'my-1 text-xl font-bold' : 'section-title'}>{active && start !== end ? 'Es sind ' + name + '!' : name}</h2>
+                    <h2 className={landscape ? 'my-1 text-xl font-bold' : 'section-title'}>{active && start !== end ? 'Es sind ' + name + '!' : status?.start === start ? status.title ?? name : name}</h2>
                     <p className={landscape ? 'text-sm' : 'text-sm text-surface-600 dark:text-surface-300'}>{returnText(end, district)}</p>
                   </div>
                 </div>

@@ -71,7 +71,7 @@ test('only visible final school days before vacations trigger the question', () 
   assert.equal(widgetHolidays('14', '2026-12-18').find(r => r.name === 'Weihnachtsferien')?.lastSchoolDay, '2026-12-18');
 });
 
-import { startedBreak } from '../src/utils/breakStart';
+import { breakStatus } from '../src/utils/breakStart';
 import type { TimetableResponse } from '../src/types';
 test('break starts at the final Berlin bell and spans the weekend', () => {
   const plan = { days: [{ date: '2027-06-25', lessons: [
@@ -79,10 +79,22 @@ test('break starts at the final Berlin bell and spans the weekend', () => {
     { subject: 'B', period: 4, end_time: '11:10' },
     { subject: 'C', period: 5, end_time: '12:15', cancelled: true },
   ] }] } as TimetableResponse;
-  const at = (time: string, cutoff: number | null) => startedBreak(new Date('2027-06-25T' + time + 'Z'), undefined, plan, cutoff);
-  assert.equal(at('08:24', 3), undefined);
-  assert.equal(at('08:25', 3)?.name, 'Sommerferien');
-  assert.equal(at('08:25', 0), undefined);
-  assert.equal(at('09:10', null)?.name, 'Sommerferien');
-  assert.equal(startedBreak(new Date('2027-06-26T00:00Z'), undefined, undefined, null)?.name, 'Sommerferien');
+  const at = (time: string, cutoff: number | null) => breakStatus(new Date('2027-06-25T' + time + 'Z'), undefined, plan, cutoff);
+  assert.equal(at('08:24', 3)?.title, 'Die Sommerferien beginnen in einer Minute!');
+  assert.equal(at('08:25', 3)?.started, true);
+  assert.equal(at('08:25', 0)?.title, 'Die Sommerferien beginnen in 45 Minuten!');
+  assert.equal(at('09:10', null)?.started, true);
+  assert.equal(breakStatus(new Date('2027-06-26T00:00Z'), undefined, undefined, null)?.name, 'Sommerferien');
+});
+
+test('countdown follows an explicit exam over a cancelled matching lesson', () => {
+  const date = '2026-12-22';
+  const plan = { days: [{ date, lessons: [{ subject: 'D', course_name: 'Deutsch', period: '3–4', cancelled: true, end_time: '11:10' }] }],
+    exams: [{ date, course_name: 'Deutsch', hours: '3., 4.' }] } as TimetableResponse;
+  const at = (time: string) => breakStatus(new Date('2026-12-' + time + 'Z'), undefined, plan, 3);
+  assert.match(at('21T10:09')!.title!, /2 Tagen/);
+  assert.match(at('21T10:10')!.title!, /24 Stunden/);
+  assert.match(at('22T09:10')!.title!, /60 Minuten/);
+  assert.match(at('22T10:09')!.title!, /einer Minute/);
+  assert.equal(at('22T10:10')?.started, true);
 });

@@ -164,7 +164,7 @@ export const timetableEntries = (lessons: TimetableLesson[], exams: StudyGroupEx
     }
     for (const run of runs(periods)) {
       // Explicit exams retain their portal times even on shortened school days.
-    const overlapping = examSources.filter(lesson => lessonPeriods(lesson).some(period => run.includes(period)));
+      const overlapping = examSources.filter(lesson => lessonPeriods(lesson).some(period => run.includes(period)));
       // Lerngruppen IDs and Mein-Unterricht IDs belong to different namespaces.
       // Use the course name supplied by the existing backend course mapping.
       const matches = (lesson: TimetableLesson) => Boolean(exam.course_name) && normalize(lesson.course_name) === normalize(exam.course_name);
@@ -172,6 +172,7 @@ export const timetableEntries = (lessons: TimetableLesson[], exams: StudyGroupEx
       const base = matching[0];
       const examLesson = atPeriods({
         ...base,
+        cancelled: false,
         subject: exam.course_name || 'Klausur',
         homework: matching.flatMap(lesson => lesson.homework || []),
       }, run, slots);
