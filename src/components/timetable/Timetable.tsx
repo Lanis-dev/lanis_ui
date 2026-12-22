@@ -84,7 +84,7 @@ const Timetable: React.FC = () => {
   const [showOriginal, setShowOriginal] = useState(false);
   const dismissal = preferences.timetable.pre_break_dismissal;
   const lastDay = useMemo(() => preBreakDay((data?.days || []).map(day => day.date), district), [data, district]);
-  const shortDate = dismissal != null ? lastDay?.date : undefined;
+  const shortDate = dismissal ? lastDay?.date : undefined;
   const breaks = new Map<string, { name: string; start: string; end: string }>();
   const visibleDays = useMemo(() => (data?.days || []).filter(day => {
     const { holiday, vacation, regional } = hessenHoliday(day.date, district);

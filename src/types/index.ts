@@ -132,6 +132,7 @@ export interface UserPreferences {
     show_substitutions: boolean;
     show_homework: boolean;
     show_exams: boolean;
+    /** null = unanswered, 0 = full day, 1–12 = last period. */
     pre_break_dismissal: number | null;
     class_colors: Record<string, string>;
   };
