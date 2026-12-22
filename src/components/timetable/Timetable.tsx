@@ -108,15 +108,6 @@ const Timetable: React.FC = () => {
 
   const weekOverride = timetableViewMode === 'week' && hasAlternatingWeeks ? selectedWeek : undefined;
   const displayedExams = preferences.timetable.show_exams ? exams : [];
-  const holidayNotices = planDays.filter(day => !visibleDays.includes(day)).flatMap(day => {
-    const date = format(new Date(day.date + 'T12:00:00'), 'dd.MM.');
-    return [
-      ...displayedExams.filter(exam => exam.date === day.date).map(exam =>
-        [date, exam.type || 'Klausur', exam.course_name, exam.hours].filter(Boolean).join(' · ')),
-      ...(day.substitutionNotices || []).map(item =>
-        [date, item.kind || 'Vertretung', item.subject, item.info].filter(Boolean).join(' · ')),
-    ];
-  });
   const entriesByDate = useMemo(() => new Map(visibleDays.map(day => [
     day.date, timetableEntries(day.lessons, preferences.timetable.show_exams ? (data?.exams || []).filter(exam => exam.date === day.date) : [], data?.time_slots || []),
   ])), [data, visibleDays, preferences.timetable.show_exams]);
@@ -250,12 +241,6 @@ const Timetable: React.FC = () => {
                 </div>
               );
             })}
-            {holidayNotices.length > 0 && (
-              <div className="p-4 text-sm text-surface-700 dark:text-surface-200">
-                <p className="font-semibold">Im Schulportal eingetragen</p>
-                {holidayNotices.map((notice, index) => <p key={index}>{notice}</p>)}
-              </div>
-            )}
             {(showOriginal || visibleDays.length < planDays.length) && (
               <button type="button" className="btn btn-ghost w-full" aria-expanded={showOriginal} onClick={() => setShowOriginal(value => !value)}>
                 {showOriginal ? 'Originalplan ausblenden' : 'Originalplan anzeigen'}
