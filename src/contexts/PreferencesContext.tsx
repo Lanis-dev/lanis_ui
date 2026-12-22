@@ -37,12 +37,14 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
 interface CachedPreferences {
   preferences: UserPreferences;
   dirty: boolean;
+  confirmedDismissal?: number | null;
 }
 
 interface PreferencesContextType {
   preferences: UserPreferences;
   isLoading: boolean;
   isSaving: boolean;
+  dismissalPending: boolean;
   syncError: string;
   updatePreferences: (patch: UserPreferencesPatch) => Promise<boolean>;
 }
@@ -164,6 +166,7 @@ const readCache = (cacheKey: string | null): CachedPreferences | null => {
     return {
       preferences: normalizePreferences(parsed.preferences),
       dirty: parsed.dirty === true,
+      confirmedDismissal: parsed.confirmedDismissal,
     };
   } catch {
     return null;
@@ -175,6 +178,7 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode; sync?: b
   const { setThemeColor, setThemeMode } = useTheme();
   const [preferences, setPreferences] = useState<UserPreferences>(DEFAULT_USER_PREFERENCES);
   const [isLoading, setIsLoading] = useState(true);
+  const [dismissalPending, setDismissalPending] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [syncError, setSyncError] = useState('');
   const [loadedCacheKey, setLoadedCacheKey] = useState<string | null>(null);
@@ -199,7 +203,11 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode; sync?: b
     generation = captureAccountDataGeneration(),
   ) => {
     if (!cacheKey || !canWriteAccountData(generation)) return;
-    localStorage.setItem(cacheKey, JSON.stringify({ preferences: next, dirty } satisfies CachedPreferences));
+    const previous = readCache(cacheKey);
+    const confirmedDismissal = !dirty ? next.timetable.pre_break_dismissal
+      : previous?.dirty ? previous.confirmedDismissal : previous?.preferences.timetable.pre_break_dismissal;
+    setDismissalPending(dirty && next.timetable.pre_break_dismissal !== confirmedDismissal);
+    localStorage.setItem(cacheKey, JSON.stringify({ preferences: next, dirty, confirmedDismissal } satisfies CachedPreferences));
   }, [cacheKey]);
 
   useEffect(() => {
@@ -245,7 +253,12 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode; sync?: b
           dashboard: { ...localFallback.dashboard, ...response.preferences.dashboard },
         });
         if (!response.stored || cached?.dirty) {
+          const remoteDismissal = next.timetable.pre_break_dismissal;
           next = cached?.preferences || localFallback;
+          // Reapply an offline choice only if the account still has our previous value.
+          if (response.stored && cached?.confirmedDismissal !== remoteDismissal) {
+            next = mergePreferences(next, { timetable: { pre_break_dismissal: remoteDismissal } });
+          }
           const migrated = await settingsAPI.updatePreferences(token, next, controller.signal);
           if (controller.signal.aborted || !canWriteAccountData(writeGeneration)) return;
           next = normalizePreferences({
@@ -355,6 +368,7 @@ export const PreferencesProvider: React.FC<{ children: React.ReactNode; sync?: b
       preferences,
       isLoading: isLoading || Boolean(sync && token && cacheKey && loadedCacheKey !== cacheKey),
       isSaving,
+      dismissalPending,
       syncError,
       updatePreferences,
     }}>

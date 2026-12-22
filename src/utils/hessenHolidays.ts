@@ -116,8 +116,8 @@ export function nextSchoolDay(date: string, district?: string) {
 export const returnText = (date: string, district?: string) =>
   'Die Schule beginnt wieder am ' + shortDate.format(Date.parse(nextSchoolDay(date, district))) + '.';
 
-export function holidayMessage(date: string, district?: string) {
-  const { holiday, vacation, regional } = hessenHoliday(date, district);
+export function holidayMessage(date: string, district?: string, activeBreakStart?: string) {
+  const { holiday, vacation, regional } = hessenHoliday(activeBreakStart ?? date, district);
   const md = date.slice(5);
   const winter = md >= '12-01' || md < '03-01';
   const greeting = md >= '12-24' && md <= '12-26' ? 'Frohe Weihnachten!'

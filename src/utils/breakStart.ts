@@ -6,12 +6,13 @@ const berlinHour = new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin',
 
 function finalBell(date: string, data: TimetableResponse | undefined, cutoff: number | null) {
   const day = data?.days.find(day => day.date === date);
-  if (!day) return;
+  if (!day || data?.exams_error) return;
   const slots = data?.time_slots || [];
   const lessons = cutoff ? throughPeriod(day.lessons, slots, cutoff) : day.lessons;
   const entries = timetableEntries(lessons, data?.exams?.filter(exam => exam.date === date) || [], slots, day.lessons);
   let latest = '';
   for (const { lesson, exam } of entries) {
+    if (exam && /abgabe|frist/i.test(exam.hours || '') && !lesson.period) continue;
     if (!exam && lesson.cancelled) continue;
     const period = lessonPeriods(lesson).slice(-1)[0];
     const end = lesson.end_time || slots.find(slot => slot.period === period)?.end_time;

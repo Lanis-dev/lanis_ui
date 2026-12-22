@@ -19,15 +19,19 @@ object WidgetModel {
         return (0 until sources.length()).any { sources.optJSONObject(it)?.optBoolean("error") == true }
     }
 
+    fun incompleteTimetable(data: JSONObject?) =
+        hasSubstitutionSourceError(data) || !data?.text("exams_error").isNullOrBlank()
+
     fun scheduledLessons(state: JSONObject, showSubstitutions: Boolean = true): List<Lesson> {
         val preferences = state.optJSONObject("widgetPreferences")
         val cutoff = preferences?.optInt("earlyDismissal") ?: 0
-        val earlyDates = if (cutoff in 1..12)
-            WidgetHoliday.read(preferences).mapNotNull { it.lastSchoolDay }.associateWith { cutoff } else emptyMap()
-        val data = state.optJSONObject("timetable")
+        val data = state.optJSONObject("timetable") ?: return emptyList()
+        if (data.text("exams_error").isNotBlank()) return lessons(data, showSubstitutions)
+        val dates = WidgetHoliday.read(preferences).mapNotNull { it.lastSchoolDay }.toSet()
+        val earlyDates = if (cutoff in 1..12) dates.associateWith { cutoff } else emptyMap()
         val schedule = lessons(data, showSubstitutions, earlyDates)
-        if (earlyDates.isEmpty() || data == null || !data.has("exams")) return schedule
-        return withExams(data, earlyDates.keys, schedule)
+        if (dates.isEmpty() || !data.has("exams")) return schedule
+        return withExams(data, dates, schedule)
     }
 
     // A portal exam replaces the normal lesson, even if it was cancelled or cut short.
@@ -38,6 +42,7 @@ object WidgetModel {
         val slots = data.optJSONArray("time_slots")
         val original = lessons(data)
         val result = schedule.toMutableList()
+        val replacements = mutableListOf<Lesson>()
         val numbers = Regex("[0-9]+")
         fun periods(label: String) = numbers.findAll(label).mapNotNull { it.value.toIntOrNull() }.toList()
         fun time(date: LocalDate, period: Int, start: Boolean): String {
@@ -48,8 +53,15 @@ object WidgetModel {
             }
             val lesson = original.firstOrNull {
                 it.date == date && (if (start) periods(it.period).firstOrNull() else periods(it.period).lastOrNull()) == period
-            } ?: return ""
-            return if (start) lesson.start else lesson.end
+            }
+            if (lesson != null) return if (start) lesson.start else lesson.end
+            for (block in original.filter { it.date == date }) {
+                val span = periods(block.period)
+                if (span.size != 2 || period !in span.first()..span.last()) continue
+                val count = period - span.first() + (if (start) 0 else 1)
+                return splitEnd(block.start, block.end, count, span.last() - span.first() + 1)
+            }
+            return ""
         }
         for (i in 0 until exams.length()) {
             val exam = exams.optJSONObject(i) ?: continue
@@ -66,15 +78,27 @@ object WidgetModel {
             for (first in occupied.filter { it - 1 !in occupied }) {
                 var last = first
                 while (last + 1 in occupied) last++
-                result.removeAll { lesson ->
-                    lesson.date == date && periods(lesson.period).let { it.isNotEmpty() && it.first() >= first && it.last() <= last }
+                val overlapping = result.filter { lesson ->
+                    lesson.date == date && periods(lesson.period).let { it.isNotEmpty() && it.first() <= last && it.last() >= first }
                 }
-                result.add(Lesson(date, time(date, first, true), time(date, last, false),
+                for (lesson in overlapping) {
+                    result.remove(lesson)
+                    val span = periods(lesson.period)
+                    fun keep(a: Int, b: Int) {
+                        if (a > b) return
+                        result.add(lesson.copy(period = if (a == b) "$a" else "$a–$b",
+                            start = if (a == span.first()) lesson.start else time(date, a, true),
+                            end = if (b == span.last()) lesson.end else time(date, b, false)))
+                    }
+                    keep(span.first(), first - 1)
+                    keep(last + 1, span.last())
+                }
+                replacements.add(Lesson(date, time(date, first, true), time(date, last, false),
                     exam.text("course_name").ifBlank { "Klausur" }, "", "", false, false, exam.text("type"),
                     if (first == last) "$first" else "$first–$last"))
             }
         }
-        return result.sortedWith(compareBy<Lesson> { it.date }.thenBy { it.start.ifEmpty { "99:99" } })
+        return (result + replacements).sortedWith(compareBy<Lesson> { it.date }.thenBy { it.start.ifEmpty { "99:99" } })
     }
 
     private fun splitEnd(start: String, end: String, kept: Int, total: Int): String = runCatching {
@@ -114,12 +138,12 @@ object WidgetModel {
                 }
                 val first = periods.firstOrNull()
                 val start = lesson.text("start_time").ifEmpty { slotTime(first, "start_time") }
-                var end = lesson.text("end_time").ifEmpty { slotTime(periods.lastOrNull(), "end_time") }
-                var label = period
+                val last = first?.let { periods.lastOrNull()?.takeIf { periods.size > 1 } ?: (it + lesson.optInt("duration", 1).coerceIn(1, 30) - 1) }
+                var end = lesson.text("end_time").ifEmpty { slotTime(last, "end_time") }
+                var label = if (first != null && periods.size == 1 && last != first) "$first–$last" else period
                 val cutoff = earlyDates[date]
-                if (cutoff != null && first != null && first > 0) {
+                if (cutoff != null && first != null && last != null && first > 0) {
                     if (first > cutoff) continue
-                    val last = periods.getOrNull(1) ?: (first + lesson.optInt("duration", 1).coerceIn(1, 30) - 1)
                     if (last > cutoff) {
                         label = if (first == cutoff) cutoff.toString() else "$first–$cutoff"
                         end = slotTime(cutoff, "end_time").ifEmpty { splitEnd(start, end, cutoff + 1 - first, last - first + 1) }

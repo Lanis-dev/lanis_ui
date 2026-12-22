@@ -40,7 +40,7 @@ interface LanisNativePlugin {
   getStatus(): Promise<DeviceStatus>;
   sync(): Promise<DeviceStatus>;
   setAppearance(options: { dark: boolean; oled: boolean; accent: string; theme: string; themeMode: 'system' | 'light' | 'dark' | 'oled' }): Promise<void>;
-  setWidgetPreferences(options: { holidays: ReturnType<typeof import('../utils/hessenHolidays').widgetHolidays>; appearance: UserPreferences['appearance']; owner: string; earlyDismissal: number | null; showSubstitutions: boolean; classColors: Record<string, string> }): Promise<void>;
+  setWidgetPreferences(options: { holidays: ReturnType<typeof import('../utils/hessenHolidays').widgetHolidays>; appearance: UserPreferences['appearance']; owner: string; earlyDismissal: number | null; dismissalPending: boolean; showSubstitutions: boolean; classColors: Record<string, string> }): Promise<void>;
   pinWidget(options: { kind: WidgetKind }): Promise<{ requested: boolean }>;
   saveTimetable(options: { data: TimetableResponse; owner: string }): Promise<void>;
   getTimetable(): Promise<{ data?: TimetableResponse; updatedAt: number }>;

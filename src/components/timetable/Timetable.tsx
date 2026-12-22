@@ -88,7 +88,7 @@ const Timetable: React.FC = () => {
   const status = planMode === 'personal' && !selectedWeek ? breakStatus(now, district, data, dismissal) : undefined;
   const early = status?.started ? status : undefined;
   const finished = early?.date;
-  const shortDate = dismissal && !finished ? lastDay?.date : undefined;
+  const shortDate = dismissal && !data?.exams_error && !finished ? lastDay?.date : undefined;
   const breaks = new Map<string, { name: string; start: string; end: string }>();
   const visibleDays = useMemo(() => (data?.days || []).filter(day => {
     const { holiday, vacation, regional } = hessenHoliday(day.date, district);

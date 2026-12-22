@@ -37,9 +37,13 @@ export default function HolidayGreeting() {
   const lastDay = upcomingBreak(date, district)?.date;
   const { data } = useCachedResource(
     JSON.stringify(['timetable', 'rolling', 'personal', undefined, preferences.vertretungsplan.class_override, true, date]),
-    (signal, refresh) => timetableAPI.getResolvedTimetable(token!, {
-      view_mode: 'rolling', plan_mode: 'personal', show_substitutions: true, refresh,
-    }, signal),
+    async (signal, refresh) => {
+      const response = await timetableAPI.getResolvedTimetable(token!, {
+        view_mode: 'rolling', plan_mode: 'personal', show_substitutions: true, refresh,
+      }, signal);
+      if (!response.success) throw new Error(response.message || 'Stundenplan nicht verfügbar');
+      return response;
+    },
     !!lastDay && lastDay >= date && Date.parse(lastDay) - Date.parse(date) <= 6 * 86400000,
   );
   const status = breakStatus(now, district, data, preferences.timetable.pre_break_dismissal);
@@ -57,7 +61,7 @@ export default function HolidayGreeting() {
       document.removeEventListener('visibilitychange', refresh);
     };
   }, []);
-  const message = holidayMessage(status?.started ? status.start : date, district);
+  const message = holidayMessage(date, district, status?.started ? status.start : undefined);
   if (!message) return null;
   return (
     <aside className="card mb-6 flex items-center gap-4 !py-3 !px-4">

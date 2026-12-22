@@ -10,6 +10,16 @@ class WidgetAppearanceTest {
             "appearance":{"theme_color":"$color","theme_mode":"$mode"},
             "timetable":{"show_substitutions":false,"class_colors":{"course:1":"#19a987"}}
         }}""")
+    @Test fun pendingChoiceSurvivesAccountRefreshUntilConfirmed() {
+        val state = JSONObject()
+        val response = account()
+        response.getJSONObject("preferences").getJSONObject("timetable").put("pre_break_dismissal", 5)
+        for (pending in listOf(true, false)) {
+            WidgetAppearance.save(state, null, true, JSONObject(), 3, pending)
+            WidgetAppearance.fromAccount(state, response)
+            assertEquals(if (pending) 3 else 5, state.getJSONObject("widgetPreferences").getInt("earlyDismissal"))
+        }
+    }
     @Test fun storedPreferencesOverrideAnUnrelatedStartupAccentAndMode() {
         val state = JSONObject("""{"accent":"#f43f5e","themeMode":"light"}""")
         assertTrue(WidgetAppearance.fromAccount(state, account()))

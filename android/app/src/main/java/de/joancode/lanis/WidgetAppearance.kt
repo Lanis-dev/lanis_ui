@@ -22,13 +22,14 @@ object WidgetAppearance {
         return JSONObject().put("theme_color", color).put("theme_mode", mode)
     }
     fun save(state: JSONObject, value: JSONObject?, substitutions: Boolean, colors: JSONObject,
-             earlyDismissal: Int = state.optJSONObject("widgetPreferences")?.optInt("earlyDismissal") ?: 0): Boolean {
+             earlyDismissal: Int = state.optJSONObject("widgetPreferences")?.optInt("earlyDismissal") ?: 0,
+             dismissalPending: Boolean = state.optJSONObject("widgetPreferences")?.optBoolean("dismissalPending") == true): Boolean {
         val saved = appearance(value)
         if (value != null && saved == null) return false
         val valid = JSONObject()
         for (key in colors.keys()) normalizeColor(colors.optString(key))?.let { if (key.length <= 512) valid.put(key, it) }
         val prefs = JSONObject().put("showSubstitutions", substitutions).put("classColors", valid)
-        prefs.put("earlyDismissal", earlyDismissal)
+        prefs.put("earlyDismissal", earlyDismissal).put("dismissalPending", dismissalPending)
         (saved ?: state.optJSONObject("widgetPreferences")?.optJSONObject("appearance"))?.let { prefs.put("appearance", it) }
         state.optJSONObject("widgetPreferences")?.optJSONArray("holidays")?.let { prefs.put("holidays", it) }
         state.put("widgetPreferences", prefs)
@@ -40,7 +41,7 @@ object WidgetAppearance {
         val saved = appearance(prefs.optJSONObject("appearance")) ?: return false
         val timetable = prefs.optJSONObject("timetable") ?: return false
         return save(state, saved, timetable.optBoolean("show_substitutions", true), timetable.optJSONObject("class_colors") ?: JSONObject(),
-            if (timetable.has("pre_break_dismissal")) timetable.optInt("pre_break_dismissal", 0)
+            if (state.optJSONObject("widgetPreferences")?.optBoolean("dismissalPending") != true && timetable.has("pre_break_dismissal")) timetable.optInt("pre_break_dismissal", 0)
             else state.optJSONObject("widgetPreferences")?.optInt("earlyDismissal") ?: 0)
     }
     // Same primary palette calculation as applyThemeColorPalette in src/utils/themeAssets.ts.

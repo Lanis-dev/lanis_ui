@@ -10,6 +10,25 @@ class WidgetModelTest {
         "days":[{"date":"$date","lessons":[$lessons]}],
         "time_slots":[{"period":1,"start_time":"08:00","end_time":"08:45"},{"period":2,"start_time":"08:45","end_time":"09:30"}]
     }""")
+    @Test fun examSplitsNumericBlockAndDeadlineDoesNotDelayBreak() {
+        val data = plan("""{"subject":"Deutsch","period":2,"duration":2,"start_time":"08:45","end_time":"10:25"}""", "2026-12-22")
+        data.put("exams", org.json.JSONArray("""[{"date":"2026-12-22","hours":"3."},
+            {"date":"2026-12-22","hours":"Abgabe bis 23:59 Uhr"}]"""))
+        val prefs = JSONObject("""{"earlyDismissal":3,"holidays":[{"name":"Weihnachtsferien","start":"2026-12-23",
+            "end":"2027-01-12","back":"2027-01-13"}]}""")
+        val state = JSONObject().put("timetable", data).put("widgetPreferences", prefs)
+        val lessons = WidgetModel.scheduledLessons(state)
+        assertEquals(listOf("2", "3"), lessons.map { it.period })
+        assertEquals("10:25", lessons.last().end)
+        val holiday = WidgetHoliday.read(prefs).single()
+        assertEquals("2026-12-22", holiday.lastSchoolDay.toString())
+        assertTrue(holiday.started(Instant.parse("2026-12-22T09:25:00Z"), lessons, data))
+        data.put("exams_error", "unavailable")
+        prefs.put("earlyDismissal", 2)
+        assertTrue(WidgetModel.incompleteTimetable(data))
+        assertEquals("10:25", WidgetModel.scheduledLessons(state).single().end)
+    }
+
     @Test fun thirdPeriodDismissalAppliesToWidgetsAndSchoolModeOnlyWhenChosen() {
         val data = plan("""{"subject":"Deutsch","period":"3–4","start_time":"09:40","end_time":"11:10"},
             {"subject":"Mathe","period":5,"start_time":"11:30","end_time":"12:15"}""", "2026-12-22")
@@ -24,7 +43,7 @@ class WidgetModelTest {
         assertEquals("3", shortened.period)
         assertEquals("10:25", shortened.end)
         val holiday = WidgetHoliday.read(prefs).single()
-        fun started(time: String) = holiday.started(Instant.parse("2026-12-22T${time}:00Z"), listOf(shortened), data)
+        fun started(time: String) = holiday.started(Instant.parse("2026-12-22T${time}:00Z"), WidgetModel.scheduledLessons(state), data)
         assertFalse(started("09:24"))
         assertTrue(started("09:25"))
         data.put("exams", org.json.JSONArray("""[{"date":"2026-12-22","hours":"3., 4."}]"""))

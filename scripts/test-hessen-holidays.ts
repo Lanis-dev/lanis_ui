@@ -98,3 +98,13 @@ test('countdown follows an explicit exam over a cancelled matching lesson', () =
   assert.match(at('22T10:09')!.title!, /einer Minute/);
   assert.equal(at('22T10:10')?.started, true);
 });
+
+test('deadlines do not extend classes, failed exam lookups defer the switch, and Christmas keeps its greeting', () => {
+  const date = '2026-12-22';
+  const plan = { days: [{ date, lessons: [{ subject: 'D', period: 3, end_time: '10:25' }] }],
+    exams: [{ date, hours: 'Abgabe bis 23:59 Uhr' }] } as TimetableResponse;
+  const now = new Date('2026-12-22T09:25Z');
+  assert.equal(breakStatus(now, undefined, plan, 3)?.started, true);
+  assert.equal(breakStatus(now, undefined, { ...plan, exams_error: 'offline' }, 3), undefined);
+  assert.equal(holidayMessage('2028-12-24', undefined, '2028-12-27')?.title, 'Frohe Weihnachten!');
+});

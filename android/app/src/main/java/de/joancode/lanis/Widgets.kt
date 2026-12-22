@@ -100,7 +100,7 @@ object Widgets {
         val date = if (changes) WidgetModel.changesDay(data, lessons, now) else WidgetModel.schoolDay(lessons, now)
         val holiday = holidays.firstOrNull { it.lastSchoolDay != null && it.started(now, lessons, data) } ?: holidayOn(today)
         val hasNotice = changes && date != null && WidgetModel.notices(data, date).isNotEmpty()
-        val unavailable = state.optString("syncError").isNotEmpty() || WidgetModel.hasSubstitutionSourceError(data)
+        val unavailable = state.optString("syncError").isNotEmpty() || WidgetModel.incompleteTimetable(data)
         val refreshIcon = if (unavailable || refreshing) 0 else R.drawable.ic_refresh
         val refreshLabel = when {
             refreshing && unavailable -> R.string.widget_refresh_retrying
@@ -122,7 +122,14 @@ object Widgets {
             if (changes && signedIn && !locked && unavailable) View.VISIBLE else View.GONE)
         views.setViewVisibility(R.id.widget_count, View.GONE)
         views.setViewVisibility(R.id.widget_detail, View.GONE)
-        views.setViewVisibility(R.id.widget_scene, View.GONE)
+        val density = context.resources.displayMetrics.density
+        val inset = (16 * density + 0.5f).toInt()
+        fun scene(visible: Boolean) {
+            views.setViewVisibility(R.id.widget_scene, if (visible) View.VISIBLE else View.GONE)
+            views.setInt(R.id.widget_content, "setBackgroundResource", if (visible) R.drawable.widget_scene_shade else 0)
+            views.setViewPadding(R.id.widget_content, inset, inset, inset, if (visible) (56 * density).toInt() else inset)
+        }
+        scene(false)
         views.setViewVisibility(R.id.widget_empty, View.GONE)
         views.setViewVisibility(R.id.widget_more, View.GONE)
         views.setViewVisibility(R.id.widget_refresh_control, if (signedIn && !changes) View.VISIBLE else View.GONE)
@@ -149,7 +156,7 @@ object Widgets {
                 views.setTextColor(R.id.widget_headline, Color.WHITE)
                 views.setTextColor(R.id.widget_detail, Color.WHITE)
                 views.setImageViewResource(R.id.widget_artwork, holiday.artwork())
-                views.setViewVisibility(R.id.widget_scene, View.VISIBLE)
+                scene(true)
             }
             data == null -> if (unavailable) {
                 message("Stundenplan nicht verfügbar", "Zum Öffnen tippen oder aktualisieren.")
