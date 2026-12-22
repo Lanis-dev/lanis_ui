@@ -123,7 +123,7 @@ object DeviceSync {
         val snapshot = NativeStore.read(context)
         var session = Session.read(snapshot) ?: return@sync true
         val retryingIncompleteTimetable = retrying && snapshot.optString("syncError").isEmpty() &&
-            WidgetModel.hasSubstitutionSourceError(snapshot.optJSONObject("timetable"))
+            WidgetModel.incompleteTimetable(snapshot.optJSONObject("timetable"))
         val initialTimestamp = snapshot.optLong("lastUpdated")
         val initialPreferences = snapshot.optJSONObject("widgetPreferences")?.toString()
         refreshing = session
@@ -140,10 +140,10 @@ object DeviceSync {
                 request(session.backend, path, session.access)
             }
             if (!data.optBoolean("success") || data.optJSONArray("days") == null) throw SyncFailure()
-            var sourceError = WidgetModel.hasSubstitutionSourceError(data)
+            var sourceError = WidgetModel.incompleteTimetable(data)
             updateOwned(context, session) { current ->
                 if (current.optLong("lastUpdated") != initialTimestamp) {
-                    sourceError = WidgetModel.hasSubstitutionSourceError(current.optJSONObject("timetable"))
+                    sourceError = WidgetModel.incompleteTimetable(current.optJSONObject("timetable"))
                     return@updateOwned false
                 }
                 current.put("timetable", data).put("lastUpdated", System.currentTimeMillis()).put("syncError", "")

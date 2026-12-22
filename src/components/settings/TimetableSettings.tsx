@@ -1,3 +1,4 @@
+import { DismissalSelect } from '../timetable/DismissalSelect';
 import { Skeleton, SkeletonRegion } from '../shared/Skeleton';
 import { ColorPicker } from '../ui/ColorPicker';
 import { TimeInput } from '../ui/TimeInput';
@@ -478,6 +479,12 @@ const TimetableSettings: React.FC = () => {
             </div>
           </fieldset>
         </div>
+      </section>
+
+      <section className="card">
+        <h2 className="item-title">Schulschluss vor den Ferien</h2>
+        <label className="label mt-3 block" htmlFor="pre-break-dismissal">Letzter Schultag vor den Ferien</label>
+        <DismissalSelect settings />
       </section>
 
       <section className="card">

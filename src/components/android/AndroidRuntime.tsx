@@ -18,7 +18,7 @@ export default function AndroidRuntime() {
   const { isAuthenticated, token } = useAuth();
   const district = useSchoolDistrict(isAndroid && isAuthenticated);
   const { isDark, themeColor, themeMode } = useTheme();
-  const { preferences, isLoading: preferencesLoading } = usePreferences();
+  const { preferences, dismissalPending, isLoading: preferencesLoading } = usePreferences();
   const navigate = useNavigate();
   // React Router can replace navigate after each route change. Native listeners
   // must stay mounted so getLaunchUrl is consumed only once per runtime.
@@ -109,13 +109,15 @@ export default function AndroidRuntime() {
       if (!disposed && owner) await LanisNative.setWidgetPreferences({
         owner,
         holidays: widgetHolidays(district),
+        dismissalPending,
+        earlyDismissal: preferences.timetable.pre_break_dismissal,
         appearance: preferences.appearance,
         showSubstitutions: preferences.timetable.show_substitutions,
         classColors: preferences.timetable.class_colors,
       });
     }).catch(() => setFailure('Widget-Einstellungen konnten nicht aktualisiert werden.'));
     return () => { disposed = true; };
-  }, [isAuthenticated, token, district, preferencesLoading, preferences.appearance, preferences.timetable.show_substitutions, preferences.timetable.class_colors]);
+  }, [isAuthenticated, token, district, preferencesLoading, dismissalPending, preferences.appearance, preferences.timetable.pre_break_dismissal, preferences.timetable.show_substitutions, preferences.timetable.class_colors]);
 
   if (!isAndroid || !failure) return null;
   return <button type="button" role="status" className="native-toast" onClick={() => setFailure('')}>{failure}<span className="sr-only"> Schließen</span></button>;

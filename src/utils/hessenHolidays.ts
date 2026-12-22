@@ -80,6 +80,29 @@ export function hessenHoliday(date: string, district?: string) {
 
 const shortDate = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'long', timeZone: 'UTC' });
 
+// Only a vacation triggers early dismissal. Bridge days and weekends can
+// move the final school day back, but do not trigger it on their own.
+function lastSchoolDay(start: string, district?: string) {
+  let date = shift(start, -1);
+  while (true) {
+    const { holiday, vacation, regional } = hessenHoliday(date, district);
+    if ((!holiday || regional) && !vacation && ![0, 6].includes(new Date(date).getUTCDay())) return date;
+    date = shift(date, -1);
+  }
+}
+
+export function upcomingBreak(today: string, district?: string) {
+  const next = breaks.find(b => b.start > today);
+  if (next) return { ...next, date: lastSchoolDay(next.start, district) };
+}
+
+export function preBreakDay(dates: string[], district?: string) {
+  const next = breaks.find(b => dates.some(date => date < b.start));
+  if (!next) return;
+  const date = lastSchoolDay(next.start, district);
+  if (dates.includes(date)) return { date, name: next.name };
+}
+
 export function nextSchoolDay(date: string, district?: string) {
   let next = shift(date, 1);
   while (true) {
@@ -93,8 +116,8 @@ export function nextSchoolDay(date: string, district?: string) {
 export const returnText = (date: string, district?: string) =>
   'Die Schule beginnt wieder am ' + shortDate.format(Date.parse(nextSchoolDay(date, district))) + '.';
 
-export function holidayMessage(date: string, district?: string) {
-  const { holiday, vacation, regional } = hessenHoliday(date, district);
+export function holidayMessage(date: string, district?: string, activeBreakStart?: string) {
+  const { holiday, vacation, regional } = hessenHoliday(activeBreakStart ?? date, district);
   const md = date.slice(5);
   const winter = md >= '12-01' || md < '03-01';
   const greeting = md >= '12-24' && md <= '12-26' ? 'Frohe Weihnachten!'
@@ -126,6 +149,7 @@ export function widgetHolidays(district?: string, today = hessenDate()) {
     if (!vacation && (!holiday || regional)) continue;
     const end = vacation?.end || date;
     ranges.push({ start: vacation?.start || date, end, name: vacation?.name || holiday!,
+      ...(vacation ? { lastSchoolDay: lastSchoolDay(vacation.start, district) } : {}),
       back: nextSchoolDay(end, district) });
     date = end;
   }

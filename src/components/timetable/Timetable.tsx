@@ -1,7 +1,9 @@
+import { breakStatus } from '../../utils/breakStart';
+import { DismissalSelect } from './DismissalSelect';
 import { HolidayScene } from '../shared/HolidayScene';
 import { useSchoolDistrict } from '../../hooks/useSchoolDistrict';
 import { SnowGlobe } from '../dashboard/HolidayGreeting';
-import { hessenDate, hessenHoliday, returnText } from '../../utils/hessenHolidays';
+import { hessenDate, hessenHoliday, preBreakDay, returnText } from '../../utils/hessenHolidays';
 import AndroidBeta from '../beta/AndroidBeta';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { capture } from '../../analytics/client';
@@ -29,7 +31,7 @@ import SchulportalText from '../shared/SchulportalText';
 import { focusedTimetableEntry, LessonFocus } from '../../utils/timetableFocus';
 import { Skeleton } from '../shared/Skeleton';
 import TimetableSkeleton, { timetableDayLayout } from './TimetableSkeleton';
-import { layoutTimetableEntries, TimetableEntry, timetableEntries } from '../../utils/timetableExams';
+import { layoutTimetableEntries, TimetableEntry, timetableEntries, throughPeriod } from '../../utils/timetableExams';
 import { useCachedResource } from '../../hooks/useCachedResource';
 import {
   contrastingTextColour,
@@ -39,7 +41,7 @@ import {
 
 const Timetable: React.FC = () => {
   const { token } = useAuth();
-  const { preferences } = usePreferences();
+  const { preferences, isLoading: preferencesLoading, syncError } = usePreferences();
   const navigate = useNavigate();
   const basePath = useBasePath();
   const timetableViewMode = preferences.timetable.view_mode;
@@ -81,15 +83,26 @@ const Timetable: React.FC = () => {
   const planDays = data?.days || [];
   const district = useSchoolDistrict();
   const [showOriginal, setShowOriginal] = useState(false);
+  const dismissal = preferences.timetable.pre_break_dismissal;
+  const lastDay = useMemo(() => preBreakDay((data?.days || []).map(day => day.date), district), [data, district]);
+  const status = planMode === 'personal' && !selectedWeek ? breakStatus(now, district, data, dismissal) : undefined;
+  const early = status?.started ? status : undefined;
+  const finished = early?.date;
+  const shortDate = dismissal && !data?.exams_error && !finished ? lastDay?.date : undefined;
   const breaks = new Map<string, { name: string; start: string; end: string }>();
   const visibleDays = useMemo(() => (data?.days || []).filter(day => {
     const { holiday, vacation, regional } = hessenHoliday(day.date, district);
-    return showOriginal || (!holiday && !vacation) || regional;
-  }), [data, district, showOriginal]);
+    return showOriginal || (day.date !== finished && !holiday && !vacation) || regional;
+  }).map(day => !showOriginal && dismissal != null && day.date === shortDate
+    ? { ...day, lessons: throughPeriod(day.lessons, data?.time_slots || [], dismissal) }
+    : day), [data, district, showOriginal, shortDate, dismissal, finished]);
   for (const { date } of planDays) {
     const { holiday, vacation, regional } = hessenHoliday(date, district);
     if (vacation) breaks.set(vacation.start, vacation);
     else if (holiday) breaks.set(date, { name: regional ? holiday + ' (regional abweichend)' : holiday, start: date, end: date });
+  }
+  if (status && planDays.some(day => day.date >= status.date && day.date < status.start)) {
+    breaks.set(status.start, status);
   }
   const hasAlternatingWeeks = Boolean(data?.has_alternating_weeks);
   const activeWeek = data?.active_week;
@@ -110,7 +123,12 @@ const Timetable: React.FC = () => {
   const weekOverride = timetableViewMode === 'week' && hasAlternatingWeeks ? selectedWeek : undefined;
   const displayedExams = preferences.timetable.show_exams ? exams : [];
   const entriesByDate = useMemo(() => new Map(visibleDays.map(day => [
-    day.date, timetableEntries(day.lessons, preferences.timetable.show_exams ? (data?.exams || []).filter(exam => exam.date === day.date) : [], data?.time_slots || []),
+    day.date, timetableEntries(
+      day.lessons,
+      preferences.timetable.show_exams ? (data?.exams || []).filter(exam => exam.date === day.date) : [],
+      data?.time_slots || [],
+      data?.days.find(original => original.date === day.date)?.lessons,
+    ),
   ])), [data, visibleDays, preferences.timetable.show_exams]);
   const lessonFocus = useMemo(() => focusedTimetableEntry(entriesByDate, now), [entriesByDate, now]);
   const viewKey = JSON.stringify([timetableViewMode, planMode, selectedWeek, preferences.timetable.layout_mode, showOriginal, district]);
@@ -218,12 +236,26 @@ const Timetable: React.FC = () => {
         {error && data && (
           <p role="status" className="mb-4 text-sm text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300">Aktualisierung fehlgeschlagen. Der zuletzt geladene Stand wird angezeigt. {error}</p>
         )}
-        {!loading && breaks.size > 0 && (
+        {!loading && !preferencesLoading && lastDay && dismissal == null && (
+          <section aria-labelledby="dismissal-question" className="card mb-4 max-w-3xl !p-4 lg:w-fit">
+            <h2 id="dismissal-question" className="item-title">Wann ist bei euch vor den Ferien Schulschluss?</h2>
+            <p className="mt-1 max-w-prose text-sm text-surface-600 dark:text-surface-300">
+              Am {format(new Date(lastDay.date + 'T12:00:00'), 'd. MMMM', { locale: de })} ist der letzte Schultag vor den {lastDay.name}. Wenn ihr früher frei habt, wähle die letzte Stunde. Lanis blendet spätere Stunden aus.
+            </p>
+            <DismissalSelect />
+            <p className="mt-3 text-xs text-surface-600 dark:text-surface-300">
+              Deine Wahl gilt vor allen Ferien. Du kannst sie jederzeit in den{' '}
+              <Link className="font-medium underline underline-offset-2" to={`${basePath}/settings/timetable`}>Stundenplan-Einstellungen</Link> ändern.
+            </p>
+          </section>
+        )}
+        {lastDay && syncError && <p role="status" className="mb-3 text-sm text-amber-700 dark:text-amber-300">{syncError}</p>}
+        {!loading && (breaks.size > 0 || shortDate) && (
           <section className="card mb-4 !p-0 overflow-hidden lg:w-fit lg:max-w-full">
             {Array.from(breaks.values(), ({ name, start, end }) => {
               const winter = name === 'Weihnachtsferien';
               const landscape = winter && !visibleDays.length;
-              const active = start <= hessenDate(now) && hessenDate(now) <= end;
+              const active = early?.start === start || start <= hessenDate(now) && hessenDate(now) <= end;
               const wide = !winter && !visibleDays.length;
               return (
                 <div key={start} className={`relative isolate flex items-center justify-center gap-4 overflow-hidden px-4 ${landscape ? 'winter-break' : wide ? 'bg-surface-50 dark:bg-surface-800' : 'bg-primary-50 dark:bg-primary-950/50'} ${visibleDays.length ? 'py-5' : wide ? 'flex-col !px-0 pb-5 text-center' : 'flex-col py-12 text-center'}`}>
@@ -236,14 +268,17 @@ const Timetable: React.FC = () => {
                     <p className={landscape ? 'text-xs font-medium' : 'text-xs font-medium text-primary-800 dark:text-primary-200'}>
                       {Array.from(new Set([start, end]), date => format(new Date(date + 'T12:00:00'), 'd. MMMM', { locale: de })).join(' – ')}
                     </p>
-                    <h2 className={landscape ? 'my-1 text-xl font-bold' : 'section-title'}>{active && start !== end ? 'Es sind ' + name + '!' : name}</h2>
+                    <h2 className={landscape ? 'my-1 text-xl font-bold' : 'section-title'}>{active && start !== end ? 'Es sind ' + name + '!' : status?.start === start ? status.title ?? name : name}</h2>
                     <p className={landscape ? 'text-sm' : 'text-sm text-surface-600 dark:text-surface-300'}>{returnText(end, district)}</p>
                   </div>
                 </div>
               );
             })}
-            {(showOriginal || visibleDays.length < planDays.length) && (
-              <button type="button" className="btn btn-ghost w-full" aria-expanded={showOriginal} onClick={() => setShowOriginal(value => !value)}>
+            {shortDate && <p className="px-4 py-3 text-sm font-medium">
+              {format(new Date(shortDate + 'T12:00:00'), 'EEEE, d. MMMM', { locale: de })} · Schulschluss nach der {dismissal}. Stunde
+            </p>}
+            {(showOriginal || shortDate || visibleDays.length < planDays.length) && (
+              <button type="button" className="btn-ghost w-full rounded-b-2xl px-4 py-2.5 text-sm font-medium transition-colors focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:!-outline-offset-4 focus-visible:outline-primary-500" aria-expanded={showOriginal} onClick={() => setShowOriginal(value => !value)}>
                 {showOriginal ? 'Originalplan ausblenden' : 'Originalplan anzeigen'}
               </button>
             )}

@@ -108,9 +108,10 @@ test('widget preferences follow changes and remain account-owned outside demo mo
   assert.equal(r.widgetPreferences[0].holidays[0], '14');
   assert.equal(r.widgetPreferences[0].owner, 'test-owner');
   assert.equal(r.widgetPreferences[0].showSubstitutions, true);
-  r.setPreferences({ timetable: { show_substitutions: false, class_colors: { 'subject:mathe': '#123456' } } });
+  r.setPreferences({ timetable: { show_substitutions: false, pre_break_dismissal: 4, class_colors: { 'subject:mathe': '#123456' } } });
   r.render(); await settle();
   assert.equal(r.widgetPreferences.at(-1).showSubstitutions, false);
+  assert.equal(r.widgetPreferences.at(-1).earlyDismissal, 4);
   assert.equal(r.widgetPreferences.at(-1).classColors['subject:mathe'], '#123456');
   const count = r.widgetPreferences.length;
   r.setPreferences({ timetable: { show_substitutions: true, class_colors: {} } });

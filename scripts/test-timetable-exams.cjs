@@ -101,3 +101,15 @@ for (const cancelled of [false, true]) {
   }
   assert.equal(first.period, 3);
 }
+
+const { throughPeriod } = loaded.exports;
+const short = throughPeriod([lesson, { period: 5 }, { subject: 'Unknown' }], [{period: 3, start_time:'09:40',end_time:'10:20'}], 3);
+assert.equal(short.length, 2);
+assert.equal(short[0].period, 3);
+assert.equal(short[0].duration, 1);
+assert.equal(short[0].end_time, '10:20');
+assert.equal(short[1].subject, 'Unknown');
+assert.equal(throughPeriod([lesson], [], 3)[0].end_time, '10:25');
+assert.equal(lesson.period, '3–4');
+assert.equal(timetableEntries(short, [exam], [], [lesson])[0].lesson.end_time, '11:10');
+assert.deepEqual(throughPeriod([lesson, { period: 5 }], [], 4), [lesson]);

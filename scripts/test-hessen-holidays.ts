@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hessenDate, hessenHoliday, holidayMessage, widgetHolidays } from '../src/utils/hessenHolidays';
+import { hessenDate, hessenHoliday, holidayMessage, preBreakDay, widgetHolidays } from '../src/utils/hessenHolidays';
 
 test('Berlin calendar date in winter and summer', () => {
   assert.equal(hessenDate(new Date('2026-12-22T23:00Z')), '2026-12-23');
@@ -58,4 +58,53 @@ test('dashboard keeps the correct scene from countdown through the break', () =>
   }
   assert.equal(holidayMessage('2027-05-17')?.scene, 'pause');
   assert.equal(holidayMessage('2027-05-07', '14')?.scene, 'pause');
+});
+
+test('only visible final school days before vacations trigger the question', () => {
+  assert.equal(preBreakDay(['2026-12-21']), undefined);
+  assert.equal(preBreakDay(['2026-12-22'])?.name, 'Weihnachtsferien');
+  assert.equal(preBreakDay(['2026-12-22'], '14'), undefined);
+  assert.equal(preBreakDay(['2026-12-18'], '14')?.date, '2026-12-18');
+  assert.equal(preBreakDay(['2027-05-05'], '1'), undefined);
+  assert.equal(preBreakDay(['2027-06-25'])?.name, 'Sommerferien');
+  assert.equal(preBreakDay(['2028-12-22'])?.name, 'Weihnachtsferien');
+  assert.equal(widgetHolidays('14', '2026-12-18').find(r => r.name === 'Weihnachtsferien')?.lastSchoolDay, '2026-12-18');
+});
+
+import { breakStatus } from '../src/utils/breakStart';
+import type { TimetableResponse } from '../src/types';
+test('break starts at the final Berlin bell and spans the weekend', () => {
+  const plan = { days: [{ date: '2027-06-25', lessons: [
+    { subject: 'A', period: 3, end_time: '10:25' },
+    { subject: 'B', period: 4, end_time: '11:10' },
+    { subject: 'C', period: 5, end_time: '12:15', cancelled: true },
+  ] }] } as TimetableResponse;
+  const at = (time: string, cutoff: number | null) => breakStatus(new Date('2027-06-25T' + time + 'Z'), undefined, plan, cutoff);
+  assert.equal(at('08:24', 3)?.title, 'Die Sommerferien beginnen in einer Minute!');
+  assert.equal(at('08:25', 3)?.started, true);
+  assert.equal(at('08:25', 0)?.title, 'Die Sommerferien beginnen in 45 Minuten!');
+  assert.equal(at('09:10', null)?.started, true);
+  assert.equal(breakStatus(new Date('2027-06-26T00:00Z'), undefined, undefined, null)?.name, 'Sommerferien');
+});
+
+test('countdown follows an explicit exam over a cancelled matching lesson', () => {
+  const date = '2026-12-22';
+  const plan = { days: [{ date, lessons: [{ subject: 'D', course_name: 'Deutsch', period: '3–4', cancelled: true, end_time: '11:10' }] }],
+    exams: [{ date, course_name: 'Deutsch', hours: '3., 4.' }] } as TimetableResponse;
+  const at = (time: string) => breakStatus(new Date('2026-12-' + time + 'Z'), undefined, plan, 3);
+  assert.match(at('21T10:09')!.title!, /2 Tagen/);
+  assert.match(at('21T10:10')!.title!, /24 Stunden/);
+  assert.match(at('22T09:10')!.title!, /60 Minuten/);
+  assert.match(at('22T10:09')!.title!, /einer Minute/);
+  assert.equal(at('22T10:10')?.started, true);
+});
+
+test('deadlines do not extend classes, failed exam lookups defer the switch, and Christmas keeps its greeting', () => {
+  const date = '2026-12-22';
+  const plan = { days: [{ date, lessons: [{ subject: 'D', period: 3, end_time: '10:25' }] }],
+    exams: [{ date, hours: 'Abgabe bis 23:59 Uhr' }] } as TimetableResponse;
+  const now = new Date('2026-12-22T09:25Z');
+  assert.equal(breakStatus(now, undefined, plan, 3)?.started, true);
+  assert.equal(breakStatus(now, undefined, { ...plan, exams_error: 'offline' }, 3), undefined);
+  assert.equal(holidayMessage('2028-12-24', undefined, '2028-12-27')?.title, 'Frohe Weihnachten!');
 });
