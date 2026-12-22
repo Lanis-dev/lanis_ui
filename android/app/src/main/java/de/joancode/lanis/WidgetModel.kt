@@ -21,8 +21,9 @@ object WidgetModel {
 
     fun scheduledLessons(state: JSONObject, showSubstitutions: Boolean = true): List<Lesson> {
         val preferences = state.optJSONObject("widgetPreferences")
-        val earlyDates = if (preferences?.optBoolean("earlyDismissal") == true)
-            WidgetHoliday.read(preferences).mapNotNull { it.lastSchoolDay }.toSet() else emptySet()
+        val cutoff = preferences?.optInt("earlyDismissal") ?: 0
+        val earlyDates = if (cutoff in 1..12)
+            WidgetHoliday.read(preferences).mapNotNull { it.lastSchoolDay }.associateWith { cutoff } else emptyMap()
         return lessons(state.optJSONObject("timetable"), showSubstitutions, earlyDates)
     }
 
@@ -33,7 +34,7 @@ object WidgetModel {
         first.plusMinutes(minutes * kept / total).toString()
     }.getOrDefault("")
 
-    fun lessons(data: JSONObject?, showSubstitutions: Boolean = true, earlyDates: Set<LocalDate> = emptySet()): List<Lesson> {
+    fun lessons(data: JSONObject?, showSubstitutions: Boolean = true, earlyDates: Map<LocalDate, Int> = emptyMap()): List<Lesson> {
         val result = mutableListOf<Lesson>()
         val days = data?.optJSONArray("days") ?: return result
         val slots = data.optJSONArray("time_slots")
@@ -65,12 +66,13 @@ object WidgetModel {
                 val start = lesson.text("start_time").ifEmpty { slotTime(first, "start_time") }
                 var end = lesson.text("end_time").ifEmpty { slotTime(periods.lastOrNull(), "end_time") }
                 var label = period
-                if (date in earlyDates && first != null && first > 0) {
-                    if (first > 3) continue
+                val cutoff = earlyDates[date]
+                if (cutoff != null && first != null && first > 0) {
+                    if (first > cutoff) continue
                     val last = periods.getOrNull(1) ?: (first + lesson.optInt("duration", 1).coerceIn(1, 30) - 1)
-                    if (last > 3) {
-                        label = if (first == 3) "3" else "$first–3"
-                        end = slotTime(3, "end_time").ifEmpty { splitEnd(start, end, 4 - first, last - first + 1) }
+                    if (last > cutoff) {
+                        label = if (first == cutoff) cutoff.toString() else "$first–$cutoff"
+                        end = slotTime(cutoff, "end_time").ifEmpty { splitEnd(start, end, cutoff + 1 - first, last - first + 1) }
                     }
                 }
                 result += Lesson(date, start, end,

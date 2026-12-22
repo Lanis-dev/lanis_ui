@@ -1,3 +1,4 @@
+import { DismissalSelect } from './DismissalSelect';
 import { HolidayScene } from '../shared/HolidayScene';
 import { useSchoolDistrict } from '../../hooks/useSchoolDistrict';
 import { SnowGlobe } from '../dashboard/HolidayGreeting';
@@ -29,7 +30,7 @@ import SchulportalText from '../shared/SchulportalText';
 import { focusedTimetableEntry, LessonFocus } from '../../utils/timetableFocus';
 import { Skeleton } from '../shared/Skeleton';
 import TimetableSkeleton, { timetableDayLayout } from './TimetableSkeleton';
-import { layoutTimetableEntries, TimetableEntry, timetableEntries, throughThirdPeriod } from '../../utils/timetableExams';
+import { layoutTimetableEntries, TimetableEntry, timetableEntries, throughPeriod } from '../../utils/timetableExams';
 import { useCachedResource } from '../../hooks/useCachedResource';
 import {
   contrastingTextColour,
@@ -39,7 +40,7 @@ import {
 
 const Timetable: React.FC = () => {
   const { token } = useAuth();
-  const { preferences, updatePreferences, isLoading: preferencesLoading, syncError } = usePreferences();
+  const { preferences, isLoading: preferencesLoading, syncError } = usePreferences();
   const navigate = useNavigate();
   const basePath = useBasePath();
   const timetableViewMode = preferences.timetable.view_mode;
@@ -83,14 +84,14 @@ const Timetable: React.FC = () => {
   const [showOriginal, setShowOriginal] = useState(false);
   const dismissal = preferences.timetable.pre_break_dismissal;
   const lastDay = useMemo(() => preBreakDay((data?.days || []).map(day => day.date), district), [data, district]);
-  const shortDate = dismissal === 'third' ? lastDay?.date : undefined;
+  const shortDate = dismissal != null ? lastDay?.date : undefined;
   const breaks = new Map<string, { name: string; start: string; end: string }>();
   const visibleDays = useMemo(() => (data?.days || []).filter(day => {
     const { holiday, vacation, regional } = hessenHoliday(day.date, district);
     return showOriginal || (!holiday && !vacation) || regional;
-  }).map(day => !showOriginal && day.date === shortDate
-    ? { ...day, lessons: throughThirdPeriod(day.lessons, data?.time_slots || []) }
-    : day), [data, district, showOriginal, shortDate]);
+  }).map(day => !showOriginal && dismissal != null && day.date === shortDate
+    ? { ...day, lessons: throughPeriod(day.lessons, data?.time_slots || [], dismissal) }
+    : day), [data, district, showOriginal, shortDate, dismissal]);
   for (const { date } of planDays) {
     const { holiday, vacation, regional } = hessenHoliday(date, district);
     if (vacation) breaks.set(vacation.start, vacation);
@@ -228,18 +229,13 @@ const Timetable: React.FC = () => {
         {error && data && (
           <p role="status" className="mb-4 text-sm text-amber-700 [overflow-wrap:anywhere] dark:text-amber-300">Aktualisierung fehlgeschlagen. Der zuletzt geladene Stand wird angezeigt. {error}</p>
         )}
-        {!loading && !preferencesLoading && lastDay && dismissal === 'ask' && (
+        {!loading && !preferencesLoading && lastDay && dismissal == null && (
           <section className="card mb-4 !p-4 lg:w-fit">
             <h2 className="item-title">Schulschluss vor den Ferien?</h2>
             <p className="mt-1 text-sm text-surface-600 dark:text-surface-300">
               {format(new Date(lastDay.date + 'T12:00:00'), 'd. MMMM', { locale: de })} · Vor den {lastDay.name}
             </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {([['third', 'Nach der 3. Stunde'], ['regular', 'Wie gewohnt']] as const).map(([choice, label]) => (
-                <button type="button" className="btn btn-secondary" key={choice}
-                  onClick={() => void updatePreferences({ timetable: { pre_break_dismissal: choice } })}>{label}</button>
-              ))}
-            </div>
+            <DismissalSelect />
             <p className="mt-2 text-xs text-surface-500 dark:text-surface-400">Gilt für alle Ferien. In den Einstellungen änderbar.</p>
           </section>
         )}
@@ -269,7 +265,7 @@ const Timetable: React.FC = () => {
               );
             })}
             {shortDate && <p className="px-4 py-3 text-sm font-medium">
-              {format(new Date(shortDate + 'T12:00:00'), 'EEEE, d. MMMM', { locale: de })} · Schulschluss nach der 3. Stunde
+              {format(new Date(shortDate + 'T12:00:00'), 'EEEE, d. MMMM', { locale: de })} · Schulschluss nach der {dismissal}. Stunde
             </p>}
             {(showOriginal || shortDate || visibleDays.length < planDays.length) && (
               <button type="button" className="btn btn-ghost w-full" aria-expanded={showOriginal} onClick={() => setShowOriginal(value => !value)}>

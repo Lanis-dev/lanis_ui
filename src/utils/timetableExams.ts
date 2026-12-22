@@ -96,11 +96,11 @@ const atPeriods = (lesson: TimetableLesson, periods: number[], slots: TimeSlots)
   };
 };
 
-export function throughThirdPeriod(lessons: TimetableLesson[], slots: TimeSlots): TimetableLesson[] {
+export function throughPeriod(lessons: TimetableLesson[], slots: TimeSlots, lastPeriod: number): TimetableLesson[] {
   return lessons.flatMap(lesson => {
     const periods = lessonPeriods(lesson);
-    if (!periods.length || periods[periods.length - 1] <= 3) return [lesson];
-    const keep = periods.filter(period => period <= 3);
+    if (!periods.length || periods[periods.length - 1] <= lastPeriod) return [lesson];
+    const keep = periods.filter(period => period <= lastPeriod);
     if (!keep.length) return [];
     const shortened = atPeriods(lesson, keep, slots);
     // Some portals only give the outer times of a double lesson.

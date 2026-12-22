@@ -22,7 +22,7 @@ object WidgetAppearance {
         return JSONObject().put("theme_color", color).put("theme_mode", mode)
     }
     fun save(state: JSONObject, value: JSONObject?, substitutions: Boolean, colors: JSONObject,
-             earlyDismissal: Boolean = state.optJSONObject("widgetPreferences")?.optBoolean("earlyDismissal") == true): Boolean {
+             earlyDismissal: Int = state.optJSONObject("widgetPreferences")?.optInt("earlyDismissal") ?: 0): Boolean {
         val saved = appearance(value)
         if (value != null && saved == null) return false
         val valid = JSONObject()
@@ -40,8 +40,8 @@ object WidgetAppearance {
         val saved = appearance(prefs.optJSONObject("appearance")) ?: return false
         val timetable = prefs.optJSONObject("timetable") ?: return false
         return save(state, saved, timetable.optBoolean("show_substitutions", true), timetable.optJSONObject("class_colors") ?: JSONObject(),
-            if (timetable.has("pre_break_dismissal")) timetable.optString("pre_break_dismissal") == "third"
-            else state.optJSONObject("widgetPreferences")?.optBoolean("earlyDismissal") == true)
+            if (timetable.has("pre_break_dismissal")) timetable.optInt("pre_break_dismissal", 0)
+            else state.optJSONObject("widgetPreferences")?.optInt("earlyDismissal") ?: 0)
     }
     // Same primary palette calculation as applyThemeColorPalette in src/utils/themeAssets.ts.
     fun primary(color: String, white: Double = 0.0, black: Double = 0.0): String = "#" +

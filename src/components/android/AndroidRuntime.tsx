@@ -109,7 +109,7 @@ export default function AndroidRuntime() {
       if (!disposed && owner) await LanisNative.setWidgetPreferences({
         owner,
         holidays: widgetHolidays(district),
-        earlyDismissal: preferences.timetable.pre_break_dismissal === 'third',
+        earlyDismissal: preferences.timetable.pre_break_dismissal,
         appearance: preferences.appearance,
         showSubstitutions: preferences.timetable.show_substitutions,
         classColors: preferences.timetable.class_colors,

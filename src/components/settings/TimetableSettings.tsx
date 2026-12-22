@@ -1,3 +1,4 @@
+import { DismissalSelect } from '../timetable/DismissalSelect';
 import { Skeleton, SkeletonRegion } from '../shared/Skeleton';
 import { ColorPicker } from '../ui/ColorPicker';
 import { TimeInput } from '../ui/TimeInput';
@@ -483,17 +484,7 @@ const TimetableSettings: React.FC = () => {
       <section className="card">
         <h2 className="item-title">Schulschluss vor den Ferien</h2>
         <label className="label mt-3 block" htmlFor="pre-break-dismissal">Letzter Schultag vor den Ferien</label>
-        <Select id="pre-break-dismissal" aria-label="Letzter Schultag vor den Ferien" className="input mt-2 sm:max-w-sm"
-          value={preferences.timetable.pre_break_dismissal}
-          onValueChange={value => {
-            if (value === 'ask' || value === 'regular' || value === 'third') {
-              void updatePreferences({ timetable: { pre_break_dismissal: value } });
-            }
-          }}>
-          <SelectOption value="ask">Im Stundenplan nachfragen</SelectOption>
-          <SelectOption value="third">Nach der 3. Stunde</SelectOption>
-          <SelectOption value="regular">Wie gewohnt</SelectOption>
-        </Select>
+        <DismissalSelect settings />
       </section>
 
       <section className="card">
