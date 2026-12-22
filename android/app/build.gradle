@@ -8,8 +8,8 @@ android {
         applicationId "de.joancode.lanis"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 21
-        versionName "1.0.20"
+        versionCode 31
+        versionName "1.0.30"
         buildConfigField "boolean", "PUSH_CONFIGURED", file('google-services.json').exists().toString()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {

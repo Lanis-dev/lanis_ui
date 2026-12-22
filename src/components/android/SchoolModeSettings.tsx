@@ -93,7 +93,7 @@ export default function SchoolModeSettings({ preview }: { preview: boolean }) {
   return <section className="card space-y-4 text-sm">
     <div className="flex items-center justify-between gap-4">
       <div><h2 className="section-title">Schulmodus</h2>
-        <p className="mt-1 text-surface-500">„Nicht stören“ nach deinem Stundenplan. Entfallene Stunden zählen nicht.</p>
+        <p className="mt-1 text-surface-500">„Nicht stören“ nach deinem Stundenplan. Pausiert in den Ferien, an Feiertagen und bei Unterrichtsausfall.</p>
       </div>
       <SettingsSwitch label="Schulmodus" checked={config.enabled} disabled={busy || (!status.access && !config.enabled)}
         onChange={() => save({ enabled: !config.enabled })} />
