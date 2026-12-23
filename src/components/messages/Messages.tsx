@@ -559,7 +559,7 @@ const Messages: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-surface-100 dark:divide-surface-800">
+            <div>
               {visibleMessages.map(message => {
                 const selected = selectedConversation === message.Uniquid;
                 return (
@@ -569,7 +569,7 @@ const Messages: React.FC = () => {
                     key={message.Uniquid}
                     aria-current={selected ? 'page' : undefined}
                     className={clsx(
-                      'relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 px-4 py-3 sm:px-6 lg:px-4 text-left transition-colors focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500',
+                      'inbox-row w-full text-left transition-colors focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500',
                       selected
                         ? 'bg-primary-50 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary-500 dark:bg-primary-950/40'
                         : 'hover:bg-surface-100 dark:hover:bg-surface-800',

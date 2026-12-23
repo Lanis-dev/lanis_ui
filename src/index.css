@@ -253,6 +253,15 @@ html.oled:not(.android-app) ::-webkit-scrollbar-thumb {
            placeholder:text-surface-400 dark:placeholder:text-surface-500;
   }
 
+  .inbox-row {
+    @apply relative grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 px-4 py-3 sm:px-6 lg:px-4;
+  }
+
+  .inbox-row + .inbox-row::after {
+    content: "";
+    @apply pointer-events-none absolute inset-x-4 top-0 border-t border-surface-100 dark:border-surface-800 sm:inset-x-6 lg:inset-x-4;
+  }
+
   .message-recipient-input[aria-controls] {
     @apply rounded-b-none border-primary-400 focus:ring-0;
   }
