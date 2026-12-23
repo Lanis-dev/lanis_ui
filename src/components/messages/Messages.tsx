@@ -569,15 +569,17 @@ const Messages: React.FC = () => {
                     key={message.Uniquid}
                     aria-current={selected ? 'page' : undefined}
                     className={clsx(
-                      'relative grid w-full grid-cols-[0.5rem_minmax(0,1fr)_auto] items-start gap-2.5 py-3 pl-[15px] pr-3 text-left transition-colors focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500',
+                      'relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 px-4 py-3 sm:px-6 lg:px-4 text-left transition-colors focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-500',
                       selected
                         ? 'bg-primary-50 before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-[3px] before:bg-primary-500 dark:bg-primary-950/40'
                         : 'hover:bg-surface-100 dark:hover:bg-surface-800',
                     )}
                   >
-                    <span className={clsx('mt-1.5 h-2 w-2 rounded-full', message.unread && 'bg-primary-600 dark:bg-primary-400')}>
-                      {message.unread && <span className="sr-only">Ungelesen</span>}
-                    </span>
+                    {message.unread && (
+                      <span className="absolute bottom-4 right-4 h-2 w-2 rounded-full bg-primary-600 dark:bg-primary-400 sm:right-6 lg:right-4">
+                        <span className="sr-only">Ungelesen</span>
+                      </span>
+                    )}
                     <span className="min-w-0">
                       <span className={clsx('block truncate text-sm text-surface-900 dark:text-surface-100', message.unread ? 'font-semibold' : 'font-medium')}>
                         {message.Betreff || '(Ohne Betreff)'}
