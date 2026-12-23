@@ -19,7 +19,12 @@ class MainActivity : BridgeActivity() {
     override fun onResume() {
         super.onResume()
         java.util.concurrent.Executors.newSingleThreadExecutor().let { executor ->
-            executor.execute { try { LessonProgress.update(this) } finally { executor.shutdown() } }
+            executor.execute {
+                try {
+                    MessageConversations.retryCleanup(this)
+                    LessonProgress.update(this)
+                } finally { executor.shutdown() }
+            }
         }
     }
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -30,7 +30,9 @@ class LanisMessagingService : FirebaseMessagingService() {
             val channel = if (isChange) "lanis-changes" else "lanis-messages"
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(channel, if (isChange) "Vertretungen" else "Nachrichten", NotificationManager.IMPORTANCE_DEFAULT))
-            if (NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+            val importance = manager.getNotificationChannel(channel)?.importance
+            if (importance != null && importance != NotificationManager.IMPORTANCE_NONE &&
+                NotificationManagerCompat.from(this).areNotificationsEnabled()) {
                 val path = data["url"]?.takeIf { it.startsWith("/") && !it.startsWith("//") } ?: "/dashboard"
                 val intent = Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW)
                     .setData(Uri.parse("https://lanis.arg-server.de$path")).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -43,8 +45,9 @@ class LanisMessagingService : FirebaseMessagingService() {
                     .setContentTitle(title).setContentText(body)
                     .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                     .setContentIntent(pending).setAutoCancel(true).setOnlyAlertOnce(false)
-                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setCategory(NotificationCompat.CATEGORY_EVENT).build()
-                try { manager.notify(tag, 1, notification) } catch (_: SecurityException) { /* Permission revoked since the check. */ }
+                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setCategory(NotificationCompat.CATEGORY_EVENT)
+                if (!appLocked) MessageConversations.attach(this, notification, intent, tag, data["sender"], body)
+                try { manager.notify(tag, 1, notification.build()) } catch (_: SecurityException) { /* Permission revoked since the check. */ }
             }
         }
         DeviceSync.enqueue(this)

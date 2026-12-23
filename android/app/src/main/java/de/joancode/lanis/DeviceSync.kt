@@ -120,6 +120,7 @@ object DeviceSync {
         forceTimetableRefresh: Boolean = false,
         retrying: Boolean = false
     ): Boolean = synchronized(networkLock) sync@{
+        MessageConversations.retryCleanup(context)
         val snapshot = NativeStore.read(context)
         var session = Session.read(snapshot) ?: return@sync true
         val retryingIncompleteTimetable = retrying && snapshot.optString("syncError").isEmpty() &&
@@ -195,6 +196,7 @@ object DeviceSync {
                 if (!session.owns(current)) return@sync true
                 if (invalidSession && Session.read(current) != session) return@sync true
                 if (invalidSession) {
+                    MessageConversations.clear(context)
                     NativeStore.clear(context)
                     NativeStore.write(context, JSONObject().put("syncError", "Bitte melde dich erneut an, um deine Daten zu aktualisieren."))
                     cancel(context)
