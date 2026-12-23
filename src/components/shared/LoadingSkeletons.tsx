@@ -39,9 +39,9 @@ export const DashboardModulesSkeleton = ({
 );
 
 export const MessagesListSkeleton = () => (
-  <SkeletonRegion label="Nachrichten werden geladen">
+  <SkeletonRegion label="Nachrichten werden geladen" className="divide-y divide-surface-100 dark:divide-surface-800">
     {['w-4/5', 'w-3/5', 'w-11/12', 'w-2/3', 'w-3/4', 'w-1/2', 'w-5/6', 'w-3/5'].map((width, index) => (
-      <div key={index} className="inbox-row">
+      <div key={index} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2.5 px-4 py-3 sm:px-6 lg:px-4">
         <div className="min-w-0">
           <div className="flex h-5 items-center"><Skeleton className={`h-3.5 ${width}`} /></div>
           <div className="mt-0.5 flex h-4 items-center"><Skeleton className={`h-2.5 ${index % 2 === 0 ? 'w-1/2' : 'w-2/5'}`} /></div>
