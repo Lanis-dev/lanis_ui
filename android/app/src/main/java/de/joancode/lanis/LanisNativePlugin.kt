@@ -88,9 +88,12 @@ class LanisNativePlugin : Plugin() {
         activity.runOnUiThread {
             (activity as MainActivity).appLock.setEnabled(enabled) { success, error ->
                 if (success) {
-                    if (enabled) context.getSystemService(android.app.NotificationManager::class.java).cancelAll()
-                    if (enabled) MessageConversations.clear(context)
                     task(call) {
+                        // Wait for any delivery that read the unlocked state to finish publishing.
+                        if (enabled) synchronized(NativeStore.lock) {
+                            context.getSystemService(NotificationManager::class.java).cancelAll()
+                            MessageConversations.clear(context)
+                        }
                         Widgets.updateAll(context)
                         call.resolve(status())
                     }

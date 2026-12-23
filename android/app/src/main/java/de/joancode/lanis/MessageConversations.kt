@@ -43,11 +43,20 @@ object MessageConversations {
             val manager = context.getSystemService(ShortcutManager::class.java)
             val flags = ShortcutManager.FLAG_MATCH_DYNAMIC or ShortcutManager.FLAG_MATCH_CACHED or
                 ShortcutManager.FLAG_MATCH_PINNED
-            val ids = manager.getShortcuts(flags).map { it.id }.filter { it.startsWith(PREFIX) }
-            if (ids.isNotEmpty()) {
-                manager.removeLongLivedShortcuts(ids)
-                manager.disableShortcuts(ids)
+            val shortcuts = manager.getShortcuts(flags).filter { it.id.startsWith(PREFIX) }
+            if (shortcuts.isEmpty()) return
+            // Launchers can keep disabled pins visible. Replace sender metadata first.
+            val neutral = shortcuts.filter { it.isPinned && it.isEnabled }.map {
+                ShortcutInfo.Builder(context, it.id)
+                    .setShortLabel("LANIS")
+                    .setPerson(android.app.Person.Builder().setName("LANIS").build())
+                    .build()
             }
+            // A launcher failure in one operation must not prevent the remaining cleanup.
+            if (neutral.isNotEmpty()) runCatching { manager.updateShortcuts(neutral) }
+            val ids = shortcuts.map { it.id }
+            runCatching { manager.removeLongLivedShortcuts(ids) }
+            manager.disableShortcuts(ids)
         }
     }
 }
