@@ -115,6 +115,8 @@ class LanisNativePlugin : Plugin() {
             val old = state.optJSONObject("session")
             if ((state.optString("backend").isNotEmpty() && state.optString("backend") != backend)
                 || (!old?.optString("auth_refresh_token").isNullOrEmpty() && old?.optString("auth_refresh_token") != values.optString("auth_refresh_token"))) {
+                MessageConversations.clear(context)
+                context.getSystemService(NotificationManager::class.java).cancelAll()
                 NativeStore.clear(context)
                 DeviceSync.cancel(context)
             }
@@ -136,10 +138,10 @@ class LanisNativePlugin : Plugin() {
     @PluginMethod fun clearSession(call: PluginCall) = task(call) {
         synchronized(NativeStore.lock) {
             DeviceSync.cancel(context)
+            MessageConversations.clear(context)
             NativeStore.clear(context)
             java.io.File(context.cacheDir, "lanis-share").deleteRecursively()
-            (context.getSystemService(NotificationManager::class.java)).cancelAll()
-            MessageConversations.clear(context)
+            context.getSystemService(NotificationManager::class.java).cancelAll()
             Widgets.updateAll(context)
             if (BuildConfig.PUSH_CONFIGURED) runCatching {
                 FirebaseMessaging.getInstance().isAutoInitEnabled = false
@@ -266,8 +268,13 @@ class LanisNativePlugin : Plugin() {
                 manager.setComponentEnabledSetting(component, desired, PackageManager.DONT_KILL_APP)
             }
         }
-        select(theme, true)
-        for (other in themes.filter { it != theme }) select(other, false)
+        synchronized(NativeStore.lock) {
+            val launcher = ComponentName(context.packageName, "${context.packageName}.Launcher_$theme")
+            val changing = manager.getComponentEnabledSetting(launcher) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            select(theme, true)
+            if (changing) MessageConversations.moveToLauncher(context, launcher)
+            for (other in themes.filter { it != theme }) select(other, false)
+        }
         activity.runOnUiThread {
             (activity as? MainActivity)?.updateTaskAppearance(theme)
             WindowInsetsControllerCompat(activity.window, activity.window.decorView).apply {
@@ -290,8 +297,8 @@ class LanisNativePlugin : Plugin() {
                 // Block local delivery immediately, even if the server is temporarily offline.
                 synchronized(NativeStore.lock) {
                     val state = NativeStore.read(context).put("notificationsEnabled", false)
-                    NativeStore.write(context, state)
                     MessageConversations.clear(context)
+                    NativeStore.write(context, state)
                 }
                 if (BuildConfig.PUSH_CONFIGURED) runCatching { FirebaseMessaging.getInstance().isAutoInitEnabled = false }
                 task(call, networkExecutor) {

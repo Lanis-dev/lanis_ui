@@ -16,7 +16,7 @@ import androidx.core.content.ContextCompat
 
 class AppLock(private val activity: MainActivity) {
     companion object {
-        private const val PREFERENCES = "lanis-app-lock"
+        internal const val PREFERENCES = "lanis-app-lock"
         private const val AUTHENTICATORS = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
         fun enabled(context: Context) = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean("enabled", false)
         fun available(context: Context) = context.getSystemService(KeyguardManager::class.java).isDeviceSecure &&
@@ -34,7 +34,10 @@ class AppLock(private val activity: MainActivity) {
             val requested = requestedEnabled
             if (requested != null) {
                 // Commit before reporting success; a failed write leaves the old policy intact.
-                if (!activity.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean("enabled", requested).commit()) {
+                val policy = activity.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+                    .edit().putBoolean("enabled", requested)
+                if (requested) policy.putBoolean(MessageConversations.PENDING_CLEANUP, true)
+                if (!policy.commit()) {
                     session.fail()
                     render()
                     finish(false, "App-Sperre konnte nicht gespeichert werden.")
