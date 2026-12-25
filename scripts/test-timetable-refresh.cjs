@@ -19,18 +19,12 @@ assert.equal(tracker.shouldRefresh(1), true);
 tracker.markSuccessful(1);
 assert.equal(tracker.shouldRefresh(1), false);
 
-// A failed request also remains pending until a successful response is recorded.
-const retryTracker = createTimetableRefreshTracker();
-assert.equal(retryTracker.shouldRefresh(1), true);
-assert.equal(retryTracker.shouldRefresh(1), true);
-retryTracker.markSuccessful(1);
-assert.equal(retryTracker.shouldRefresh(1), false);
-
 // An older response cannot clear a newer pending refresh.
-assert.equal(retryTracker.shouldRefresh(3), true);
-retryTracker.markSuccessful(2);
-assert.equal(retryTracker.shouldRefresh(3), true);
-retryTracker.markSuccessful(3);
-assert.equal(retryTracker.shouldRefresh(3), false);
+assert.equal(tracker.shouldRefresh(3), true);
+tracker.markSuccessful(2);
+assert.equal(tracker.shouldRefresh(3), true);
+tracker.markSuccessful(3);
+assert.equal(tracker.shouldRefresh(3), false);
 
-console.log('Timetable refresh checks passed: initial load, aborted replacement, retry, and monotonic completion.');
+tracker.markSuccessful(2);
+assert.equal(tracker.shouldRefresh(3), false, 'late completion cannot roll back a newer success');

@@ -18,7 +18,7 @@ const context = {
 vm.runInNewContext(transpile('//' + cacheCode), context);
 const { readAPI, clearPrefetchedData } = context.exports;
 const config = { headers: { 'X-Session-Token': 'test' }, params: { refresh: false } };
-(async () => {
+require('node:test')('module prefetch scheduling and cancellation', async () => {
   await Promise.all([readAPI('/vertretungsplan', config, true), readAPI('/vertretungsplan', config)]);
   assert.equal(calls, 1, 'navigation shares in-flight prefetch');
   await readAPI('/vertretungsplan', config, true);
@@ -178,4 +178,4 @@ const config = { headers: { 'X-Session-Token': 'test' }, params: { refresh: fals
   assert.equal(peak, 2, 'course preloads share the concurrency limit across visits');
   assert.equal(requests.length, 3, 'aborting visits skips their remaining courses');
   console.log('Module prefetch checks passed: bounded concurrency, priority, deduplication, queue cancellation and constrained connections.');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+});

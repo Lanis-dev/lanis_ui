@@ -110,7 +110,7 @@ const key = value => { input().props.onKeyDown({ key: value, preventDefault() {}
 const runTimers = () => { const callbacks = [...timers.values()]; timers.clear(); callbacks.forEach(fn => fn()); };
 const flush = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); render(); };
 const result = (id, category, href) => ({ id, category, href, title: id, subtitle: '', icon: '' });
-(async () => {
+require('node:test')('search results, cancellation and keyboard navigation', async () => {
   render();
   type('hkpu'); runTimers(); await flush();
   assert.equal(semanticRequests.length, 0, 'a short specific query must not automatically request unrelated semantic matches');
@@ -213,4 +213,4 @@ const result = (id, category, href) => ({ id, category, href, title: id, subtitl
   await flush();
   assert.equal(options().length, 0, 'closing and reopening must not restore late live results');
   console.log('Global search lifecycle checks passed: explicit related search, compact/expanded results, sender names, request races, and keyboard navigation.');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+});

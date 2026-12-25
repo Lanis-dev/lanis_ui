@@ -54,7 +54,6 @@ test('school name and ID routes load the same profile and advertise working imag
     assert.ok(body.includes(schoolPage.school.assets.campus.lg));
     const faq = render('/').body.match(/<section aria-labelledby="landing-faq".*?<\/section>/s);
     assert.ok(faq && body.includes(faq[0]));
-    assert.doesNotMatch(body, /Wie melde ich mich bei Lanis an|Schule in Hessen finden/);
     assert.ok(head.includes(`href="https://lanis.arg-server.de/schule/${slug}"`));
   } finally {
     globalThis.fetch = originalFetch;

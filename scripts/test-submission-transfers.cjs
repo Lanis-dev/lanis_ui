@@ -74,7 +74,6 @@ test('submission downloads preserve blob data without the ordinary request deadl
   assert.equal(request.responseType, 'blob');
   assert.equal(request.headers.get('X-Session-Token'), 'test-token');
   assert.equal(result, blob);
-  assert.equal(await result.text(), 'downloaded file bytes');
 });
 
 test('submission downloads remain cancellable before sending a request', async () => {

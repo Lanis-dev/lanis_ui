@@ -63,7 +63,7 @@ function deferredRequest(status = 200, token = storage.getItem('auth_access_toke
   });
   return { started, finish: () => settle(), result: () => deferredRequest.result };
 }
-(async () => {
+require('node:test')('logout and account cache isolation', async () => {
   // Incorrect credentials are a form error, not loss of an existing session.
   const pendingApproval = '/login?' + new URLSearchParams({ returnTo: '/agents/authorize?request=opaque&issuer=https://school.example' });
   window.location.href = pendingApproval;
@@ -203,4 +203,4 @@ function deferredRequest(status = 200, token = storage.getItem('auth_access_toke
   assert(!lifecycle.isSameAccountIdentity(identity(a), '{invalid'));
   assert(!lifecycle.isSameAccountIdentity('{}', '{}'));
   console.log('Logout/account cache and real Axios interceptor regression checks passed.');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+});
