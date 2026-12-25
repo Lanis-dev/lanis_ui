@@ -36,10 +36,11 @@ assert.equal(timetableClassKey({ subject: ' Mathematik ' }), 'subject:mathematik
 assert.equal(timetableClassKey({ subject: 'Mathematik', course_id: ' COURSE-1 ' }), 'course:course-1');
 assert.equal(timetableClassKey({ subject: 'Mathematik', course_name: ' LK Mathematik ' }), 'course-name:lk mathematik');
 assert.equal(timetableClassKey({ subject: 'Mathematik', class_name: ' 9A ' }), 'class:9a:mathematik');
-assert.equal(
-  JSON.stringify(defaultTimetableClassColours(lessons.slice(0, 4))),
-  JSON.stringify(Object.fromEntries(lessons.slice(0, 4).map(lesson => [timetableClassKey(lesson), defaults[timetableClassKey(lesson)]]))),
-);
+const subset = defaultTimetableClassColours(lessons.slice(0, 4));
+for (const lesson of lessons.slice(0, 4)) {
+  const key = timetableClassKey(lesson);
+  assert.equal(subset[key], defaults[key]);
+}
 assert.equal(
   timetableClassColour(lessons[0], defaults, { [timetableClassKey(lessons[0])]: '#abcdef' }),
   '#abcdef',

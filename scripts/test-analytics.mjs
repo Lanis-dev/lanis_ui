@@ -289,27 +289,32 @@ secondTab.browser.location.href = 'https://lanis.example/?utm_campaign=community
 await secondTab.api.capturePage();
 assert.ok(secondTab.storage.has('lanis_analytics_first_v1'));
 assert.ok(secondTab.session.has('lanis_analytics_session_v1'));
-let reloads = 0; const authCalls = [];
+let reloads = 0;
+const auth = { token: 'active', user: 'signed in', authenticated: true };
 const storageContext = vm.createContext({
  window:{location:{reload:()=>{
   assert.equal(secondTab.storage.has('lanis_analytics_first_v1'),false,'first touch cleared before reload');
   assert.equal(secondTab.session.has('lanis_analytics_session_v1'),false,'old tab session cleared before reload');
-  authCalls.push('reload');reloads++;
+  assert.deepEqual(auth, { token: null, user: null, authenticated: false });
+  reloads++;
  }}},
  localStorage:{getItem:key=>secondTab.storage.get(key)??null},
  USER_KEY:'auth_user',ACCESS_TOKEN_KEY:'auth_access_token',REFRESH_TOKEN_KEY:'auth_refresh_token',TOKEN_EXPIRES_KEY:'auth_expires_at',
  isSameAccountIdentity:(oldValue,newValue)=>oldValue===newValue,
- resetAnalyticsIdentity:()=>{authCalls.push('reset');secondTab.api.resetAnalyticsIdentity();},
- setToken:()=>authCalls.push('token'),setUser:()=>authCalls.push('user'),setIsAuthenticated:()=>authCalls.push('auth'),clearResourceCache:()=>{},
+ resetAnalyticsIdentity:()=>secondTab.api.resetAnalyticsIdentity(),
+ setToken:value=>{auth.token=value;},setUser:value=>{auth.user=value;},
+ setIsAuthenticated:value=>{auth.authenticated=value;},clearResourceCache:()=>{},
 });
 const storageHandler = new vm.SourceTextModule(ts.transpileModule('export const handleStorage = '+handler,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2020}}).outputText,{context:storageContext});
 await storageHandler.link(()=>{});await storageHandler.evaluate();
 storageHandler.namespace.handleStorage({key:'auth_user',oldValue:'same-account',newValue:'same-account'});
-assert.equal(authCalls.length,0,'same-account profile event preserves the tab');
+assert.equal(reloads,0,'same-account profile event preserves the tab');
 storageHandler.namespace.handleStorage({key:'auth_access_token',oldValue:'old-token',newValue:'rotated-token'});
-assert.equal(authCalls.length,0,'token rotation preserves attribution');
+assert.equal(reloads,0);
+assert.equal(auth.authenticated,true);
+assert.ok(secondTab.session.has('lanis_analytics_session_v1'),'token rotation preserves attribution');
 storageHandler.namespace.handleStorage({key:'auth_user',oldValue:'account-a',newValue:'account-b'});
-assert.equal(reloads,1);assert.deepEqual(authCalls,['reset','token','user','auth','reload']);
+assert.equal(reloads,1);
 console.log('Cross-tab account switch clears SDK identity and attribution before the existing reload; token rotation is unchanged.');
 
 async function reloadSecondTab() {

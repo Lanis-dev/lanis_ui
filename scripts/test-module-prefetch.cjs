@@ -8,15 +8,9 @@ let calls = 0;
 let rejectNext = false;
 let now = 1000;
 let nextRequest;
-const cacheCode = fs.readFileSync('src/services/api.ts', 'utf8').split('// Only speculative reads')[1].split('// Startup deletion recovery')[0];
-const context = {
-  exports: {}, Map, Date: { now: () => now }, window: { location: { pathname: '/dashboard' } },
-  captureAccountDataGeneration: () => generation, canUseAccountToken: () => true,
-  axios: { CanceledError: Error },
-  apiClient: { get: async () => { calls++; if (nextRequest) { const pending = nextRequest; nextRequest = undefined; return pending; } if (rejectNext) { rejectNext = false; throw Error('offline'); } return { data: { success: true } }; } },
-};
-vm.runInNewContext(transpile('//' + cacheCode), context);
-const { readAPI, clearPrefetchedData } = context.exports;
+const { readAPI, clearPrefetchedData } = require('./load-test-api.cjs')({
+  get: async () => { calls++; if (nextRequest) { const pending = nextRequest; nextRequest = undefined; return pending; } if (rejectNext) { rejectNext = false; throw Error('offline'); } return { data: { success: true } }; },
+}, { now: () => now, generation: () => generation });
 const config = { headers: { 'X-Session-Token': 'test' }, params: { refresh: false } };
 require('node:test')('module prefetch scheduling and cancellation', async () => {
   await Promise.all([readAPI('/vertretungsplan', config, true), readAPI('/vertretungsplan', config)]);

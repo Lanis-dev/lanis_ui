@@ -1,20 +1,10 @@
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const vm = require('node:vm');
+const loadTestApi = require('./load-test-api.cjs');
 const test = require('node:test');
-const ts = require('typescript');
 const axios = require('axios');
 
 // Exercise the real courses API methods through Axios' config merging and body
 // transformation, with an adapter that captures requests instead of sending them.
-const source = ts.createSourceFile('api.ts', fs.readFileSync('src/services/api.ts', 'utf8'), ts.ScriptTarget.Latest, true);
-const courses = source.statements.find(statement => ts.isVariableStatement(statement)
-  && statement.declarationList.declarations.some(declaration => declaration.name.getText(source) === 'coursesAPI'));
-assert(courses, 'Expected the courses API export');
-const compiled = ts.transpileModule(courses.getText(source), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
-}).outputText;
-
 function captureClient(data = { success: true, files: [] }) {
   const requests = [];
   const apiClient = axios.create({
@@ -25,9 +15,7 @@ function captureClient(data = { success: true, files: [] }) {
       return { data, status: 200, statusText: 'OK', headers: {}, config };
     },
   });
-  const loaded = { exports: {} };
-  vm.runInNewContext(compiled, { module: loaded, exports: loaded.exports, apiClient, FormData, URLSearchParams });
-  return { api: loaded.exports.coursesAPI, requests };
+  return { api: loadTestApi(apiClient).coursesAPI, requests };
 }
 
 const detail = { course_id: '42', entry_id: '7', upload_id: '9' };

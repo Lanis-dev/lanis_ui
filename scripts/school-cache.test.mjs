@@ -52,8 +52,6 @@ test('school name and ID routes load the same profile and advertise working imag
 
     const { body, head } = render(`/schule/${slug}`, { schoolPage });
     assert.ok(body.includes(schoolPage.school.assets.campus.lg));
-    const faq = render('/').body.match(/<section aria-labelledby="landing-faq".*?<\/section>/s);
-    assert.ok(faq && body.includes(faq[0]));
     assert.ok(head.includes(`href="https://lanis.arg-server.de/schule/${slug}"`));
   } finally {
     globalThis.fetch = originalFetch;

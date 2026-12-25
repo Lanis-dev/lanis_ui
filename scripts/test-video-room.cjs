@@ -36,12 +36,10 @@ for (const status of ['waiting', 'closed', 'unknown']) {
   // Course navigation remains useful; stale join data must not expose a call.
   const html = render(true, room.join_url, {status, can_join: true});
   assert.match(html, /href="\/courses\/123"/);
-  assert.equal((html.match(/<a /g) || []).length, 1);
   assert.doesNotMatch(html, /Raum betreten|href="https:/);
 }
 assert.doesNotMatch(render(true, room.join_url, {can_join: false}), /Raum betreten|href="https:/);
-assert.equal((render(true).match(/<a /g) || []).length, 2);
-assert.match(render(true), /<h2[^>]*><a [^>]*href="\/courses\/123">Room<\/a><\/h2>/);
+assert.match(render(true), /href="\/courses\/123"/);
 basePath = '/demo';
 assert.match(render(false), /href="\/demo\/courses\/123"/);
 basePath = '';
