@@ -1,4 +1,3 @@
-import { isAndroid } from '../../platform/native';
 import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -93,15 +92,10 @@ interface LoginFormProps {
 const LoginForm: React.FC<LoginFormProps> = ({ fixedSchool }) => {
   const { login } = useAuth();
   const { isDark, isOled, themeMode, setThemeMode } = useTheme();
-  const [formData, setFormData] = useState({
-    school_id: fixedSchool?.id ?? '',
-    username: '',
-    password: '',
-  });
+  const [schoolId, setSchoolId] = useState(fixedSchool?.id ?? '');
   const [schoolSearch, setSchoolSearch] = useState('');
   const [schoolResults, setSchoolResults] = useState<School[]>([]);
   const [allDistricts, setAllDistricts] = useState<District[]>([]);
-  const [selectedSchool, setSelectedSchool] = useState<School | null>(null);
   const [showSchoolDropdown, setShowSchoolDropdown] = useState(false);
   const [resultTruncated, setResultTruncated] = useState(false);
   const schoolInputRef = useRef<HTMLInputElement>(null);
@@ -115,25 +109,17 @@ const LoginForm: React.FC<LoginFormProps> = ({ fixedSchool }) => {
     const savedSchoolName = getCookie('lastSchoolName');
     const savedSchoolLocation = getCookie('lastSchoolLocation');
     if (savedSchoolId && savedSchoolName) {
-      setFormData((prev) => ({ ...prev, school_id: savedSchoolId }));
+      setSchoolId(savedSchoolId);
       setSchoolSearch(`${savedSchoolName} (${savedSchoolLocation || ''})`.replace(' ()', ''));
     }
   }, []);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
-    if (error) setError('');
-  };
-
   const handleSchoolSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;
+    setError('');
     setSchoolSearch(value);
     setShowSchoolDropdown(value.trim().length >= 2);
-    setSelectedSchool(null);
-    setFormData((prev) => ({ ...prev, school_id: '' }));
+    setSchoolId('');
   };
 
   useEffect(() => {
@@ -177,9 +163,8 @@ const LoginForm: React.FC<LoginFormProps> = ({ fixedSchool }) => {
   }, [schoolSearch, allDistricts]);
 
   const handleSelectSchool = (school: School & { district_id?: string; district_name?: string }) => {
-    setSelectedSchool(school);
     setSchoolSearch(`${school.name} (${school.location})${school.district_name ? ' – ' + school.district_name : ''}`);
-    setFormData((prev) => ({ ...prev, school_id: school.id }));
+    setSchoolId(school.id);
     setShowSchoolDropdown(false);
     setCookie('lastSchoolId', school.id);
     setCookie('lastSchoolName', school.name);
@@ -201,13 +186,21 @@ const LoginForm: React.FC<LoginFormProps> = ({ fixedSchool }) => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    // Android WebView autofill can update the form without a React change event.
-    const nativeFields = isAndroid ? new FormData(e.currentTarget) : null;
-    const credentials = nativeFields ? {
-      ...formData,
-      username: String(nativeFields.get('username') ?? formData.username),
-      password: String(nativeFields.get('password') ?? formData.password),
-    } : formData;
+    if (isLoading || !schoolId || hasAccountDataDeletionMarker()) return;
+    // Password managers can fill the DOM without dispatching a React change event.
+    const fields = new FormData(e.currentTarget);
+    if (!fixedSchool && fields.get('school_search') !== schoolSearch) {
+      // A silent autofill must not send credentials to a stale school selection.
+      setSchoolId('');
+      setSchoolSearch('');
+      schoolInputRef.current?.focus();
+      return;
+    }
+    const credentials = {
+      school_id: schoolId,
+      username: String(fields.get('username') ?? ''),
+      password: String(fields.get('password') ?? ''),
+    };
     setIsLoading(true);
     setError('');
     if (fixedSchool) {
@@ -244,7 +237,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ fixedSchool }) => {
           </div>
 
           <noscript><p className="mb-4 text-sm">Zum Anmelden bitte JavaScript aktivieren.</p></noscript>
-          <form className="space-y-5" method="post" onSubmit={handleSubmit} autoComplete={isAndroid ? "on" : "off"}>
+          <form className="space-y-5" method="post" onSubmit={handleSubmit} autoComplete="on">
             <div className="space-y-4">
               {!fixedSchool && (
               <div className="relative">
@@ -306,9 +299,11 @@ const LoginForm: React.FC<LoginFormProps> = ({ fixedSchool }) => {
                   required
                   className="input"
                   placeholder="vorname.nachname"
-                  value={isAndroid ? undefined : formData.username}
-                  autoComplete={isAndroid ? "username" : undefined}
-                  onChange={handleChange}
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  onChange={() => setError('')}
                 />
               </div>
 
@@ -324,14 +319,16 @@ const LoginForm: React.FC<LoginFormProps> = ({ fixedSchool }) => {
                     required
                     className="input pr-11"
                     placeholder="Passwort eingeben"
-                    value={isAndroid ? undefined : formData.password}
-                    autoComplete={isAndroid ? "current-password" : undefined}
-                    onChange={handleChange}
+                    autoComplete="current-password"
+                    autoCapitalize="none"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    onChange={() => setError('')}
                   />
                   <button
                     type="button"
                     className="absolute inset-y-0 right-0 flex items-center pr-3.5 text-surface-400 hover:text-surface-600 transition-colors"
-                    aria-label={isAndroid ? (showPassword ? "Passwort verbergen" : "Passwort anzeigen") : undefined}
+                    aria-label={showPassword ? "Passwort verbergen" : "Passwort anzeigen"}
                     onClick={() => setShowPassword(!showPassword)}
                   >
                     {showPassword ? (
@@ -358,7 +355,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ fixedSchool }) => {
 
               <button
                 type="submit"
-                disabled={import.meta.env.SSR || isLoading || !formData.school_id || hasAccountDataDeletionMarker()}
+                disabled={import.meta.env.SSR || isLoading || !schoolId || hasAccountDataDeletionMarker()}
                 className="btn btn-primary w-full h-11 disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
               >
                 {isLoading ? (
