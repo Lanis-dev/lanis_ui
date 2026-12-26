@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
-import android.view.Window
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
@@ -16,11 +15,17 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
-import android.widget.LinearLayout
+import android.widget.FrameLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentDialog
+import androidx.activity.addCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.widget.Toolbar
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebStorageCompat
 import androidx.webkit.WebViewCompat
@@ -102,7 +107,7 @@ internal class SchoolAppBrowser(private val activity: MainActivity) {
             checkedAbandonedProfiles = true
         }
         val profile = profilePrefix + UUID.randomUUID()
-        val viewer = Dialog(activity)
+        val viewer = ComponentDialog(activity, R.style.SchoolBrowser)
         val webView = WebView(activity)
         try {
             WebViewCompat.setProfile(webView, profile)
@@ -155,14 +160,40 @@ internal class SchoolAppBrowser(private val activity: MainActivity) {
         }
     }
 
-    private fun configureViewer(viewer: Dialog, webView: WebView, launchUri: Uri) {
-        viewer.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        if (AppLock.enabled(activity)) viewer.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        val host = TextView(activity).apply {
-            text = launchUri.host
-            setSingleLine()
-            ellipsize = android.text.TextUtils.TruncateAt.END
+    private fun configureViewer(viewer: ComponentDialog, webView: WebView, launchUri: Uri) {
+        val window = requireNotNull(viewer.window)
+        if (AppLock.enabled(activity)) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        viewer.setContentView(R.layout.school_browser)
+        val root = requireNotNull(viewer.findViewById<View>(R.id.school_root))
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or
+                WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            WindowInsetsCompat.CONSUMED
         }
+        val toolbar = root.findViewById<Toolbar>(R.id.school_toolbar)
+        val title = root.findViewById<TextView>(R.id.school_title)
+        val host = root.findViewById<TextView>(R.id.school_host)
+        val progress = root.findViewById<ProgressBar>(R.id.school_progress)
+        val error = root.findViewById<View>(R.id.school_error)
+        val download = root.findViewById<View>(R.id.school_download)
+        root.findViewById<FrameLayout>(R.id.school_content).addView(webView, 0)
+        fun showTitle(label: String?) {
+            title.text = label
+            title.visibility = if (label == null) View.GONE else View.VISIBLE
+            host.textSize = if (label == null) 16f else 13f
+        }
+        host.text = launchUri.host
+        toolbar.setNavigationOnClickListener { viewer.dismiss() }
+        viewer.onBackPressedDispatcher.addCallback(viewer) {
+            when {
+                download.visibility == View.VISIBLE -> download.visibility = View.GONE
+                webView.canGoBack() -> webView.goBack()
+                else -> viewer.dismiss()
+            }
+        }
+
         // Reopen the original portal entry, never a provider redirect or a signed download URL.
         fun openBrowser() {
             try {
@@ -172,33 +203,20 @@ internal class SchoolAppBrowser(private val activity: MainActivity) {
                 Toast.makeText(activity, R.string.school_app_browser_error, Toast.LENGTH_SHORT).show()
             }
         }
-        val download = Button(activity).apply {
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-            visibility = View.GONE
-            setText(R.string.school_app_download)
-            setOnClickListener { openBrowser() }
+        root.findViewById<View>(R.id.school_download_open).setOnClickListener { openBrowser() }
+        root.findViewById<View>(R.id.school_retry).setOnClickListener { webView.reload() }
+        webView.setDownloadListener { _, _, _, _, _ -> download.visibility = View.VISIBLE }
+        val forward = toolbar.menu.findItem(R.id.school_forward)
+        forward.isEnabled = false
+        toolbar.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                R.id.school_reload -> webView.reload()
+                R.id.school_forward -> webView.goForward()
+                R.id.school_external -> openBrowser()
+                else -> return@setOnMenuItemClickListener false
+            }
+            true
         }
-        webView.setDownloadListener { _, _, _, _, _ ->
-            download.visibility = View.VISIBLE
-        }
-        val toolbar = LinearLayout(activity).apply {
-            gravity = android.view.Gravity.CENTER_VERTICAL
-            addView(Button(activity).apply {
-                setText(R.string.school_app_close)
-                setOnClickListener { viewer.dismiss() }
-            })
-            addView(host, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            addView(Button(activity).apply {
-                setText(R.string.school_app_browser)
-                setOnClickListener { openBrowser() }
-            })
-        }
-        viewer.setContentView(LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(toolbar)
-            addView(download)
-            addView(webView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-        })
         webView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
@@ -207,6 +225,16 @@ internal class SchoolAppBrowser(private val activity: MainActivity) {
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         }
         webView.webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView, newProgress: Int) {
+                progress.progress = newProgress
+                progress.visibility = if (newProgress < 100 && error.visibility != View.VISIBLE)
+                    View.VISIBLE else View.INVISIBLE
+            }
+
+            override fun onReceivedTitle(view: WebView, pageTitle: String?) {
+                if (error.visibility != View.VISIBLE) showTitle(SchoolPageTitle.display(pageTitle, view.url, host.text.toString()))
+            }
+
             override fun onShowFileChooser(
                 view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams,
             ): Boolean {
@@ -235,10 +263,33 @@ internal class SchoolAppBrowser(private val activity: MainActivity) {
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                 host.text = Uri.parse(url).host.orEmpty()
+                showTitle(activity.getString(R.string.school_app_loading))
+                error.visibility = View.GONE
+                webView.visibility = View.VISIBLE
+                download.visibility = View.GONE
             }
 
             override fun onPageCommitVisible(view: WebView, url: String) {
                 host.text = Uri.parse(url).host.orEmpty()
+            }
+
+            override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
+                forward.isEnabled = view.canGoForward()
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                if (url != view.url || error.visibility == View.VISIBLE) return
+                forward.isEnabled = view.canGoForward()
+                showTitle(SchoolPageTitle.display(view.title, url, host.text.toString()))
+                progress.visibility = View.INVISIBLE
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, failure: android.webkit.WebResourceError) {
+                if (!request.isForMainFrame) return
+                view.visibility = View.INVISIBLE
+                showTitle(null)
+                error.visibility = View.VISIBLE
+                progress.visibility = View.INVISIBLE
             }
 
             override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {

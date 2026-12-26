@@ -1,0 +1,5 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/school_forward" android:title="@string/school_app_forward" />
+    <item android:id="@+id/school_reload" android:title="@string/school_app_reload" />
+    <item android:id="@+id/school_external" android:title="@string/school_app_browser" />
+</menu>
