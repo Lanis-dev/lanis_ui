@@ -804,7 +804,7 @@ export const coursesAPI = {
   async getAttendanceHistory(token: string, refresh = false, signal?: AbortSignal): Promise<AttendanceHistoryResponse> {
     const response = await apiClient.get<AttendanceHistoryResponse>('/meinunterricht/attendance/history', {
       headers: { 'X-Session-Token': token },
-      params: { refresh },
+      params: { refresh_courses: refresh },
       signal,
     });
     return response.data;

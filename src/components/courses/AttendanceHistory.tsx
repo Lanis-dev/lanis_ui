@@ -240,7 +240,7 @@ export function AttendanceHistory({
         : row.date.startsWith(period)),
   );
   const visible = selected ? rows.filter((row) => row.date === selected) : rows;
-  const dayCount = new Set(visible.map((e) => e.date)).size;
+  const dayCount = new Set(visible.filter(e => e.status !== 'late').map(e => e.date)).size;
   const hasUnknown = visible.some((e) => e.hours == null);
   const invalidRange = period === 'custom' && from && to && from > to;
   const { coverage } = data;
@@ -352,25 +352,12 @@ export function AttendanceHistory({
           )}
           {visible.length ? (
             <>
-              <div className="card grid grid-cols-3 divide-x divide-surface-200 p-4 dark:divide-surface-700">
-                {[
-                  [dayCount, dayCount === 1 ? 'Tag' : 'Tage'],
-                  [hasUnknown ? '–' : hours(visible), 'Fehlstunden'],
-                  [
-                    visible.some((e) => e.status === 'unexcused' && e.hours == null)
-                      ? '–'
-                      : hours(visible.filter((e) => e.status === 'unexcused')),
-                    'Unentschuldigt',
-                  ],
-                ].map(([n, label]) => (
-                  <div key={label} className="text-center">
-                    <div className="text-2xl font-bold tabular-nums">{n}</div>
-                    <div className="text-xs [overflow-wrap:anywhere] text-surface-500 dark:text-surface-400">
-                      {label}
-                    </div>
-                  </div>
-                ))}
-              </div>
+              {(status || course || period || selected) && (
+                <p className="text-sm font-medium text-surface-600 dark:text-surface-300" role="status">
+                  {visible.length} {visible.length === 1 ? 'Eintrag' : 'Einträge'}
+                  {dayCount > 0 && !hasUnknown && <> · {hours(visible)} Fehlstd. an {dayCount} {dayCount === 1 ? 'Tag' : 'Tagen'}</>}
+                </p>
+              )}
               <Timeline rows={visible} />
             </>
           ) : (

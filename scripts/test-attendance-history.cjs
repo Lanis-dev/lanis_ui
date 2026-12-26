@@ -12,17 +12,45 @@ const puppeteer = require('puppeteer-core');
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     const origin = process.env.CACHE_TEST_ORIGIN || 'http://localhost:5187';
-    await page.goto(origin + '/demo/courses/attendance', { waitUntil: 'networkidle0' });
+    await page.goto(origin + '/demo/dashboard', { waitUntil: 'networkidle0' });
+    const rates = await page.evaluate(async () => {
+      const { attendanceRate } = await import('/src/components/courses/AttendanceRate.tsx');
+      const { coursesAPI } = await import('/src/services/api.ts');
+      const original = coursesAPI.getAttendanceHistory;
+      coursesAPI.getAttendanceHistory = async (...args) => {
+        await new Promise(resolve => { window.releaseHistory = resolve; });
+        coursesAPI.getAttendanceHistory = original;
+        return original(...args);
+      };
+      history.pushState({}, '', '/demo/courses/attendance');
+      dispatchEvent(new PopStateEvent('popstate'));
+      return [
+        attendanceRate({ anwesend: 7, 'ohne sportsachen anwesend': 1, beurlaubt: 2, verspätet: 1 }).percent,
+        attendanceRate({ anwesend: 2, unknown: 1 }),
+        attendanceRate({ verspätet: 2 }),
+      ];
+    });
+    assert.deepEqual(rates, [80, null, null]);
+    await page.waitForFunction(() => window.releaseHistory && document.body.innerText.includes('86 %'));
+    assert.equal(await page.$('details'), null);
+    await page.evaluate(() => window.releaseHistory());
     const text = () => page.evaluate(() => document.body.innerText);
     const count = () => page.$$eval('details', nodes => nodes.length);
-    await page.waitForSelector('button[role=radio]');
+    await page.waitForSelector('summary');
+    assert.equal(await count(), 5);
+    assert.doesNotMatch(await text(), /Unterrichtsstunden anwesend/);
+    assert.match(await text(), /86 %/);
+    await page.click('[role=radio]:last-child');
+    assert.match(await text(), /81,8 %/);
+    assert.match(await text(), /111 \/ 129/);
+    assert.doesNotMatch(await text(), /von 6 Kursen/);
     await page.evaluate(() => Array.from(document.querySelectorAll('button'))
       .find(el => el.innerText.startsWith('Unentschuldigt')).click());
     await page.waitForSelector('summary');
     assert.equal(await count(), 1);
     assert.match(await text(), /Mathematik/);
-    await page.click('[role=radio]:first-child');
     await page.click('[role=radio]:last-child');
+    await page.click('[role=radio]:first-child');
     await page.waitForSelector('summary');
     assert.equal(await count(), 5);
     assert.match(await text(), /3 Tage/);
@@ -55,6 +83,8 @@ const puppeteer = require('puppeteer-core');
     await page.click(oled);
     await page.waitForSelector('html.oled', {timeout: 4000});
     await navigate('courses/attendance');
+    await page.waitForSelector('summary');
+    await page.click('[role=radio]:last-child');
     await page.waitForSelector('article button');
     await page.click('article button');
     await page.waitForSelector('summary');

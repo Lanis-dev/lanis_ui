@@ -1,3 +1,5 @@
+import { AttendanceSummary, attendanceRate } from './AttendanceRate';
+import { Skeleton, SkeletonRegion } from '../shared/Skeleton';
 import { AttendanceHistory } from './AttendanceHistory';
 import { AttendanceSkeleton } from '../shared/ModuleLoadingSkeletons';
 import React, { useMemo } from 'react';
@@ -53,24 +55,25 @@ const filters: Record<string, string> = {
   entschuldigt: 'excused', unentschuldigt: 'unexcused', fehlend: 'absent', beurlaubt: 'leave', verspätet: 'late',
 };
 
-const AttendanceStat: React.FC<{ name: string; value: number; onOpen: () => void }> = ({ name, value, onOpen }) => {
+const AttendanceStat: React.FC<{ name: string; value: number; total?: number; onOpen: () => void }> = ({ name, value, total, onOpen }) => {
   const Icon = iconFor(name);
   const clickable = filters[name] && value > 0;
   const Root = clickable ? "button" : "div";
   return (
-    <Root onClick={clickable ? onOpen : undefined} className="text-left enabled:hover:ring-2 enabled:hover:ring-primary-300 min-w-0 rounded-xl border border-surface-100 bg-surface-50 p-3 dark:border-surface-800 dark:bg-surface-800/60">
+    <Root onClick={clickable ? onOpen : undefined} className="max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:py-2 text-left enabled:hover:ring-2 enabled:hover:ring-primary-300 min-w-0 rounded-xl border border-surface-100 bg-surface-50 p-3 dark:border-surface-800 dark:bg-surface-800/60">
       <div className="flex items-center gap-2">
         <Icon className={`h-4 w-4 shrink-0 ${toneFor(name)}`} />
         <span className="min-w-0 break-words [overflow-wrap:anywhere] text-xs font-medium text-surface-500 dark:text-surface-400">{labelFor(name)}</span>
       </div>
-      <p className="mt-2 text-xl font-bold text-surface-900 dark:text-white">{formatCount(value)}</p>
-      <p className="text-xs text-surface-400 dark:text-surface-500">Unterrichtsstunden {clickable && '→'}</p>
+      <p className="max-sm:ml-auto max-sm:mt-0 max-sm:text-base mt-2 text-xl font-bold text-surface-900 dark:text-white">{formatCount(value)}{total != null && <span className="font-normal text-surface-500 dark:text-surface-400"> / {formatCount(total)}</span>}</p>
+      <p className="text-xs text-surface-500 [overflow-wrap:anywhere] dark:text-surface-400"><span className="hidden sm:inline">{name === 'verspätet' ? (value === 1 ? 'Verspätung' : 'Verspätungen') : 'Unterrichtsstunden'}</span> {clickable && '→'}</p>
     </Root>
   );
 };
 
 const CourseAttendanceCard: React.FC<{ course: AttendanceCourse; onOpen: () => void }> = ({ course, onOpen }) => {
   const stats = Object.entries(course.attendance_summary);
+  const rate = attendanceRate(course.attendance_summary);
   return (
     <article className="card min-w-0">
       <div className="flex items-start gap-3">
@@ -86,11 +89,12 @@ const CourseAttendanceCard: React.FC<{ course: AttendanceCourse; onOpen: () => v
             </p>
           )}
         </div>
+        {rate && <span className="shrink-0 text-sm font-semibold tabular-nums text-primary-700 dark:text-primary-300" aria-label={'Anwesenheitsquote ' + rate.label}>{rate.label}</span>}
       </div>
-      <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
         {stats.map(([name, value]) => (
           <div key={name} className="rounded-lg bg-surface-50 px-3 py-2 dark:bg-surface-800/60">
-            <dt className="truncate text-[11px] font-medium uppercase tracking-wide text-surface-500 dark:text-surface-400">{labelFor(name)}</dt>
+            <dt className="break-words text-xs font-medium text-surface-500 dark:text-surface-400">{labelFor(name)}</dt>
             <dd className={`mt-1 font-semibold ${toneFor(name)}`}>{formatCount(value)}</dd>
           </div>
         ))}
@@ -105,25 +109,43 @@ const AttendanceOverview: React.FC = () => {
   const { token } = useAuth();
   const basePath = useBasePath();
   const goBack = useBackNavigation(`${basePath}/courses`);
-  const [history, setHistory] = React.useState<{ status: string; course: string } | null>(null);
+  const [history, setHistory] = React.useState<{ status: string; course: string } | null>({ status: '', course: '' });
   const header = React.useRef<HTMLElement>(null);
   const openHistory = (status = '', course = '') => {
     setHistory({ status, course });
     header.current?.scrollIntoView({ block: 'nearest' });
   };
-  const details = useCachedResource('attendance-history', async (signal, force) => {
-    const response = await coursesAPI.getAttendanceHistory(token!, force, signal);
-    if (!response.success) throw new Error('Fehlzeiten konnten nicht geladen werden.');
-    return response;
-  }, !!token && !!history);
+  const pendingOverview = React.useRef<ReturnType<typeof coursesAPI.getAttendanceOverview> | null>(null);
   const overview = useCachedResource('attendance', async (signal, force) => {
-    const response = await coursesAPI.getAttendanceOverview(token!, force, signal);
+    const request = coursesAPI.getAttendanceOverview(token!, force, signal);
+    pendingOverview.current = request;
+    const response = await request;
     if (!response.success) throw new Error(response.error || 'Die Anwesenheitsdaten konnten nicht geladen werden.');
     return response;
   });
 
   const { data } = overview;
-  const { loading, refreshing, error, refresh } = history ? details : overview;
+  // Let the first summary populate the server cache before requesting course details.
+  const details = useCachedResource('attendance-history', async (signal, force) => {
+    // On revisits and manual refresh both hooks start together. Reuse the
+    // summary fetched above instead of asking SPH for it a second time.
+    const summary = await pendingOverview.current;
+    if (signal.aborted || summary?.success === false) throw new Error('Fehlzeiten konnten nicht geladen werden.');
+    const response = await coursesAPI.getAttendanceHistory(token!, force, signal);
+    if (!response.success) throw new Error('Fehlzeiten konnten nicht geladen werden.');
+    return response;
+  }, !!token && !!data);
+  const loading = overview.loading || (!!history && !!data && details.loading);
+  const refreshing = overview.refreshing || details.refreshing;
+  const error = overview.error || (history && details.error);
+  const refresh = () => {
+    overview.refresh();
+    if (data) details.refresh();
+  };
+  const days = details.data?.coverage.incomplete_courses || details.error
+    ? '–'
+    : details.data && new Set(details.data.entries.filter(row => row.status !== 'late').map(row => row.date)).size;
+  const recordedHours = data && !data.failed_course_count ? attendanceRate(data.totals)?.total : undefined;
   const totalStats = useMemo(() => {
     if (!data) return [];
     return Object.entries(data.totals).sort(([left], [right]) => {
@@ -156,7 +178,7 @@ const AttendanceOverview: React.FC = () => {
             <button
               type="button"
               className="mt-0.5 rounded-lg p-2 text-surface-500 transition-colors hover:bg-surface-100 hover:text-surface-800 dark:text-surface-400 dark:hover:bg-surface-800 dark:hover:text-white"
-              onClick={history ? () => setHistory(null) : goBack}
+              onClick={goBack}
               aria-label="Zurück"
             >
               <ArrowLeftIcon className="h-5 w-5" />
@@ -178,8 +200,8 @@ const AttendanceOverview: React.FC = () => {
         </header>
 
         <div className="segmented-control mb-5 max-w-sm grid-cols-2" role="radiogroup" aria-label="Ansicht">
-          {['Übersicht', 'Fehlzeiten'].map((label, index) => (
-            <button key={label} role="radio" aria-checked={!!history === !!index} className="segmented-control-option"
+          {['Fehlzeiten', 'Statistik'].map((label, index) => (
+            <button key={label} role="radio" aria-checked={!history === !!index} className="segmented-control-option"
               onKeyDown={event => {
                 if (['ArrowLeft', 'ArrowRight'].includes(event.key)) {
                   event.preventDefault();
@@ -188,10 +210,12 @@ const AttendanceOverview: React.FC = () => {
                   other.click();
                 }
               }}
-              tabIndex={!!history === !!index ? 0 : -1}
-              onClick={() => index ? openHistory() : setHistory(null)}>{label}</button>
+              tabIndex={!history === !!index ? 0 : -1}
+              onClick={() => index ? setHistory(null) : openHistory()}>{label}</button>
           ))}
         </div>
+
+        {data && <AttendanceSummary data={data} days={days} />}
 
         {error && (
           <div className="card mb-5 border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
@@ -200,7 +224,16 @@ const AttendanceOverview: React.FC = () => {
         )}
 
         {loading ? (
-          <AttendanceSkeleton />
+          history ? (
+            <SkeletonRegion label="Fehlzeiten werden geladen" className="space-y-4">
+              {!data && <Skeleton className="h-28 w-full rounded-xl" />}
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {[0, 1, 2].map(n => <Skeleton key={n} className="h-11 w-full rounded-lg" />)}
+              </div>
+              <Skeleton className="h-40 w-full rounded-xl" />
+              <Skeleton className="h-24 w-full rounded-xl" />
+            </SkeletonRegion>
+          ) : <AttendanceSkeleton />
         ) : history ? (
           details.data && <AttendanceHistory data={details.data} initialStatus={history.status} initialCourse={history.course} retry={refresh}/>
         ) : data?.available === false ? (
@@ -215,21 +248,19 @@ const AttendanceOverview: React.FC = () => {
           </div>
         ) : data ? (
           <>
-            <div className="mb-6 rounded-xl border border-primary-100 bg-primary-50/70 p-4 dark:border-primary-900 dark:bg-primary-950/40">
-              <p className="text-sm text-primary-900 dark:text-primary-100">
-                Zusammengefasst aus {data.attendance_course_count} von {data.course_count} Kursen.
-                {data.failed_course_count > 0 && ` ${data.failed_course_count} Kurs${data.failed_course_count === 1 ? ' konnte' : 'e konnten'} nicht geladen werden.`}
+            {data.failed_course_count > 0 && (
+              <p className="mb-4 text-sm text-amber-700 dark:text-amber-300">
+                {data.failed_course_count === 1 ? 'Ein Kurs konnte' : data.failed_course_count + ' Kurse konnten'} nicht geladen werden.
               </p>
-            </div>
-
+            )}
             <section className="mb-8">
               <div className="mb-3 flex items-center gap-2">
                 <ChartBarIcon className="h-5 w-5 text-primary-600 dark:text-primary-400" />
                 <h2 className="section-title">Gesamt</h2>
               </div>
               {totalStats.length > 0 ? (
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {totalStats.map(([name, value]) => <AttendanceStat key={name} name={name} value={value} onOpen={() => openHistory(filters[name])} />)}
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
+                  {totalStats.map(([name, value]) => <AttendanceStat key={name} name={name} value={value} total={name === 'anwesend' ? recordedHours : undefined} onOpen={() => openHistory(filters[name])} />)}
                 </div>
               ) : (
                 <div className="card text-sm text-surface-500">Keine auswertbaren Summen vorhanden.</div>
