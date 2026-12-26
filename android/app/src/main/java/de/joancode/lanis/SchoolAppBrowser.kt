@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.Intent
 import android.net.Uri
+import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
@@ -18,6 +19,7 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebStorageCompat
@@ -107,7 +109,7 @@ internal class SchoolAppBrowser(private val activity: MainActivity) {
             val browserProfile = WebViewCompat.getProfile(webView)
             val cookieManager = browserProfile.cookieManager
             val storage = browserProfile.webStorage
-            configureViewer(viewer, webView, launchUri.host.orEmpty())
+            configureViewer(viewer, webView, launchUri)
             var pending = true
             viewer.setOnDismissListener {
                 if (dialog === viewer) {
@@ -153,13 +155,31 @@ internal class SchoolAppBrowser(private val activity: MainActivity) {
         }
     }
 
-    private fun configureViewer(viewer: Dialog, webView: WebView, initialHost: String) {
+    private fun configureViewer(viewer: Dialog, webView: WebView, launchUri: Uri) {
         viewer.requestWindowFeature(Window.FEATURE_NO_TITLE)
         if (AppLock.enabled(activity)) viewer.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val host = TextView(activity).apply {
-            text = initialHost
+            text = launchUri.host
             setSingleLine()
             ellipsize = android.text.TextUtils.TruncateAt.END
+        }
+        // Reopen the original portal entry, never a provider redirect or a signed download URL.
+        fun openBrowser() {
+            try {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, launchUri).addCategory(Intent.CATEGORY_BROWSABLE))
+                viewer.dismiss()
+            } catch (_: RuntimeException) {
+                Toast.makeText(activity, R.string.school_app_browser_error, Toast.LENGTH_SHORT).show()
+            }
+        }
+        val download = Button(activity).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            visibility = View.GONE
+            setText(R.string.school_app_download)
+            setOnClickListener { openBrowser() }
+        }
+        webView.setDownloadListener { _, _, _, _, _ ->
+            download.visibility = View.VISIBLE
         }
         val toolbar = LinearLayout(activity).apply {
             gravity = android.view.Gravity.CENTER_VERTICAL
@@ -168,10 +188,15 @@ internal class SchoolAppBrowser(private val activity: MainActivity) {
                 setOnClickListener { viewer.dismiss() }
             })
             addView(host, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Button(activity).apply {
+                setText(R.string.school_app_browser)
+                setOnClickListener { openBrowser() }
+            })
         }
         viewer.setContentView(LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             addView(toolbar)
+            addView(download)
             addView(webView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         })
         webView.settings.apply {

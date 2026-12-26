@@ -15,5 +15,8 @@
     <string name="widget_refresh_warning">Aktualisierung unvollständig. Zum Wiederholen tippen.</string>
     <string name="widget_welcome">Dein Schultag beginnt hier.</string>
     <string name="widget_sign_in">Zum Anmelden tippen</string>
+    <string name="school_app_browser">Browser</string>
+    <string name="school_app_browser_error">Kein Browser verfügbar.</string>
+    <string name="school_app_download">Zum Herunterladen App im Browser öffnen und erneut anmelden</string>
     <string name="school_app_close">Schließen</string>
 </resources>
