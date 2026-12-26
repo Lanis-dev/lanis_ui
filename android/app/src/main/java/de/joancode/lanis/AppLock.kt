@@ -152,5 +152,6 @@ class AppLock(private val activity: MainActivity) {
         activity.bridge.webView.visibility = if (session.concealed) View.INVISIBLE else View.VISIBLE
         cover.visibility = if (session.concealed) View.VISIBLE else View.GONE
         if (session.concealed) cover.bringToFront()
+        else activity.schoolAppBrowser.reveal()
     }
 }
