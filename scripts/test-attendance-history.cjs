@@ -43,6 +43,16 @@ const puppeteer = require('puppeteer-core');
     const text = () => page.evaluate(() => document.body.innerText);
     const count = () => page.$$eval('details', nodes => nodes.length);
     await page.waitForSelector('summary');
+    const categories = async () => {
+      await page.click('[aria-label="Status"]');
+      await page.waitForSelector('[role=option]', { visible: true });
+      const options = await page.$$eval('[role=option]', nodes => nodes.map(node => node.innerText.trim()));
+      await page.keyboard.press('Escape');
+      await page.waitForSelector('[role=option]', { hidden: true });
+      return options;
+    };
+    const standard = ['Alle Kategorien', 'Entschuldigt', 'Unentschuldigt', 'Beurlaubt', 'Verspätet'];
+    assert.deepEqual(await categories(), standard);
     assert.equal(await count(), 5);
     assert.doesNotMatch(await text(), /Unterrichtsstunden anwesend/);
     assert.match(await text(), /86 %/);
@@ -79,6 +89,7 @@ const puppeteer = require('puppeteer-core');
       el.dispatchEvent(new Event('input',{bubbles:true}));
     });
     await page.waitForFunction(() => document.body.innerText.includes('Keine passenden Fehlzeiten'), {timeout: 3000});
+    assert.deepEqual(await categories(), standard);
     const navigate = path => page.evaluate(route => {
       history.pushState({}, '', '/demo/' + route);
       dispatchEvent(new PopStateEvent('popstate'));
@@ -119,6 +130,10 @@ const puppeteer = require('puppeteer-core');
     await page.waitForSelector('summary');
     assert.match(await text(), /Deutsch 9c/);
     assert.doesNotMatch(await text(), /Mathematik 9c/);
+    await page.setViewport({ width: 390, height: 900 });
+    assert.deepEqual(await categories(), [
+      ...standard, 'Entschuldigt durch Attest', 'Früher gehend', 'Andere schulische Veranstaltung',
+    ]);
     assert.ok(await page.evaluate(() => document.documentElement.classList.contains('oled')));
     assert.deepEqual(errors, []);
     console.log('Attendance history checks passed');

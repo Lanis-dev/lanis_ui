@@ -230,7 +230,9 @@ export function AttendanceHistory({
   initialCourse: string;
   retry: () => void;
 }) {
-  const [status, setStatus] = useState(initialStatus);
+  const [selectedStatus, setStatus] = useState(initialStatus);
+  const availableStatuses = new Set<string>(data.entries.map(row => row.status));
+  const status = availableStatuses.has(selectedStatus) ? selectedStatus : '';
   const [course, setCourse] = useState(initialCourse);
   const [selected, select] = useState('');
   const [calendar, showCalendar] = useState(false);
@@ -273,7 +275,7 @@ export function AttendanceHistory({
           }}
         >
           <SelectOption value="">Alle Kategorien</SelectOption>
-          {Object.entries(labels).map(([v, label]) => (
+          {Object.entries(labels).filter(([value]) => availableStatuses.has(value)).map(([v, label]) => (
             <SelectOption value={v} key={v}>
               {label}
             </SelectOption>
