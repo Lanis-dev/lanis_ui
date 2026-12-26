@@ -10,7 +10,7 @@ import { readResource, refreshResource, subscribeResource } from '../utils/resou
 /** Render cached data synchronously; revalidate on every visit without hiding it. */
 export function useCachedResource<T>(
   resource: string,
-  load: (signal: AbortSignal, refresh: boolean) => Promise<T>,
+  load: (signal: AbortSignal, refresh: boolean, manual: boolean) => Promise<T>,
   enabled = true,
 ) {
   const key = useResourceKey(resource, enabled);

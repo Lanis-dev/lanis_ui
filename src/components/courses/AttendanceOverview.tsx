@@ -124,18 +124,18 @@ const AttendanceOverview: React.FC = () => {
 
   const { data } = overview;
   // Let the first summary populate the server cache before requesting course details.
-  const details = useCachedResource('attendance-history', async (signal, force) => {
-    // On revisits and manual refresh both hooks start together. Reuse the
-    // summary fetched above instead of asking SPH for it a second time.
+  const details = useCachedResource('attendance-history', async (signal, force, manual) => {
+    // Revisits reuse the summary. A manual refresh must bypass every cache,
+    // including the summary used to decide which courses to fetch.
     const summary = await pendingOverview.current;
     if (signal.aborted || summary?.success === false) throw new Error('Fehlzeiten konnten nicht geladen werden.');
-    const response = await coursesAPI.getAttendanceHistory(token!, force, signal);
+    const response = await coursesAPI.getAttendanceHistory(token!, manual ? 'full' : force ? 'courses' : 'cached', signal);
     if (!response.success) throw new Error('Fehlzeiten konnten nicht geladen werden.');
     return response;
   }, !!token && !!data);
   const loading = overview.loading || (!!history && !!data && details.loading);
   const refreshing = overview.refreshing || details.refreshing;
-  const error = overview.error || (history && details.error);
+  const error = overview.error || details.error;
   const refresh = () => {
     overview.refresh();
     if (data) details.refresh();
@@ -192,7 +192,7 @@ const AttendanceOverview: React.FC = () => {
             onClick={refresh}
             disabled={loading || refreshing}
           >
-            <ArrowPathIcon className={`sm:mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            <ArrowPathIcon className={`sm:mr-2 h-4 w-4 ${loading || refreshing ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Aktualisieren</span>
           </button>
         </header>

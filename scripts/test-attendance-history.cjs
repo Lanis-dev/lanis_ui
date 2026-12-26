@@ -52,6 +52,22 @@ const puppeteer = require('puppeteer-core');
       return options;
     };
     const standard = ['Alle Kategorien', 'Entschuldigt', 'Unentschuldigt', 'Beurlaubt', 'Verspätet'];
+    await page.evaluate(async () => {
+      const { coursesAPI } = await import('/src/services/api.ts');
+      window.attendanceReads = [];
+      for (const method of ['getAttendanceOverview', 'getAttendanceHistory']) {
+        const original = coursesAPI[method];
+        coursesAPI[method] = (...args) => {
+          window.attendanceReads.push([method, args[1]]);
+          return original(...args);
+        };
+      }
+    });
+    await page.click('button[aria-label="Aktualisieren"]');
+    await page.waitForFunction(() => window.attendanceReads.length >= 2);
+    assert.deepEqual(await page.evaluate(() => window.attendanceReads), [
+      ['getAttendanceOverview', true], ['getAttendanceHistory', 'full'],
+    ]);
     assert.deepEqual(await categories(), standard);
     assert.equal(await count(), 5);
     assert.doesNotMatch(await text(), /Unterrichtsstunden anwesend/);
