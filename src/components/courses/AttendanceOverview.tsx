@@ -1,3 +1,4 @@
+import { AttendanceHistory } from './AttendanceHistory';
 import { AttendanceSkeleton } from '../shared/ModuleLoadingSkeletons';
 import React, { useMemo } from 'react';
 import { useCachedResource } from '../../hooks/useCachedResource';
@@ -48,21 +49,27 @@ function toneFor(key: string): string {
   return 'text-primary-600 dark:text-primary-400';
 }
 
-const AttendanceStat: React.FC<{ name: string; value: number }> = ({ name, value }) => {
+const filters: Record<string, string> = {
+  entschuldigt: 'excused', unentschuldigt: 'unexcused', fehlend: 'absent', beurlaubt: 'leave', verspätet: 'late',
+};
+
+const AttendanceStat: React.FC<{ name: string; value: number; onOpen: () => void }> = ({ name, value, onOpen }) => {
   const Icon = iconFor(name);
+  const clickable = filters[name] && value > 0;
+  const Root = clickable ? "button" : "div";
   return (
-    <div className="min-w-0 rounded-xl border border-surface-100 bg-surface-50 p-3 dark:border-surface-800 dark:bg-surface-800/60">
+    <Root onClick={clickable ? onOpen : undefined} className="text-left enabled:hover:ring-2 enabled:hover:ring-primary-300 min-w-0 rounded-xl border border-surface-100 bg-surface-50 p-3 dark:border-surface-800 dark:bg-surface-800/60">
       <div className="flex items-center gap-2">
         <Icon className={`h-4 w-4 shrink-0 ${toneFor(name)}`} />
         <span className="min-w-0 break-words [overflow-wrap:anywhere] text-xs font-medium text-surface-500 dark:text-surface-400">{labelFor(name)}</span>
       </div>
       <p className="mt-2 text-xl font-bold text-surface-900 dark:text-white">{formatCount(value)}</p>
-      <p className="text-xs text-surface-400 dark:text-surface-500">Unterrichtsstunden</p>
-    </div>
+      <p className="text-xs text-surface-400 dark:text-surface-500">Unterrichtsstunden {clickable && '→'}</p>
+    </Root>
   );
 };
 
-const CourseAttendanceCard: React.FC<{ course: AttendanceCourse }> = ({ course }) => {
+const CourseAttendanceCard: React.FC<{ course: AttendanceCourse; onOpen: () => void }> = ({ course, onOpen }) => {
   const stats = Object.entries(course.attendance_summary);
   return (
     <article className="card min-w-0">
@@ -88,6 +95,8 @@ const CourseAttendanceCard: React.FC<{ course: AttendanceCourse }> = ({ course }
           </div>
         ))}
       </dl>
+      {stats.some(([name, value]) => filters[name] && value > 0) &&
+        <button className="btn btn-ghost mt-2" onClick={onOpen}>Fehlzeiten anzeigen →</button>}
     </article>
   );
 };
@@ -96,12 +105,25 @@ const AttendanceOverview: React.FC = () => {
   const { token } = useAuth();
   const basePath = useBasePath();
   const goBack = useBackNavigation(`${basePath}/courses`);
-  const { data, loading, refreshing, error, refresh } = useCachedResource('attendance', async (signal, force) => {
+  const [history, setHistory] = React.useState<{ status: string; course: string } | null>(null);
+  const header = React.useRef<HTMLElement>(null);
+  const openHistory = (status = '', course = '') => {
+    setHistory({ status, course });
+    header.current?.scrollIntoView({ block: 'nearest' });
+  };
+  const details = useCachedResource('attendance-history', async (signal, force) => {
+    const response = await coursesAPI.getAttendanceHistory(token!, force, signal);
+    if (!response.success) throw new Error('Fehlzeiten konnten nicht geladen werden.');
+    return response;
+  }, !!token && !!history);
+  const overview = useCachedResource('attendance', async (signal, force) => {
     const response = await coursesAPI.getAttendanceOverview(token!, force, signal);
     if (!response.success) throw new Error(response.error || 'Die Anwesenheitsdaten konnten nicht geladen werden.');
     return response;
   });
 
+  const { data } = overview;
+  const { loading, refreshing, error, refresh } = history ? details : overview;
   const totalStats = useMemo(() => {
     if (!data) return [];
     return Object.entries(data.totals).sort(([left], [right]) => {
@@ -129,40 +151,58 @@ const AttendanceOverview: React.FC = () => {
     <div className="min-h-full min-w-0 module-padding">
       <SEO title="Anwesenheit" description="Deine Anwesenheitsübersicht aus Mein Unterricht im Schulportal Hessen." noindex />
       <div className="mx-auto max-w-7xl">
-        <header className="page-header page-header-actions">
+        <header ref={header} className="page-header page-header-actions max-sm:flex-row max-sm:justify-between">
           <div className="flex items-start gap-3">
             <button
               type="button"
               className="mt-0.5 rounded-lg p-2 text-surface-500 transition-colors hover:bg-surface-100 hover:text-surface-800 dark:text-surface-400 dark:hover:bg-surface-800 dark:hover:text-white"
-              onClick={goBack}
+              onClick={history ? () => setHistory(null) : goBack}
               aria-label="Zurück"
             >
               <ArrowLeftIcon className="h-5 w-5" />
             </button>
             <div>
               <h1 className="page-title">Anwesenheit</h1>
-              <p className="page-subtitle">Gesamtübersicht aus Mein Unterricht</p>
+              <p className="page-subtitle">{history ? 'Fehlzeiten aus Mein Unterricht' : 'Gesamtübersicht aus Mein Unterricht'}</p>
             </div>
           </div>
           <button
             type="button"
-            className="btn btn-secondary self-start"
+            className="btn btn-secondary self-start max-sm:px-3" aria-label="Aktualisieren"
             onClick={refresh}
             disabled={loading || refreshing}
           >
-            <ArrowPathIcon className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            Aktualisieren
+            <ArrowPathIcon className={`sm:mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Aktualisieren</span>
           </button>
         </header>
 
+        <div className="segmented-control mb-5 max-w-sm grid-cols-2" role="radiogroup" aria-label="Ansicht">
+          {['Übersicht', 'Fehlzeiten'].map((label, index) => (
+            <button key={label} role="radio" aria-checked={!!history === !!index} className="segmented-control-option"
+              onKeyDown={event => {
+                if (['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+                  event.preventDefault();
+                  const other = event.currentTarget.parentElement?.children[1 - index] as HTMLButtonElement;
+                  other.focus();
+                  other.click();
+                }
+              }}
+              tabIndex={!!history === !!index ? 0 : -1}
+              onClick={() => index ? openHistory() : setHistory(null)}>{label}</button>
+          ))}
+        </div>
+
         {error && (
           <div className="card mb-5 border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-            {data && 'Aktualisierung fehlgeschlagen. Der zuletzt geladene Stand wird angezeigt. '}{error}
+            {(history ? details.data : data) && 'Aktualisierung fehlgeschlagen. Der zuletzt geladene Stand wird angezeigt. '}{error}
           </div>
         )}
 
         {loading ? (
           <AttendanceSkeleton />
+        ) : history ? (
+          details.data && <AttendanceHistory data={details.data} initialStatus={history.status} initialCourse={history.course} retry={refresh}/>
         ) : data?.available === false ? (
           <div className="card flex min-h-64 flex-col items-center justify-center text-center">
             <ChartBarIcon className="mb-3 h-10 w-10 text-surface-300" />
@@ -189,7 +229,7 @@ const AttendanceOverview: React.FC = () => {
               </div>
               {totalStats.length > 0 ? (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  {totalStats.map(([name, value]) => <AttendanceStat key={name} name={name} value={value} />)}
+                  {totalStats.map(([name, value]) => <AttendanceStat key={name} name={name} value={value} onOpen={() => openHistory(filters[name])} />)}
                 </div>
               ) : (
                 <div className="card text-sm text-surface-500">Keine auswertbaren Summen vorhanden.</div>
@@ -199,7 +239,7 @@ const AttendanceOverview: React.FC = () => {
             <section>
               <h2 className="mb-3 section-title">Nach Kurs</h2>
               <div className="grid gap-4 md:grid-cols-2">
-                {data.courses.map(course => <CourseAttendanceCard key={course.course_id} course={course} />)}
+                {data.courses.map(course => <CourseAttendanceCard key={course.course_id} course={course} onOpen={() => openHistory('', course.course_id)} />)}
               </div>
             </section>
           </>

@@ -317,19 +317,39 @@ const mockAttendanceOverview = {
   success: true,
   source: 'schulportal',
   available: true,
-  totals: { anwesend: 111, entschuldigt: 3, unentschuldigt: 0 },
+  totals: { anwesend: 111, entschuldigt: 14, unentschuldigt: 2, beurlaubt: 2, verspätet: 1 },
   courses: [
-    { course_id: 'b1', course_name: 'Deutsch 9c', teacher_short: 'CN', teacher_full: 'Clara Neumann', attendance_summary: { anwesend: 18, entschuldigt: 1, unentschuldigt: 0 } },
-    { course_id: 'b2', course_name: 'Mathematik 9c', teacher_short: 'MV', teacher_full: 'Martin Vogel', attendance_summary: { anwesend: 19, entschuldigt: 0, unentschuldigt: 0 } },
-    { course_id: 'b3', course_name: 'Englisch 9c', teacher_short: 'AO', teacher_full: 'Aylin Özdemir', attendance_summary: { anwesend: 20, entschuldigt: 0, unentschuldigt: 0 } },
-    { course_id: 'b4', course_name: 'Biologie 9c', teacher_short: 'FB', teacher_full: 'Felix Brandt', attendance_summary: { anwesend: 21, entschuldigt: 1, unentschuldigt: 0 } },
-    { course_id: 'b5', course_name: 'Geschichte 9c', teacher_short: 'MS', teacher_full: 'Marie Seidel', attendance_summary: { anwesend: 17, entschuldigt: 0, unentschuldigt: 0 } },
-    { course_id: 'b6', course_name: 'Informatik 9c', teacher_short: 'LR', teacher_full: 'Leonie Roth', attendance_summary: { anwesend: 16, entschuldigt: 1, unentschuldigt: 0 } },
+    { course_id: 'b1', course_name: 'Deutsch 9c', teacher_short: 'CN', teacher_full: 'Clara Neumann', attendance_summary: { anwesend: 18, entschuldigt: 4 } },
+    { course_id: 'b2', course_name: 'Mathematik 9c', teacher_short: 'MV', teacher_full: 'Martin Vogel', attendance_summary: { anwesend: 19, entschuldigt: 2, unentschuldigt: 2 } },
+    { course_id: 'b3', course_name: 'Englisch 9c', teacher_short: 'AO', teacher_full: 'Aylin Özdemir', attendance_summary: { anwesend: 20, entschuldigt: 4 } },
+    { course_id: 'b4', course_name: 'Biologie 9c', teacher_short: 'FB', teacher_full: 'Felix Brandt', attendance_summary: { anwesend: 21, entschuldigt: 2, verspätet: 1 } },
+    { course_id: 'b5', course_name: 'Geschichte 9c', teacher_short: 'MS', teacher_full: 'Marie Seidel', attendance_summary: { anwesend: 17, entschuldigt: 0, beurlaubt: 2 } },
+    { course_id: 'b6', course_name: 'Informatik 9c', teacher_short: 'LR', teacher_full: 'Leonie Roth', attendance_summary: { anwesend: 16, entschuldigt: 2 } },
   ],
   course_count: 6,
   attendance_course_count: 6,
   failed_course_count: 0,
 };
+
+// Use completed school weeks so the example remains useful throughout the year.
+const historyRows = [
+  [-3, 1, 1, 2, 'unexcused'], [-3, 2, 3, 4, 'excused'],
+  [-7, 0, 1, 2, 'excused'], [-7, 3, 3, 4, 'excused'],
+  [-6, 2, 1, 2, 'excused'], [-6, 5, 5, 6, 'excused'],
+  [-5, 1, 1, 2, 'excused'], [-10, 4, 3, 4, 'leave'],
+  [-17, 3, 1, 2, 'late'], [-21, 0, 5, 6, 'excused'],
+] as const;
+const mockHistory = {
+  success: true,
+  coverage: { total_courses: 6, checked_courses: 6, incomplete_courses: 0 },
+  entries: historyRows.map(([offset, index, start, end, status], id) => {
+    const { course_name, course_id } = mockAttendanceOverview.courses[index];
+    return { course_id, course_name, entry_id: String(id), date: weekDate(offset),
+      period_start: start, period_end: end, status, hours: status === 'late' ? 0 : end - start + 1,
+      minutes: status === 'late' ? 8 : null };
+  }),
+};
+
 
 // The overview and detail views intentionally tell the same story. The old
 // portal data is noisy and often stale, so the demo keeps a small, current
@@ -843,6 +863,7 @@ export function getMockResponse(url: string, method: string, config: any): { dat
     }));
     return { status: 200, data: { success: true, entries, entry_count: entries.length } };
   }
+  if (u === '/meinunterricht/attendance/history' && method === 'get') return { status: 200, data: mockHistory };
   if (u === '/meinunterricht/attendance' && method === 'get') { return { status: 200, data: mockAttendanceOverview }; }
   if (u.startsWith('/meinunterricht/course/') && method === 'get') {
     const courseId = u.split('/')[3]?.split('?')[0];

@@ -178,6 +178,7 @@ import {
   MarkReadResponse,
   CoursesResponse,
   AttendanceOverviewResponse,
+  AttendanceHistoryResponse,
   CourseDetailsResponse,
   EntryDetailsResponse,
   WeeklyViewResponse,
@@ -795,6 +796,15 @@ export const coursesAPI = {
   async getCourses(token: string, signal?: AbortSignal): Promise<CoursesResponse> {
     const response = await readAPI<CoursesResponse>('/meinunterricht', {
       headers: { 'X-Session-Token': token },
+      signal,
+    });
+    return response.data;
+  },
+
+  async getAttendanceHistory(token: string, refresh = false, signal?: AbortSignal): Promise<AttendanceHistoryResponse> {
+    const response = await apiClient.get<AttendanceHistoryResponse>('/meinunterricht/attendance/history', {
+      headers: { 'X-Session-Token': token },
+      params: { refresh },
       signal,
     });
     return response.data;

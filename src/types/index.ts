@@ -1108,3 +1108,23 @@ export interface DSBPlanResponse {
   raw_html?: string | null;
   error?: string;
 }
+
+export type AttendanceStatus = 'excused' | 'unexcused' | 'absent' | 'leave' | 'late';
+
+export interface AttendanceEntry {
+  course_id: string;
+  course_name: string;
+  entry_id: string | null;
+  date: string;
+  period_start: number | null;
+  period_end: number | null;
+  status: AttendanceStatus;
+  hours: number | null;
+  minutes: number | null;
+}
+
+export interface AttendanceHistoryResponse {
+  success: boolean;
+  entries: AttendanceEntry[];
+  coverage: { total_courses: number; checked_courses: number; incomplete_courses: number };
+}
