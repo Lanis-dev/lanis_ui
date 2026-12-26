@@ -16,6 +16,9 @@ export async function optimizeLandingImages(sourceDir, outputDir) {
   for (const name of landingImages) {
     const input = await readFile(join(sourceDir, `${name}.png`));
     const output = await sharp(input).webp({ lossless: true, effort: 6 }).toBuffer();
+    if (output.length >= input.length) {
+      throw new Error(`${name}.webp must be smaller than its PNG source`);
+    }
     await writeFile(join(outputDir, `${name}.webp`), output);
     originalBytes += input.length;
     optimizedBytes += output.length;

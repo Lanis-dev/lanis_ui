@@ -39,7 +39,7 @@ const source = fs.readFileSync(path.join(__dirname, '../src/utils/accountDataWri
 vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, context);
 const lifecycle = exportsObject;
 
-(async () => {
+require('node:test')('account data lifecycle', async () => {
   const original = lifecycle.captureAccountDataGeneration();
   assert(lifecycle.canWriteAccountData(original));
   const generation = lifecycle.beginAccountDataDeletion('signed-access', 'saved-refresh');
@@ -135,4 +135,4 @@ const lifecycle = exportsObject;
   assert.equal(await login({}), false, 'a sign-out during persistence still invalidates login');
   assert.deepEqual(revoked, ['new-session']);
   console.log('Account data lifecycle regression checks passed.');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+});

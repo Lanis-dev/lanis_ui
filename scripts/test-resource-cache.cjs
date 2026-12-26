@@ -57,7 +57,7 @@ assert.equal(hookExports.useResourceKey('search', false), null, 'disabled resour
 auth.token = null;
 assert.equal(scope('timetable:personal:A'), null, 'signed-out views have no cache key');
 
-(async () => {
+require('node:test')('resource cache revalidation and logout races', async () => {
   const key = 'backend:account:timetable:personal:A';
   let calls = 0;
   let resolve;
@@ -126,4 +126,4 @@ assert.equal(scope('timetable:personal:A'), null, 'signed-out views have no cach
   assert.equal(readResource('interactive').data.length, 0, 'new session callbacks can cache an empty result');
   clearResourceCache();
   console.log('Resource cache checks passed: navigation, immediate revalidation on every visit, background replacement, deduplication, view/account separation, empty results, failure retention, manual refresh and logout races.');
-})().catch(error => { console.error(error); process.exitCode = 1; });
+});
