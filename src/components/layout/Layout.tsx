@@ -116,7 +116,13 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '', contentOnly = 
     const mobile = window.matchMedia('(max-width: 767px)');
     const autoHide = () => androidPresentation ? 'scroll' : mobile.matches ? 'never' : 'leave';
     const scrollbar = OverlayScrollbars(mainRef.current, {
-      scrollbars: { theme: 'os-theme-dark', autoHide: autoHide(), clickScroll: 'instant' },
+      scrollbars: {
+        theme: 'os-theme-dark',
+        autoHide: autoHide(),
+        clickScroll: 'instant',
+        // A back swipe can touch the track before the system claims the gesture.
+        pointers: ['mouse', 'pen'],
+      },
     });
     const updateVisibility = () => scrollbar.options({
       scrollbars: { autoHide: autoHide() },
