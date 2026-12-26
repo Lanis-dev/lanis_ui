@@ -48,7 +48,7 @@ function publish(entry: ResourceEntry, snapshot: ResourceSnapshot<unknown>) {
 
 export function refreshResource<T>(
   key: string,
-  load: (signal: AbortSignal, refresh: boolean) => Promise<T>,
+  load: (signal: AbortSignal, refresh: boolean, manual: boolean) => Promise<T>,
   force = false,
 ): Promise<void> {
   const entry = entryFor(key);
@@ -57,7 +57,7 @@ export function refreshResource<T>(
   entry.controller = controller;
   const refresh = force || entry.snapshot.data !== undefined;
   // Assign the promise before notifying subscribers, so concurrent readers share it.
-  entry.pending = Promise.resolve().then(() => load(controller.signal, refresh))
+  entry.pending = Promise.resolve().then(() => load(controller.signal, refresh, force))
     .then(data => {
       if (!controller.signal.aborted) {
         publish(entry, { data, updatedAt: Date.now(), refreshing: false, error: '' });

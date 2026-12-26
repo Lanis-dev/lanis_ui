@@ -801,10 +801,10 @@ export const coursesAPI = {
     return response.data;
   },
 
-  async getAttendanceHistory(token: string, refresh = false, signal?: AbortSignal): Promise<AttendanceHistoryResponse> {
+  async getAttendanceHistory(token: string, mode: 'cached' | 'courses' | 'full' = 'cached', signal?: AbortSignal): Promise<AttendanceHistoryResponse> {
     const response = await apiClient.get<AttendanceHistoryResponse>('/meinunterricht/attendance/history', {
       headers: { 'X-Session-Token': token },
-      params: { refresh_courses: refresh },
+      params: mode === 'full' ? { refresh: true } : { refresh_courses: mode === 'courses' },
       signal,
     });
     return response.data;
@@ -816,6 +816,9 @@ export const coursesAPI = {
       params: { refresh },
       signal,
     });
+    if (refresh && response.headers?.['x-lanis-cache'] === 'stale') {
+      throw new Error('Das Schulportal ist gerade nicht erreichbar.');
+    }
     return response.data;
   },
 
