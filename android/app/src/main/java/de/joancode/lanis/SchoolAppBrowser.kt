@@ -1,12 +1,16 @@
 package de.joancode.lanis
 
+import android.app.Activity
 import android.app.Dialog
+import android.content.Intent
 import android.net.Uri
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
 import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -14,6 +18,7 @@ import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebStorageCompat
 import androidx.webkit.WebViewCompat
@@ -26,8 +31,34 @@ internal class SchoolAppBrowser(private val activity: MainActivity) {
     private var dialog: Dialog? = null
     private var checkedAbandonedProfiles = false
 
+    private val files = SchoolFileSelection<Array<Uri>>()
+    private val picker = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val data = result.data
+        val uris = if (result.resultCode == Activity.RESULT_OK && data != null) {
+            val clip = data.clipData
+            val selected = if (clip == null) listOfNotNull(data.data)
+                else (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).uri }
+            selected.filter { it.scheme == "content" }.takeIf { it.isNotEmpty() }?.toTypedArray()
+        } else null
+        files.complete(uris)
+    }
+
+    fun conceal() {
+        if (!files.pending) return close()
+        files.conceal()
+        dialog?.hide()
+    }
+
+    fun reveal() {
+        if (files.pending) dialog?.show()
+        files.reveal()
+    }
+
     fun close() {
-        dialog?.dismiss()
+        val viewer = dialog ?: return
+        dialog = null
+        files.cancel()
+        viewer.dismiss()
     }
 
     fun open(call: PluginCall) {
@@ -79,7 +110,10 @@ internal class SchoolAppBrowser(private val activity: MainActivity) {
             configureViewer(viewer, webView, launchUri.host.orEmpty())
             var pending = true
             viewer.setOnDismissListener {
-                if (dialog === viewer) dialog = null
+                if (dialog === viewer) {
+                    dialog = null
+                    files.cancel()
+                }
                 webView.stopLoading()
                 (webView.parent as? ViewGroup)?.removeView(webView)
                 webView.destroy()
@@ -146,6 +180,29 @@ internal class SchoolAppBrowser(private val activity: MainActivity) {
             allowFileAccess = false
             allowContentAccess = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        }
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams,
+            ): Boolean {
+                if (viewer !== dialog || !viewer.isShowing || !files.start(callback::onReceiveValue)) {
+                    return false
+                }
+                val types = params.acceptTypes.flatMap { it.split(',') }.map { it.trim() }
+                    .filter { '/' in it }.distinct()
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = types.singleOrNull() ?: "*/*"
+                    if (types.size > 1) putExtra(Intent.EXTRA_MIME_TYPES, types.toTypedArray())
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                }
+                try {
+                    picker.launch(intent)
+                } catch (_: RuntimeException) {
+                    files.complete(null)
+                }
+                return true
+            }
         }
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
