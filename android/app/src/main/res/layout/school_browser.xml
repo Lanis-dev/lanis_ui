@@ -1,0 +1,116 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/school_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/browser_surface">
+
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/school_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="56dp"
+        app:contentInsetStartWithNavigation="56dp"
+        app:navigationIcon="@drawable/ic_school_close"
+        app:navigationContentDescription="@string/school_app_close"
+        app:menu="@menu/school_browser">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:paddingVertical="6dp"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/school_title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="sans-serif-medium"
+                android:textSize="16sp"
+                android:textColor="#F6F4F7"
+                android:text="@string/school_app_loading"
+                android:singleLine="true"
+                android:ellipsize="end" />
+            <TextView
+                android:id="@+id/school_host"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textSize="13sp"
+                android:textColor="#C7C3CD"
+                android:textDirection="ltr"
+                android:singleLine="true"
+                android:ellipsize="start" />
+        </LinearLayout>
+    </androidx.appcompat.widget.Toolbar>
+
+    <ProgressBar
+        android:id="@+id/school_progress"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="2dp"
+        android:progress="5"
+        android:progressTint="#FF92A7"
+        android:progressBackgroundTint="#37343D"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:id="@+id/school_download"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="12dp"
+        android:background="#302D35"
+        android:visibility="gone"
+        android:accessibilityLiveRegion="polite">
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/school_app_download_hint"
+            android:textColor="#F6F4F7" />
+        <Button
+            android:id="@+id/school_download_open"
+            style="?attr/borderlessButtonStyle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:textAllCaps="false"
+            android:textColor="#FF92A7"
+            android:text="@string/school_app_browser" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:id="@+id/school_content"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <LinearLayout
+            android:id="@+id/school_error"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:gravity="center"
+            android:padding="24dp"
+            android:visibility="gone"
+            android:accessibilityLiveRegion="polite">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:fontFamily="sans-serif-medium"
+                android:textColor="#F6F4F7"
+                android:textSize="18sp"
+                android:text="@string/school_app_failed" />
+            <Button
+                android:id="@+id/school_retry"
+                style="?attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:textAllCaps="false"
+                android:textColor="#FF92A7"
+                android:text="@string/school_app_retry" />
+        </LinearLayout>
+    </FrameLayout>
+</LinearLayout>
