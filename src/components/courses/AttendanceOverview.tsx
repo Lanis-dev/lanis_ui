@@ -1,3 +1,4 @@
+import { filters, missed, present, timed } from './attendanceMarks';
 import { AttendanceSummary, attendanceRate } from './AttendanceRate';
 import { Skeleton, SkeletonRegion } from '../shared/Skeleton';
 import { AttendanceHistory } from './AttendanceHistory';
@@ -39,25 +40,22 @@ function formatCount(value: number): string {
 }
 
 function iconFor(key: string): React.ElementType {
-  if (key === 'anwesend') return CheckCircleIcon;
-  if (key === 'unentschuldigt' || key === 'fehlend') return XCircleIcon;
+  if (present.has(key)) return CheckCircleIcon;
+  if (key === 'unentschuldigt' || key === 'unentschuldbar') return XCircleIcon;
   return ExclamationCircleIcon;
 }
 
 function toneFor(key: string): string {
-  if (key === 'anwesend') return 'text-emerald-600 dark:text-emerald-400';
-  if (key === 'unentschuldigt' || key === 'fehlend') return 'text-red-600 dark:text-red-400';
-  if (key === 'entschuldigt') return 'text-amber-600 dark:text-amber-400';
+  if (present.has(key)) return 'text-emerald-600 dark:text-emerald-400';
+  if (key === 'unentschuldigt' || key === 'unentschuldbar') return 'text-red-600 dark:text-red-400';
+  if (key === 'entschuldigt' || key === 'entschuldigt durch attest') return 'text-amber-600 dark:text-amber-400';
   return 'text-primary-600 dark:text-primary-400';
 }
 
-const filters: Record<string, string> = {
-  entschuldigt: 'excused', unentschuldigt: 'unexcused', fehlend: 'absent', beurlaubt: 'leave', verspätet: 'late',
-};
-
 const AttendanceStat: React.FC<{ name: string; value: number; total?: number; onOpen: () => void }> = ({ name, value, total, onOpen }) => {
   const Icon = iconFor(name);
-  const clickable = filters[name] && value > 0;
+  const status = filters.get(name);
+  const clickable = status && value > 0;
   const Root = clickable ? "button" : "div";
   return (
     <Root onClick={clickable ? onOpen : undefined} className="max-sm:flex max-sm:items-center max-sm:gap-2 max-sm:py-2 text-left enabled:hover:ring-2 enabled:hover:ring-primary-300 min-w-0 rounded-xl border border-surface-100 bg-surface-50 p-3 dark:border-surface-800 dark:bg-surface-800/60">
@@ -66,7 +64,7 @@ const AttendanceStat: React.FC<{ name: string; value: number; total?: number; on
         <span className="min-w-0 break-words [overflow-wrap:anywhere] text-xs font-medium text-surface-500 dark:text-surface-400">{labelFor(name)}</span>
       </div>
       <p className="max-sm:ml-auto max-sm:mt-0 max-sm:text-base mt-2 text-xl font-bold text-surface-900 dark:text-white">{formatCount(value)}{total != null && <span className="font-normal text-surface-500 dark:text-surface-400"> / {formatCount(total)}</span>}</p>
-      <p className="text-xs text-surface-500 [overflow-wrap:anywhere] dark:text-surface-400"><span className="hidden sm:inline">{name === 'verspätet' ? (value === 1 ? 'Verspätung' : 'Verspätungen') : 'Unterrichtsstunden'}</span> {clickable && '→'}</p>
+      <p className="text-xs text-surface-500 [overflow-wrap:anywhere] dark:text-surface-400"><span className="hidden sm:inline">{status && timed.has(status) ? (value === 1 ? 'Eintrag' : 'Einträge') : 'Unterrichtsstunden'}</span> {clickable && '→'}</p>
     </Root>
   );
 };
@@ -99,7 +97,7 @@ const CourseAttendanceCard: React.FC<{ course: AttendanceCourse; onOpen: () => v
           </div>
         ))}
       </dl>
-      {stats.some(([name, value]) => filters[name] && value > 0) &&
+      {stats.some(([name, value]) => filters.get(name) && value > 0) &&
         <button className="btn btn-ghost mt-2" onClick={onOpen}>Fehlzeiten anzeigen →</button>}
     </article>
   );
@@ -144,8 +142,8 @@ const AttendanceOverview: React.FC = () => {
   };
   const days = details.data?.coverage.incomplete_courses || details.error
     ? '–'
-    : details.data && new Set(details.data.entries.filter(row => row.status !== 'late').map(row => row.date)).size;
-  const recordedHours = data && !data.failed_course_count ? attendanceRate(data.totals)?.total : undefined;
+    : details.data && new Set(details.data.entries.filter(row => missed.has(row.status)).map(row => row.date)).size;
+  const rate = data && !data.failed_course_count ? attendanceRate(data.totals) : null;
   const totalStats = useMemo(() => {
     if (!data) return [];
     return Object.entries(data.totals).sort(([left], [right]) => {
@@ -260,7 +258,7 @@ const AttendanceOverview: React.FC = () => {
               </div>
               {totalStats.length > 0 ? (
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-5">
-                  {totalStats.map(([name, value]) => <AttendanceStat key={name} name={name} value={value} total={name === 'anwesend' ? recordedHours : undefined} onOpen={() => openHistory(filters[name])} />)}
+                  {totalStats.map(([name, value]) => <AttendanceStat key={name} name={name} value={name === 'anwesend' && rate ? rate.attended : value} total={name === 'anwesend' ? rate?.total : undefined} onOpen={() => openHistory(filters.get(name))} />)}
                 </div>
               ) : (
                 <div className="card text-sm text-surface-500">Keine auswertbaren Summen vorhanden.</div>

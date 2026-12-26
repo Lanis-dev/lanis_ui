@@ -19,19 +19,21 @@ import {
 import type { AttendanceEntry, AttendanceHistoryResponse, AttendanceStatus } from '../../types';
 import { Select, SelectOption } from '../ui/Select';
 
-const labels: Record<AttendanceStatus, string> = {
-  excused: 'Entschuldigt',
-  unexcused: 'Unentschuldigt',
-  leave: 'Beurlaubt',
-  late: 'Verspätet',
-  absent: 'Fehlend',
-};
+import { labels, missed } from './attendanceMarks';
+
 const tones = {
   excused: 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
   unexcused: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
   absent: 'bg-orange-50 text-orange-800 dark:bg-orange-950 dark:text-orange-300',
   leave: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
   late: 'bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+  certified: 'bg-amber-50 text-amber-800 dark:bg-amber-950 dark:text-amber-300',
+  unexcusable: 'bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300',
+  excused_late: 'bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+  early: 'bg-violet-50 text-violet-700 dark:bg-violet-950 dark:text-violet-300',
+  event: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
+  partial_event: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
+  suspended: 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-300',
 };
 const dots = {
   excused: 'bg-amber-500',
@@ -39,6 +41,13 @@ const dots = {
   absent: 'bg-orange-500',
   leave: 'bg-blue-500',
   late: 'bg-violet-500',
+  certified: 'bg-amber-500',
+  unexcusable: 'bg-red-500',
+  excused_late: 'bg-violet-500',
+  early: 'bg-violet-500',
+  event: 'bg-blue-500',
+  partial_event: 'bg-blue-500',
+  suspended: 'bg-blue-500',
 };
 const display = (day: string, pattern: string) => format(parseISO(day), pattern, { locale: de });
 const hours = (rows: AttendanceEntry[]) => rows.reduce((total, row) => total + (row.hours ?? 0), 0);
@@ -54,12 +63,12 @@ function groupDays(rows: AttendanceEntry[]) {
   for (const day of [...days.keys()].sort().reverse()) {
     const range = ranges[ranges.length - 1];
     const next = range?.[0];
-    const missed = (date: string) => days.get(date)!.some((row) => row.status !== 'late');
+    const hasAbsence = (date: string) => days.get(date)!.some((row) => missed.has(row.status));
     if (
       next &&
       differenceInCalendarDays(parseISO(next), parseISO(day)) === 1 &&
-      missed(day) &&
-      missed(next)
+      hasAbsence(day) &&
+      hasAbsence(next)
     ) {
       range.unshift(day);
     } else ranges.push([day]);
@@ -88,9 +97,9 @@ function Timeline({ rows }: { rows: AttendanceEntry[] }) {
                 <h3 className="item-title">{title}</h3>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-surface-500 dark:text-surface-400">
                   {range.length > 1 && <span>{range.length} Tage</span>}
-                  {hours(entries) > 0 && <span>{hours(entries)} Fehlstd.</span>}
+                  {entries.every(row => row.hours != null) && hours(entries) > 0 && <span>{hours(entries)} Fehlstd.</span>}
                   {statuses(entries).map((status) => (
-                    <span key={status} className="flex items-center gap-1.5">
+                    <span key={status} className="flex min-w-0 items-center gap-1.5">
                       <span className={'h-2 w-2 rounded-full ' + dots[status]} />
                       {labels[status]}
                     </span>
@@ -107,7 +116,7 @@ function Timeline({ rows }: { rows: AttendanceEntry[] }) {
                 {days.get(day)!.map((row, i) => (
                   <div
                     key={i}
-                    className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 py-2 text-sm max-[380px]:grid-cols-[auto_minmax(0,1fr)]"
+                    className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 py-2 text-sm max-sm:grid-cols-[auto_minmax(0,1fr)]"
                   >
                     <span className="flex w-20 items-center gap-1 text-xs tabular-nums text-surface-500 dark:text-surface-400">
                       <ClockIcon className="h-4 w-4" />
@@ -120,7 +129,7 @@ function Timeline({ rows }: { rows: AttendanceEntry[] }) {
                     <span className="min-w-0 flex-1 basis-24 break-words font-medium">{row.course_name}</span>
                     <span
                       className={
-                        'rounded-md px-2 py-1 text-xs font-medium max-[380px]:col-start-2 max-[380px]:mt-1 max-[380px]:justify-self-start ' +
+                        'max-w-48 rounded-md px-2 py-1 text-xs font-medium max-sm:col-start-2 max-sm:mt-1 max-sm:justify-self-start ' +
                         tones[row.status]
                       }
                     >
@@ -240,7 +249,7 @@ export function AttendanceHistory({
         : row.date.startsWith(period)),
   );
   const visible = selected ? rows.filter((row) => row.date === selected) : rows;
-  const dayCount = new Set(visible.filter(e => e.status !== 'late').map(e => e.date)).size;
+  const dayCount = new Set(visible.filter(e => missed.has(e.status)).map(e => e.date)).size;
   const hasUnknown = visible.some((e) => e.hours == null);
   const invalidRange = period === 'custom' && from && to && from > to;
   const { coverage } = data;

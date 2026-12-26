@@ -1109,7 +1109,10 @@ export interface DSBPlanResponse {
   error?: string;
 }
 
-export type AttendanceStatus = 'excused' | 'unexcused' | 'absent' | 'leave' | 'late';
+export type AttendanceStatus =
+  | 'excused' | 'unexcused' | 'absent' | 'leave' | 'late'
+  | 'certified' | 'unexcusable' | 'excused_late' | 'early'
+  | 'event' | 'partial_event' | 'suspended';
 
 export interface AttendanceEntry {
   course_id: string;

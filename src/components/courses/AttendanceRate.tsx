@@ -1,17 +1,17 @@
 import type { AttendanceOverviewResponse } from '../../types';
 import { Skeleton } from '../shared/Skeleton';
 
-const present = new Set(['anwesend', 'ohne sportsachen anwesend', 'verletzt anwesend mit entschuldigung']);
-const missed = new Set(['entschuldigt', 'unentschuldigt', 'fehlend', 'beurlaubt']);
+import { filters, missed, present } from './attendanceMarks';
 
 export function attendanceRate(totals: Record<string, number>) {
   let attended = 0;
   let absent = 0;
   for (const [label, count] of Object.entries(totals)) {
     if (!Number.isFinite(count) || count < 0) return null;
+    const status = filters.get(label);
     if (present.has(label)) attended += count;
-    else if (missed.has(label)) absent += count;
-    else if (count && label !== 'verspätet' && label !== 'nicht erfasst') return null;
+    else if (status && missed.has(status)) absent += count;
+    else if (count && !status && label !== 'nicht erfasst' && label !== 'unbekannt') return null;
   }
   const total = attended + absent;
   if (!total) return null;
@@ -38,7 +38,9 @@ export function AttendanceSummary({ data, days }: { data: AttendanceOverviewResp
         {[
           [days, days === 1 ? 'Fehltag' : 'Fehltage'],
           [rate.absent, 'Fehlstunden'],
-          [data.totals.unentschuldigt ?? 0, 'Unentschuldigt'],
+          data.totals.fehlend && !data.totals.unentschuldigt
+            ? [data.totals.fehlend, 'Fehlend']
+            : [data.totals.unentschuldigt ?? 0, 'Unentschuldigt'],
         ].map(([value, name]) => (
           <div key={name} className="flex min-w-0 flex-col-reverse items-center justify-end gap-1">
             <dt className="max-w-full text-xs text-surface-500 [overflow-wrap:anywhere] dark:text-surface-400">{name}</dt>

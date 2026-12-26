@@ -28,9 +28,15 @@ const puppeteer = require('puppeteer-core');
         attendanceRate({ anwesend: 7, 'ohne sportsachen anwesend': 1, beurlaubt: 2, verspätet: 1 }).percent,
         attendanceRate({ anwesend: 2, unknown: 1 }),
         attendanceRate({ verspätet: 2 }),
+        attendanceRate({
+          anwesend: 5, 'ohne arbeitsmittel anwesend': 1, 'verletzt anwesend': 1,
+          'ohne sportsachen teilnehmend': 1, 'entschuldigt durch attest': 1, fehlend: 1,
+          'andere schulische veranstaltung': 7, 'tlw. andere schulische veranstaltung': 1,
+          'anwesenheitspflicht ausgesetzt': 3, 'früher gehend': 1, 'schuldlos verspätet': 1,
+        }).percent,
       ];
     });
-    assert.deepEqual(rates, [80, null, null]);
+    assert.deepEqual(rates, [80, null, null, 80]);
     await page.waitForFunction(() => window.releaseHistory && document.body.innerText.includes('86 %'));
     assert.equal(await page.$('details'), null);
     await page.evaluate(() => window.releaseHistory());
@@ -82,8 +88,31 @@ const puppeteer = require('puppeteer-core');
     await page.waitForSelector(oled, {timeout: 4000});
     await page.click(oled);
     await page.waitForSelector('html.oled', {timeout: 4000});
+    await page.evaluate(async () => {
+      const { coursesAPI } = await import('/src/services/api.ts');
+      const original = coursesAPI.getAttendanceHistory;
+      coursesAPI.getAttendanceHistory = async (...args) => {
+        const response = structuredClone(await original(...args));
+        const first = response.entries[0];
+        response.entries.push(
+          { ...first, status: 'event', hours: 0 },
+          { ...first, status: 'certified', hours: null, period_start: null, period_end: null },
+          { ...first, status: 'early', hours: 0, minutes: 5 },
+        );
+        response.coverage.incomplete_courses = 1;
+        response.coverage.checked_courses--;
+        return response;
+      };
+    });
     await navigate('courses/attendance');
-    await page.waitForSelector('summary');
+    await page.waitForFunction(() => document.body.innerText.includes('Früher gehend'));
+    assert.doesNotMatch(await page.$eval('summary', el => el.innerText), /Fehlstd/);
+    assert.match(await text(), /Andere schulische Veranstaltung/);
+    assert.match(await text(), /Entschuldigt durch Attest/);
+    for (const width of [320, 412, 1366]) {
+      await page.setViewport({ width, height: 900 });
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    }
     await page.click('[role=radio]:last-child');
     await page.waitForSelector('article button');
     await page.click('article button');
