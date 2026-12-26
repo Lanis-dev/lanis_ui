@@ -1,3 +1,4 @@
+import ExperienceSurvey from "./ExperienceSurvey";
 import { isEmbeddedDemo } from '../../utils/demoMode';
 import clsx from 'clsx';
 import { Select, SelectOption } from '../ui/Select';
@@ -382,6 +383,7 @@ const Layout: React.FC<LayoutProps> = ({ children, basePath = '', contentOnly = 
           </div>
         </div>
       </div>}
+      {!isDemo && token && user && <ExperienceSurvey key={JSON.stringify([user.school_id, user.username])} token={token} />}
       {isFeedbackOpen && <FeedbackDialog token={token || ''} onClose={closeFeedbackDialog} openerRef={feedbackOpenerRef} />}
       {!isDemo && !androidPresentation && (
         <pwa-install
