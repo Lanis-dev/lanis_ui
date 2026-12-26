@@ -31,7 +31,7 @@ object MessageConversations {
                 .setShortLabel(sender)
                 .setIcon(Icon.createWithResource(context, R.mipmap.ic_launcher))
                 .setIntent(intent)
-                .setPerson(person.toAndroidPerson())
+                .setPerson(android.app.Person.Builder().setName(sender).build())
                 .setLongLived(true)
                 .build()
             context.getSystemService(ShortcutManager::class.java).pushDynamicShortcut(shortcut)
