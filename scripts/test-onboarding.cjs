@@ -15,11 +15,12 @@ async function run() {
       import Onboarding from './src/components/onboarding/Onboarding';
       function Done() {
         const { preferences } = usePreferences();
-        return <output>{JSON.stringify({ path: useLocation().pathname, preferences })}</output>;
+        const { pathname, search, hash } = useLocation();
+        return <output>{JSON.stringify({ path: pathname + search + hash, preferences })}</output>;
       }
       createRoot(document.querySelector('main')).render(
         <HelmetProvider><ThemeProvider><PreferencesProvider sync={false}>
-          <MemoryRouter initialEntries={[{ pathname: '/onboarding', state: { messagesReturnTo: '/messages/42' } }]}>
+          <MemoryRouter initialEntries={[{ pathname: '/onboarding', state: { returnTo: new URLSearchParams(location.search).get('target'), messagesReturnTo: '/messages/42' } }]}>
             <Routes><Route path="/onboarding" element={<Onboarding />} /><Route path="*" element={<Done />} /></Routes>
           </MemoryRouter>
         </PreferencesProvider></ThemeProvider></HelmetProvider>
@@ -68,7 +69,9 @@ async function run() {
         localStorage.setItem('lanis_preferences:school:mia', JSON.stringify({
           preferences: {
             appearance: location.search.includes('custom') ? { theme_mode: 'dark', theme_color: '#ead1ba' } : undefined,
-            onboarding: { status: 'in_progress', last_step } },
+            onboarding: location.search.includes('replay')
+              ? { version: 1, status: 'completed', last_step: 'complete' }
+              : { status: 'in_progress', last_step } },
         }));
       }, step);
       await page.addStyleTag({ content: css });
@@ -100,7 +103,11 @@ async function run() {
       await page.click('label:has([name=layout]):last-child');
       await page.click('.btn-primary');
       await check(3);
-      await page.click('.card .btn-ghost');
+      if (width === 390) {
+        assert.equal(await page.evaluate(() => window.dispatchEvent(new Event('lanis:back', { cancelable: true }))), false);
+      } else {
+        await page.click('.card .btn-ghost');
+      }
       await check(2);
       assert.equal(await page.$$eval('label:last-child input:checked', nodes => nodes.length), 2);
       await page.click('.btn-primary');
@@ -148,6 +155,28 @@ async function run() {
     await check(2);
     await page.click('header button');
     assert.equal((await result()).preferences.onboarding.status, 'skipped');
+    await open('replay&target=/settings/help');
+    assert.equal(await page.evaluate(() => window.dispatchEvent(new Event('lanis:back', { cancelable: true }))), true);
+    await page.click('label:has([aria-label=Saphir])');
+    await page.click('.btn-primary');
+    await check(2);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('lanis_preferences:school:mia')).preferences.onboarding.status), 'completed');
+    await page.click('header button');
+    const replay = await result();
+    assert.equal(replay.path, '/settings/help');
+    assert.equal(replay.preferences.onboarding.status, 'completed');
+    assert.equal(replay.preferences.appearance.theme_color, '#3b82f6');
+    for (const [target, expected] of [
+      ['/courses/42?tab=homework#today', '/courses/42?tab=homework#today'],
+      ['/timetable', '/timetable'],
+      ['//outside.invalid/dashboard', '/dashboard'],
+      ['/onboarding', '/dashboard'],
+      ['/settings/agents?issuer=invalid', '/dashboard'],
+    ]) {
+      await open('unsupported&target=' + encodeURIComponent(target), 'complete');
+      await page.click('.btn-primary');
+      assert.equal((await result()).path, expected);
+    }
     console.log('Onboarding browser checks passed');
   } finally {
     await browser.close();

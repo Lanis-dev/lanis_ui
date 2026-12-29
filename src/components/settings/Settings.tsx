@@ -995,7 +995,7 @@ const Settings: React.FC = () => {
           <section className="card">
             <h2 className="item-title">Einführung erneut starten</h2>
             <p className="mt-1 text-sm text-surface-500">Gehe die ersten Einrichtungsschritte noch einmal durch.</p>
-            <Link to="/onboarding" className="btn btn-secondary mt-4">Einführung erneut starten</Link>
+            <Link to="/onboarding" state={{ returnTo: '/settings/help' }} className="btn btn-secondary mt-4">Einführung erneut starten</Link>
           </section>
         )}
       </div>

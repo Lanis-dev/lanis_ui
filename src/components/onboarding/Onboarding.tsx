@@ -6,7 +6,8 @@ import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences, CURRENT_ONBOARDING_VERSION } from '../../contexts/PreferencesContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import type { OnboardingStep } from '../../types';
-import { messagesReturnPath } from '../../utils/messageRoutes';
+import { setupReturnPath } from '../../utils/setupNavigation';
+import { agentReturnPath } from '../../utils/agentBackend';
 import { contrastingTextColour } from '../../utils/timetableColours';
 import SEO from '../seo/SEO';
 import AppIcon from '../AppIcon';
@@ -43,10 +44,16 @@ export default function Onboarding() {
 function Setup() {
   const navigate = useNavigate();
   const location = useLocation();
-  const destination = messagesReturnPath(location.state?.messagesReturnTo) || '/dashboard';
+  const returnTo = location.state?.returnTo ?? location.state?.messagesReturnTo;
+  const destination = setupReturnPath(returnTo)
+    || (typeof returnTo === 'string' && returnTo.startsWith('/settings/agents?') && agentReturnPath(returnTo))
+    || '/dashboard';
   const { user } = useAuth();
   const { preferences, updatePreferences, syncError } = usePreferences();
   const { setThemeColor, setThemeMode, themeColor, themeMode } = useTheme();
+  // Reopening setup must never make the next login depend on finishing it again.
+  const [replay] = useState(() => preferences.onboarding.version >= CURRENT_ONBOARDING_VERSION
+    && ['completed', 'skipped'].includes(preferences.onboarding.status));
   const [stepIndex, setStepIndex] = useState(() => preferences.onboarding.status === 'in_progress'
     ? resumeStepIndex(preferences.onboarding.last_step) : 0);
   const [mode, setMode] = useState(preferences.appearance.theme_mode);
@@ -95,16 +102,30 @@ function Setup() {
     if (forward) void capture('onboarding_step_completed', { step });
     const appearance = { theme_mode: mode, theme_color: color };
     if (forward && step === 'appearance') savedAppearance.current = { ...savedAppearance.current, ...appearance };
+    if (!forward && replay) {
+      setStepIndex(index);
+      return;
+    }
     void updatePreferences({
       ...(forward && step === 'appearance' && { appearance }),
       ...(forward && step === 'timetable' && { timetable: { view_mode: range, layout_mode: layout } }),
-      onboarding: {
+      ...(!replay && { onboarding: {
         version: CURRENT_ONBOARDING_VERSION, status: 'in_progress',
         last_step: next === 'notifications' ? 'complete' : next,
-      },
+      } }),
     });
     setStepIndex(index);
   }
+
+  useEffect(() => {
+    const back = (event: Event) => {
+      if (event.defaultPrevented || stepIndex === 0) return;
+      event.preventDefault();
+      if (!push.busy) moveTo(stepIndex - 1);
+    };
+    window.addEventListener('lanis:back', back);
+    return () => window.removeEventListener('lanis:back', back);
+  });
 
   function finish() {
     if (finalStep) {
@@ -113,10 +134,14 @@ function Setup() {
     } else {
       void capture('onboarding_skipped', { step });
     }
-    void updatePreferences({
+    if (!replay || finalStep) void updatePreferences({
       onboarding: { version: CURRENT_ONBOARDING_VERSION, status: finalStep ? 'completed' : 'skipped', last_step: 'complete' },
     });
-    navigate(destination, { replace: true });
+    if (replay && destination === '/settings/help' && window.history.state?.idx > 0) {
+      navigate(-1);
+    } else {
+      navigate(destination, { replace: true });
+    }
   }
 
   async function activateNotifications() {
@@ -142,7 +167,7 @@ function Setup() {
           <div className="flex items-center gap-3 text-xl font-bold tracking-tight">
             <AppIcon alt="" className="h-10 w-10 rounded-xl shadow-soft" />Lanis
           </div>
-          {!finalStep && <button type="button" onClick={finish} className="btn btn-ghost min-h-11">Überspringen</button>}
+          {!finalStep && <button type="button" onClick={finish} className="btn btn-ghost min-h-11">{replay ? 'Schließen' : 'Überspringen'}</button>}
         </header>
         <div className="my-auto grid items-center gap-4 py-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-10 md:py-12 lg:gap-20">
           <section className="min-w-0">

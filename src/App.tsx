@@ -41,7 +41,7 @@ import SchoolDirectoryPage from './components/schools/SchoolDirectoryPage';
 import TermsOfService from './components/legal/TermsOfService';
 import AgentAuthorization from './components/agents/AgentAuthorization';
 import { agentLoginPath, agentReturnPath } from './utils/agentBackend';
-import { messagesReturnPath } from './utils/messageRoutes';
+import { setupReturnPath } from './utils/setupNavigation';
 
 const LandingRoot: React.FC = () => {
   const { isAuthenticated } = useAuth();
@@ -56,7 +56,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   const location = useLocation();
   if (!isAuthenticated) {
     const destination = location.pathname + location.search;
-    return <Navigate to={agentLoginPath(destination)} state={{ messagesReturnTo: messagesReturnPath(destination) }} replace />;
+    return <Navigate to={agentLoginPath(destination)} state={{ returnTo: setupReturnPath(destination + location.hash) }} replace />;
   }
   return <>{children}</>;
 };
@@ -65,7 +65,7 @@ const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
   const returnTo = agentReturnPath(new URLSearchParams(location.search).get('returnTo'))
-    || messagesReturnPath(location.state?.messagesReturnTo);
+    || setupReturnPath(location.state?.returnTo ?? location.state?.messagesReturnTo);
   if (isAuthenticated) {
     return <Navigate to={returnTo || "/dashboard"} replace />;
   }
@@ -85,7 +85,9 @@ const PreferencesGate: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const onboardingDone = preferences.onboarding.version >= CURRENT_ONBOARDING_VERSION
     && (preferences.onboarding.status === 'completed' || preferences.onboarding.status === 'skipped');
   if (!onboardingDone) {
-    return <Navigate to="/onboarding" state={{ messagesReturnTo: messagesReturnPath(location.pathname + location.search) }} replace />;
+    const destination = location.pathname + location.search + location.hash;
+    const returnTo = agentReturnPath(destination) || setupReturnPath(destination);
+    return <Navigate to="/onboarding" state={{ returnTo }} replace />;
   }
   return <>{children}</>;
 };
