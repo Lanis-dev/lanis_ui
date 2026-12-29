@@ -49,6 +49,22 @@
   opacity: 0.9999;
 }
 
+/* Keep white button labels and selection marks readable even with a pastel accent. */
+.onboarding-active main[data-light-accent="true"] {
+  --color-primary-600: var(--color-primary-900);
+  --color-primary-700: var(--color-primary-950);
+  --color-primary-800: var(--color-primary-900);
+}
+
+.dark.onboarding-active main .btn-primary {
+  @apply bg-primary-300 text-surface-950 hover:bg-primary-200;
+}
+
+.onboarding-active main button:focus-visible {
+  outline: 2px solid rgb(var(--color-surface-500));
+  outline-offset: 3px;
+}
+
 .onboarding-ambient {
   background-color: rgb(var(--color-surface-50));
   background-image:

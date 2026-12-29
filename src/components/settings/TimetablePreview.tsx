@@ -20,10 +20,10 @@ export const TimetableRangePreview: React.FC<{ mode: TimetableViewMode }> = ({ m
 export const TimetableLayoutPreview: React.FC<{ mode: TimetableLayoutMode }> = ({ mode }) => (
   <span aria-hidden="true" className="settings-preview">
     {mode === 'cards' ? (
-      <span className="grid grid-cols-2 gap-2">
+      <span className="grid grid-cols-2 gap-1">
         {['Mo', 'Di'].map(day => <span key={day} className="space-y-1">
           <span className="block text-center text-[10px] text-surface-500">{day}</span>
-          {['Mathe', 'Deutsch'].map(subject => <span key={subject} className="block rounded border border-surface-200 bg-surface-50 px-1 py-1 text-[9px] text-surface-700 dark:border-surface-700 dark:bg-surface-800 dark:text-surface-200">{subject}</span>)}
+          {['Mathe', 'Deutsch'].map(subject => <span key={subject} className="block truncate rounded border border-surface-200 bg-surface-50 px-0.5 py-1 text-[9px] text-surface-700 dark:border-surface-700 dark:bg-surface-800 dark:text-surface-200">{subject}</span>)}
         </span>)}
       </span>
     ) : (

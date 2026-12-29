@@ -1,357 +1,217 @@
-import { capture } from '../../analytics/client';
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { messagesReturnPath } from '../../utils/messageRoutes';
-import {
-  ArrowLeftIcon,
-  ArrowRightIcon,
-  BellAlertIcon,
-  CalendarDaysIcon,
-  CheckIcon,
-  Cog6ToothIcon,
-  CloudArrowUpIcon,
-  PaintBrushIcon,
-  SparklesIcon,
-} from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, ArrowRightIcon, BellAlertIcon, CalendarDaysIcon, CheckIcon } from '@heroicons/react/24/outline';
+import { capture } from '../../analytics/client';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences, CURRENT_ONBOARDING_VERSION } from '../../contexts/PreferencesContext';
 import { useTheme } from '../../contexts/ThemeContext';
-import { OnboardingStep, ThemeColor, ThemeMode, TimetableViewMode, UserPreferences, UserPreferencesPatch } from '../../types';
+import type { OnboardingStep } from '../../types';
+import { messagesReturnPath } from '../../utils/messageRoutes';
+import { contrastingTextColour } from '../../utils/timetableColours';
 import SEO from '../seo/SEO';
 import AppIcon from '../AppIcon';
 import NotificationStep from './NotificationStep';
+import { AppearanceChoices, TimetableChoices } from './Choices';
 import { usePushNotifications, type NotificationTopics } from '../settings/NotificationSettings';
 
 const steps = [
-  { id: 'welcome', label: 'Start' },
   { id: 'appearance', label: 'Aussehen' },
   { id: 'timetable', label: 'Stundenplan' },
   { id: 'notifications', label: 'Benachrichtigungen' },
 ] as const;
 
 function resumeStepIndex(step: OnboardingStep) {
-  const savedIndex = steps.findIndex(item => item.id === (step === 'dashboard' ? 'timetable' : step));
-  // Older homework and school-guide checkpoints resume at notification setup.
-  return savedIndex >= 0 ? savedIndex : steps.length - 1;
+  if (step === 'welcome' || step === 'appearance') return 0;
+  if (step === 'dashboard' || step === 'timetable') return 1;
+  // Legacy homework and guide checkpoints also resume at notification setup.
+  return 2;
 }
 
-function checkpointFor(index: number): OnboardingStep {
-  const { id } = steps[index];
-  // The backend already accepts this checkpoint for the terminal screen.
-  return id === 'notifications' ? 'complete' : id;
-}
-
-const stepColumns = 'max-w-2xl sm:grid sm:max-w-none sm:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] sm:items-start sm:gap-8 min-[900px]:gap-16 xl:gap-24';
-
-const themeModes: Array<{ id: ThemeMode; label: string; note: string }> = [
-  { id: 'system', label: 'Automatisch', note: 'Folgt deinem Gerät' },
-  { id: 'light', label: 'Hell', note: 'Klar und freundlich' },
-  { id: 'dark', label: 'Dunkel', note: 'Angenehm am Abend' },
-  { id: 'oled', label: 'OLED', note: 'Echtes Schwarz' },
-];
-
-const themeColors: Array<{ id: ThemeColor; label: string; hex: string; checkClass?: string }> = [
-  { id: '#06b6d4', label: 'Cyan', hex: '#06b6d4' },
-  { id: '#3b82f6', label: 'Saphir', hex: '#3b82f6' },
-  { id: '#10b981', label: 'Smaragd', hex: '#10b981' },
-  { id: '#a855f7', label: 'Amethyst', hex: '#a855f7' },
-  { id: '#f43f5e', label: 'Rubin', hex: '#f43f5e' },
-  { id: '#f59e0b', label: 'Bernstein', hex: '#f59e0b' },
-  { id: '#f88379', label: 'Koralle', hex: '#f88379' },
-  { id: '#fee3ea', label: 'Blush', hex: '#fee3ea', checkClass: 'text-surface-800' },
-];
-
-const Onboarding: React.FC = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const destination = messagesReturnPath(location.state?.messagesReturnTo) || '/dashboard';
-  const { user } = useAuth();
-  const { preferences, updatePreferences, isLoading, syncError } = usePreferences();
-  const { setThemeColor, setThemeMode } = useTheme();
-  const [stepIndex, setStepIndex] = useState(() => preferences.onboarding.status === 'in_progress'
-    ? resumeStepIndex(preferences.onboarding.last_step)
-    : 0);
-  const [themeMode, setDraftThemeMode] = useState(preferences.appearance.theme_mode);
-  const [themeColor, setDraftThemeColor] = useState<ThemeColor | null>(null);
-  const [timetableMode, setTimetableMode] = useState<TimetableViewMode | null>(null);
-  const hydratedRef = useRef(false);
-  const originalPreferencesRef = useRef<UserPreferences | null>(null);
-  const appearanceToRestoreRef = useRef(preferences.appearance);
-  const activeStep = steps[stepIndex];
-  const isNotificationStep = activeStep.id === 'notifications';
-  const push = usePushNotifications(isNotificationStep && !isLoading);
-  const [notificationDraft, setNotificationDraft] = useState<NotificationTopics | null>(null);
-  const notificationSelection = notificationDraft ?? {
-    messages_enabled: push.prefs?.enabled ? push.prefs.messages_enabled : true,
-    vertretungsplan_enabled: push.prefs?.enabled ? push.prefs.vertretungsplan_enabled : true,
-  };
-  const hasSelectedTopic = notificationSelection.messages_enabled || notificationSelection.vertretungsplan_enabled;
-  const canActivatePush = push.configured && !push.loading && !push.busy && !push.permissionsBlocked;
-
-  useEffect(() => {
-    if (isLoading || hydratedRef.current) return;
-    hydratedRef.current = true;
-    originalPreferencesRef.current = preferences;
-    appearanceToRestoreRef.current = preferences.appearance;
-    const savedStep = preferences.onboarding.status === 'in_progress'
-      ? resumeStepIndex(preferences.onboarding.last_step)
-      : 0;
-    setStepIndex(savedStep);
-    setDraftThemeMode(preferences.appearance.theme_mode);
-    setDraftThemeColor(null);
-    setTimetableMode(null);
-  }, [isLoading, preferences]);
-
-  useEffect(() => {
-    if (isLoading) return;
-    setThemeMode(themeMode);
-    setThemeColor(themeColor || appearanceToRestoreRef.current.theme_color);
-  }, [isLoading, setThemeColor, setThemeMode, themeColor, themeMode]);
-
-  useEffect(() => () => {
-    if (!hydratedRef.current) return;
-    setThemeMode(appearanceToRestoreRef.current.theme_mode);
-    setThemeColor(appearanceToRestoreRef.current.theme_color);
-  }, [setThemeColor, setThemeMode]);
-
+export default function Onboarding() {
+  const { isLoading } = usePreferences();
   useEffect(() => {
     document.documentElement.classList.add('onboarding-active');
     return () => document.documentElement.classList.remove('onboarding-active');
   }, []);
 
-  const displayName = user?.vorname || user?.firstname || user?.username || 'du';
+  if (isLoading) {
+    return <div role="status" className="grid min-h-[100dvh] place-items-center bg-surface-50 text-sm dark:bg-surface-950 dark:text-surface-200">Einstellungen werden geladen …</div>;
+  }
+  return <Setup />;
+}
 
+function Setup() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const destination = messagesReturnPath(location.state?.messagesReturnTo) || '/dashboard';
+  const { user } = useAuth();
+  const { preferences, updatePreferences, syncError } = usePreferences();
+  const { setThemeColor, setThemeMode, themeColor, themeMode } = useTheme();
+  const [stepIndex, setStepIndex] = useState(() => preferences.onboarding.status === 'in_progress'
+    ? resumeStepIndex(preferences.onboarding.last_step) : 0);
+  const [mode, setMode] = useState(preferences.appearance.theme_mode);
+  const [initialColor] = useState(preferences.appearance.theme_color);
+  const [color, setColor] = useState(initialColor);
+  const [range, setRange] = useState(preferences.timetable.view_mode);
+  const [layout, setLayout] = useState(preferences.timetable.layout_mode);
+  const savedAppearance = useRef(preferences.appearance);
+  const step = steps[stepIndex].id;
+  const finalStep = step === 'notifications';
+  const push = usePushNotifications(finalStep);
+  const [draft, setDraft] = useState<NotificationTopics | null>(null);
+  const selection = draft ?? {
+    messages_enabled: push.prefs?.enabled ? push.prefs.messages_enabled : true,
+    vertretungsplan_enabled: push.prefs?.enabled ? push.prefs.vertretungsplan_enabled : true,
+  };
+  const hasSelection = selection.messages_enabled || selection.vertretungsplan_enabled;
+  const unchanged = push.deviceSubscribed && selection.messages_enabled === push.prefs?.messages_enabled
+    && selection.vertretungsplan_enabled === push.prefs?.vertretungsplan_enabled;
+  const canActivate = push.configured && !push.loading && !push.permissionsBlocked
+    && hasSelection && !unchanged;
+
+  useEffect(() => {
+    if (themeMode !== mode) setThemeMode(mode);
+    if (themeColor !== color) setThemeColor(color);
+  }, [setThemeColor, setThemeMode, color, mode, themeColor, themeMode]);
+
+  useEffect(() => () => {
+    setThemeMode(savedAppearance.current.theme_mode);
+    setThemeColor(savedAppearance.current.theme_color);
+  }, [setThemeColor, setThemeMode]);
+
+  const heading = useRef<HTMLHeadingElement>(null);
   const trackedStep = useRef<string>();
   useEffect(() => {
-    if (isLoading || trackedStep.current === activeStep.id) return;
-    trackedStep.current = activeStep.id;
-    void capture('onboarding_step_viewed', { step: activeStep.id });
-  }, [isLoading, activeStep.id]);
+    if (trackedStep.current === step) return;
+    trackedStep.current = step;
+    heading.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    void capture('onboarding_step_viewed', { step });
+  }, [step]);
 
-  const saveCurrentStep = (nextIndex: number) => {
-    void capture('onboarding_step_completed', { step: activeStep.id });
-    const patch: UserPreferencesPatch = activeStep.id === 'appearance'
-      ? { appearance: { theme_mode: themeMode, ...(themeColor ? { theme_color: themeColor } : {}) } }
-      : activeStep.id === 'timetable'
-        ? timetableMode ? { timetable: { view_mode: timetableMode } } : {}
-        : {};
-    if (activeStep.id === 'appearance') {
-      appearanceToRestoreRef.current = {
-        ...appearanceToRestoreRef.current,
-        theme_mode: themeMode,
-        theme_color: themeColor || appearanceToRestoreRef.current.theme_color,
-      };
-    }
+  function moveTo(index: number) {
+    const forward = index > stepIndex;
+    const next = steps[index].id;
+    if (forward) void capture('onboarding_step_completed', { step });
+    const appearance = { theme_mode: mode, theme_color: color };
+    if (forward && step === 'appearance') savedAppearance.current = { ...savedAppearance.current, ...appearance };
     void updatePreferences({
-      ...patch,
+      ...(forward && step === 'appearance' && { appearance }),
+      ...(forward && step === 'timetable' && { timetable: { view_mode: range, layout_mode: layout } }),
       onboarding: {
-        version: CURRENT_ONBOARDING_VERSION,
-        status: 'in_progress',
-        last_step: checkpointFor(nextIndex),
+        version: CURRENT_ONBOARDING_VERSION, status: 'in_progress',
+        last_step: next === 'notifications' ? 'complete' : next,
       },
     });
-    setStepIndex(nextIndex);
-  };
-
-  const goBack = () => {
-    if (stepIndex === 0) return;
-    const previous = stepIndex - 1;
-    void updatePreferences({ onboarding: { last_step: checkpointFor(previous), status: 'in_progress' } });
-    setStepIndex(previous);
-  };
-
-  const skip = () => {
-    void capture('onboarding_skipped', { step: activeStep.id });
-    const original = originalPreferencesRef.current || preferences;
-    appearanceToRestoreRef.current = original.appearance;
-    setThemeMode(original.appearance.theme_mode);
-    setThemeColor(original.appearance.theme_color);
-    void updatePreferences({
-      appearance: original.appearance,
-      dashboard: original.dashboard,
-      timetable: original.timetable,
-      onboarding: { version: CURRENT_ONBOARDING_VERSION, status: 'skipped', last_step: 'complete' },
-    });
-    navigate(destination, { replace: true });
-  };
-
-  const complete = () => {
-    void capture('onboarding_step_completed', { step: activeStep.id });
-    void capture('onboarding_completed');
-    appearanceToRestoreRef.current = {
-      ...(originalPreferencesRef.current?.appearance || preferences.appearance),
-      theme_mode: themeMode,
-      theme_color: themeColor || originalPreferencesRef.current?.appearance.theme_color || preferences.appearance.theme_color,
-    };
-    void updatePreferences({
-      appearance: { theme_mode: themeMode, ...(themeColor ? { theme_color: themeColor } : {}) },
-      ...(timetableMode ? { timetable: { view_mode: timetableMode } } : {}),
-      onboarding: { version: CURRENT_ONBOARDING_VERSION, status: 'completed', last_step: 'complete' },
-    });
-    navigate(destination, { replace: true });
-  };
-
-  const advance = async () => {
-    if (!isNotificationStep) {
-      saveCurrentStep(stepIndex + 1);
-    } else if (await push.activate(notificationSelection)) {
-      complete();
-    }
-  };
-
-  const nextLabel = isNotificationStep
-    ? push.busy ? 'Bitte warten …' : push.deviceSubscribed ? 'Weiter' : 'Push aktivieren'
-    : activeStep.id === 'welcome' ? 'Lanis einrichten' : 'Weiter';
-
-  if (isLoading) {
-    return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-surface-50 dark:bg-surface-950">
-        <div className="h-10 w-10 animate-spin rounded-full border-2 border-surface-200 border-t-primary-600 dark:border-surface-800 dark:border-t-primary-400" />
-      </div>
-    );
+    setStepIndex(index);
   }
 
+  function finish() {
+    if (finalStep) {
+      void capture('onboarding_step_completed', { step });
+      void capture('onboarding_completed');
+    } else {
+      void capture('onboarding_skipped', { step });
+    }
+    void updatePreferences({
+      onboarding: { version: CURRENT_ONBOARDING_VERSION, status: finalStep ? 'completed' : 'skipped', last_step: 'complete' },
+    });
+    navigate(destination, { replace: true });
+  }
+
+  async function activateNotifications() {
+    if (await push.activate(selection)) finish();
+  }
+
+  const name = user?.vorname || user?.firstname || user?.username;
+  const title = step === 'appearance' ? (name ? `Hallo, ${name}!` : 'Willkommen bei Lanis!')
+    : step === 'timetable' ? 'Dein Stundenplan' : 'Was ist dir wichtig?';
+  const description = step === 'appearance' ? 'Wähle deinen Look. Du kannst ihn später in den Einstellungen ändern.'
+    : step === 'timetable' ? 'Ab heute oder von Montag bis Freitag?'
+    : !push.supported || push.permissionsBlocked || (!push.loading && !push.configured)
+      ? 'Du kannst Benachrichtigungen später in den Einstellungen einrichten.'
+    : push.deviceSubscribed ? 'Benachrichtigungen sind auf diesem Gerät aktiv. Deine Themen gelten auf allen Geräten.'
+    : 'Lanis kann dich auch dann informieren, wenn die App geschlossen ist.';
+
   return (
-    <div className="relative min-h-[100dvh] w-full max-w-full overflow-x-clip bg-surface-50 text-surface-900 dark:bg-surface-950 dark:text-surface-100">
-      <SEO title="Lanis einrichten" description="Passe Lanis an deinen Schulalltag an." path="/onboarding" noindex />
+    <div className="relative min-h-[100dvh] bg-surface-50 text-surface-900 dark:bg-surface-950 dark:text-surface-100">
+      <SEO title={`${steps[stepIndex].label} – Lanis einrichten`} description="Passe Lanis an deinen Schulalltag an." path="/onboarding" noindex />
       <div className="onboarding-ambient pointer-events-none fixed inset-0" />
-      <main className="relative mx-auto flex min-h-[100dvh] w-full min-w-0 max-w-7xl flex-col px-4 py-5 sm:px-6 min-[900px]:px-10 min-[900px]:py-8 xl:px-12">
-        <header className="flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-[900px]:gap-4">
-            <AppIcon alt="" className="h-10 w-10 rounded-xl shadow-soft min-[900px]:h-12 min-[900px]:w-12 min-[900px]:rounded-2xl" />
-            <div>
-              <p className="font-semibold tracking-tight min-[900px]:text-lg">Lanis</p>
-              <p className="text-xs text-surface-500 min-[900px]:text-sm">Dein Schulportal</p>
+      <main data-light-accent={contrastingTextColour(color) !== '#ffffff'} className="relative mx-auto flex min-h-[100dvh] max-w-6xl flex-col px-4 py-4 sm:px-8 sm:py-8">
+        <header className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 text-xl font-bold tracking-tight">
+            <AppIcon alt="" className="h-10 w-10 rounded-xl shadow-soft" />Lanis
+          </div>
+          {!finalStep && <button type="button" onClick={finish} className="btn btn-ghost min-h-11">Überspringen</button>}
+        </header>
+        <div className="my-auto grid items-center gap-4 py-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-10 md:py-12 lg:gap-20">
+          <section className="min-w-0">
+            <ol aria-label="Fortschritt" className="mb-4 flex max-w-sm gap-2 md:mb-8">
+              {steps.map(({ id, label }, index) => (
+                <li key={id} aria-current={index === stepIndex ? 'step' : undefined} className={`h-1.5 flex-1 rounded-full ${index <= stepIndex ? 'bg-primary-600 dark:bg-primary-300' : 'bg-surface-200 dark:bg-surface-800'}`}>
+                  <span className="sr-only">{label}</span>
+                </li>
+              ))}
+            </ol>
+            <p className="flex items-center gap-2 text-xs min-[360px]:text-sm font-semibold text-primary-700 dark:text-primary-300">
+              {finalStep && <BellAlertIcon className="h-5 w-5" />}
+              {step === 'timetable' && <CalendarDaysIcon className="h-5 w-5" />}
+              Schritt {stepIndex + 1} von {steps.length} · {steps[stepIndex].label}
+            </p>
+            <h1 key={step} ref={heading} tabIndex={-1} className="mt-2 text-2xl min-[360px]:text-3xl font-bold tracking-tight outline-none [overflow-wrap:anywhere] md:text-4xl lg:text-5xl">
+              <span className="sr-only">Schritt {stepIndex + 1} von {steps.length}. </span>{title}
+            </h1>
+            <p className="mt-2 max-w-md text-sm leading-5 text-surface-600 dark:text-surface-300 md:text-base md:leading-7">{description}</p>
+            {step === 'appearance' && (
+              <div aria-hidden="true" className="mt-6 hidden max-w-sm items-center gap-4 rounded-2xl border border-surface-200 bg-white p-4 dark:border-surface-800 dark:bg-surface-900 md:flex">
+                <span className="rounded-xl bg-primary-100 px-3 py-2 font-semibold tabular-nums text-primary-800 dark:bg-primary-950 dark:text-primary-200">08:00</span>
+                <span className="border-l-4 border-primary-500 pl-3 font-semibold">Mathematik<span className="block text-sm font-normal text-surface-500 dark:text-surface-400">Raum 204 · Vorschau</span></span>
+              </div>
+            )}
+          </section>
+          <div className="card min-w-0 p-3 min-[360px]:p-4 sm:p-6">
+            {step === 'appearance' && <AppearanceChoices initialColor={initialColor} mode={mode} color={color} onMode={setMode} onColor={setColor} />}
+            {step === 'timetable' && <TimetableChoices range={range} layout={layout} onRange={setRange} onLayout={setLayout} />}
+            {finalStep && (
+              <>
+                <NotificationStep push={push} selection={selection} onChange={setDraft} disabled={push.busy || push.loading} />
+                {push.configured && !push.permissionsBlocked && !push.loading && (
+                  <p className="mt-4 text-sm text-surface-600 dark:text-surface-400" role="status">
+                    {!hasSelection ? 'Keine Themen ausgewählt. Deine bisherigen Einstellungen bleiben erhalten.'
+                      : push.deviceSubscribed ? 'Du kannst deine Auswahl später ändern.' : 'Dein Gerät kann dich beim Aktivieren um Erlaubnis bitten.'}
+                  </p>
+                )}
+              </>
+            )}
+            {syncError && <p role="alert" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{syncError}</p>}
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-surface-200 pt-3 dark:border-surface-800">
+              {stepIndex > 0 && (
+                <button type="button" onClick={() => moveTo(stepIndex - 1)} className="btn btn-ghost min-h-11 gap-1 px-2" disabled={push.busy}>
+                  <ArrowLeftIcon className="h-4 w-4" />Zurück
+                </button>
+              )}
+              {finalStep ? (
+                <>
+                  {canActivate && <button type="button" onClick={finish} disabled={push.busy} className="btn btn-ghost min-h-11 px-2">{push.deviceSubscribed ? 'Ohne Änderung' : 'Jetzt nicht'}</button>}
+                  {canActivate ? (
+                    <button type="button" className="btn btn-primary min-h-11 w-full" disabled={push.busy} onClick={activateNotifications}>
+                      {push.busy ? 'Bitte warten …' : push.deviceSubscribed ? 'Auswahl speichern' : 'Push aktivieren'}
+                    </button>
+                  ) : (
+                    <button type="button" className={`btn min-h-11 gap-2 ${push.loading ? 'btn-ghost' : 'btn-primary'}`} disabled={push.busy} onClick={finish}>
+                      {push.loading ? 'Jetzt nicht' : 'Fertig'} <CheckIcon className="h-4 w-4" />
+                    </button>
+                  )}
+                </>
+              ) : (
+                <button type="button" className={`btn btn-primary min-h-11 gap-2 ${stepIndex === 0 ? 'w-full' : 'px-6'}`} onClick={() => moveTo(stepIndex + 1)}>
+                  {stepIndex === 0 ? 'Zum Stundenplan' : 'Weiter'} <ArrowRightIcon className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </div>
-          <button type="button" onClick={isNotificationStep ? complete : skip} disabled={push.busy} className="btn btn-ghost px-3">
-            {isNotificationStep ? 'Jetzt nicht' : 'Später einrichten'}
-          </button>
-        </header>
-
-        <div className="mt-6 grid gap-2 sm:mt-8 min-[900px]:mt-10 min-[900px]:gap-3" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} aria-label={`Schritt ${stepIndex + 1} von ${steps.length}`}>
-          {steps.map((step, index) => (
-            <div key={step.id} className="flex min-w-0 flex-col gap-2" aria-current={index === stepIndex ? 'step' : undefined}>
-              <span className={`h-1.5 w-full rounded-full transition-colors ${index <= stepIndex ? 'bg-primary-500' : 'bg-surface-200 dark:bg-surface-800'}`} />
-              <span className={`hidden truncate text-center text-[11px] font-medium sm:block min-[900px]:text-sm ${index === stepIndex ? 'text-primary-700 dark:text-primary-300' : 'text-surface-400'}`}>{step.label}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex flex-1 items-center py-8 sm:items-start sm:py-12 min-[900px]:py-14">
-          <section key={activeStep.id} className="mx-auto w-full min-w-0 max-w-6xl animate-fade-in">
-            {activeStep.id === 'welcome' && (
-              <div className="max-w-2xl sm:grid sm:max-w-none sm:grid-cols-[minmax(0,0.85fr)_minmax(18rem,1.15fr)] sm:items-center sm:gap-8 min-[900px]:grid-cols-[minmax(0,1.1fr)_minmax(22rem,0.9fr)] min-[900px]:gap-16 xl:gap-24">
-                <div>
-                  <div className="mb-6 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-primary-100 text-primary-700 dark:bg-primary-950 dark:text-primary-300 min-[900px]:h-14 min-[900px]:w-14">
-                    <SparklesIcon className="h-6 w-6 min-[900px]:h-7 min-[900px]:w-7" />
-                  </div>
-                  <p className="mb-3 text-sm font-semibold text-primary-700 dark:text-primary-300 min-[900px]:text-base">Willkommen, {displayName}</p>
-                  <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl min-[900px]:text-6xl">Mach Lanis zu deinem Schulportal.</h1>
-                  <p className="mt-5 max-w-xl text-base leading-7 text-surface-600 dark:text-surface-300 sm:text-lg min-[900px]:mt-6 min-[900px]:text-xl min-[900px]:leading-8">
-                    Lanis holt Stundenplan, Nachrichten, Kurse und Kalender aus dem Schulportal Hessen und bringt alles in eine schnellere, übersichtlichere Oberfläche.
-                  </p>
-                </div>
-                <div className="mt-8 grid gap-3 sm:mt-0 sm:grid-cols-1 min-[900px]:gap-4">
-                  <div className="rounded-2xl border border-surface-200 bg-white/80 p-4 dark:border-surface-800 dark:bg-surface-900/80 min-[900px]:p-5">
-                    <CloudArrowUpIcon className="h-5 w-5 text-primary-600" />
-                    <p className="mt-3 font-medium">Auf allen Geräten</p>
-                    <p className="mt-1 text-sm text-surface-500">Deine Auswahl wird mit deinem Lanis-Konto synchronisiert.</p>
-                  </div>
-                  <div className="rounded-2xl border border-surface-200 bg-white/80 p-4 dark:border-surface-800 dark:bg-surface-900/80 min-[900px]:p-5">
-                    <Cog6ToothIcon className="h-5 w-5 text-primary-600" />
-                    <p className="mt-3 font-medium">Jederzeit änderbar</p>
-                    <p className="mt-1 text-sm text-surface-500">Alles bleibt später unter Einstellungen erreichbar.</p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {activeStep.id === 'appearance' && (
-              <div className={stepColumns}>
-                <StepHeading icon={PaintBrushIcon} eyebrow="Dein Stil" title="Wie soll sich Lanis anfühlen?" description="Die Vorschau reagiert sofort. Darstellung und Farbe folgen dir auf andere Geräte." />
-                <div className="mt-7 sm:mt-0">
-                  <fieldset>
-                    <legend className="mb-3 text-sm font-semibold min-[900px]:text-base">Darstellung</legend>
-                    <div className="grid grid-cols-2 gap-3 min-[900px]:gap-4 xl:grid-cols-4">
-                      {themeModes.map(mode => (
-                        <button key={mode.id} type="button" onClick={() => setDraftThemeMode(mode.id)} className={`rounded-2xl border p-3 text-left transition-all min-[900px]:min-h-24 min-[900px]:p-4 ${themeMode === mode.id ? 'border-primary-500 bg-primary-50 ring-2 ring-primary-500/15 dark:bg-primary-950/40' : 'border-surface-200 bg-white hover:border-primary-300 dark:border-surface-800 dark:bg-surface-900'}`}>
-                          <span className="block text-sm font-semibold min-[900px]:text-base">{mode.label}</span>
-                          <span className="mt-1 block text-xs text-surface-500 min-[900px]:text-sm">{mode.note}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
-                  <fieldset className="mt-7 min-[900px]:mt-9">
-                    <legend className="mb-3 text-sm font-semibold min-[900px]:text-base">Akzentfarbe</legend>
-                    <div className="flex flex-wrap gap-3">
-                      {themeColors.map(color => (
-                        <button key={color.id} type="button" onClick={() => setDraftThemeColor(color.id)} className={`group flex items-center gap-2 rounded-full border bg-white py-2 pl-2 pr-3 text-sm font-medium transition-all dark:bg-surface-900 min-[900px]:pr-4 min-[900px]:text-base ${themeColor === color.id ? 'border-primary-500 ring-2 ring-primary-500/15' : 'border-surface-200 dark:border-surface-800'}`} aria-pressed={themeColor === color.id}>
-                          <span className="flex h-7 w-7 items-center justify-center rounded-full min-[900px]:h-8 min-[900px]:w-8" style={{ backgroundColor: color.hex }}>{themeColor === color.id && <CheckIcon className={`h-4 w-4 ${color.checkClass || 'text-white'}`} />}</span>
-                          {color.label}
-                        </button>
-                      ))}
-                    </div>
-                  </fieldset>
-                </div>
-              </div>
-            )}
-
-            {activeStep.id === 'timetable' && (
-              <div className={stepColumns}>
-                <StepHeading icon={CalendarDaysIcon} eyebrow="Deine Woche" title="Wie möchtest du deinen Stundenplan sehen?" description="Beide Ansichten berücksichtigen A-/B-Wochen und deine eigenen Stundenplananpassungen." />
-                <div className="mt-7 grid gap-4 sm:mt-0 sm:grid-cols-1 min-[900px]:grid-cols-2">
-                  <TimetableChoice selected={timetableMode === 'rolling'} title="Kommende Schultage" description="Zeigt ab heute, was als Nächstes ansteht – ideal auf dem Handy." days={['HEUTE', 'MORGEN', 'MO', 'DI']} onClick={() => setTimetableMode('rolling')} />
-                  <TimetableChoice selected={timetableMode === 'week'} title="Feste Schulwoche" description="Zeigt immer Montag bis Freitag – ideal zum Planen." days={['MO', 'DI', 'MI', 'DO', 'FR']} onClick={() => setTimetableMode('week')} />
-                </div>
-              </div>
-            )}
-
-            {isNotificationStep && (
-              <div className={stepColumns}>
-                <StepHeading icon={BellAlertIcon} eyebrow="Benachrichtigungen" title="Worüber möchtest du Bescheid bekommen?" description="Erhalte Updates, auch wenn Lanis geschlossen ist." />
-                <NotificationStep push={push} selection={notificationSelection} onChange={setNotificationDraft} disabled={!canActivatePush} />
-              </div>
-            )}
-
-            {syncError && <p className="mt-5 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{syncError}</p>}
-
-            <div className="mt-8 flex items-center justify-between gap-3 sm:mt-10 min-[900px]:mt-12">
-              <button type="button" onClick={goBack} className={`btn btn-ghost ${stepIndex === 0 ? 'invisible' : ''}`} disabled={stepIndex === 0 || push.busy}>
-                <ArrowLeftIcon className="mr-2 h-4 w-4 shrink-0" aria-hidden="true" />Zurück
-              </button>
-              <button
-                type="button"
-                onClick={() => void advance()}
-                disabled={isNotificationStep && (!canActivatePush || !hasSelectedTopic)}
-                className="btn btn-primary px-6"
-              >
-                {nextLabel}<ArrowRightIcon className="ml-2 h-4 w-4 shrink-0" aria-hidden="true" />
-              </button>
-            </div>
-          </section>
-
         </div>
       </main>
     </div>
   );
-};
-
-const StepHeading: React.FC<{ icon: React.ComponentType<React.SVGProps<SVGSVGElement>>; eyebrow: string; title: string; description: string }> = ({ icon: Icon, eyebrow, title, description }) => (
-  <div>
-    <div className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary-100 text-primary-700 dark:bg-primary-950 dark:text-primary-300 min-[900px]:h-14 min-[900px]:w-14"><Icon className="h-5 w-5 min-[900px]:h-7 min-[900px]:w-7" /></div>
-    <p className="text-sm font-semibold text-primary-700 dark:text-primary-300 min-[900px]:text-base">{eyebrow}</p>
-    <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl min-[900px]:text-5xl">{title}</h1>
-    <p className="mt-4 max-w-xl leading-7 text-surface-600 dark:text-surface-300 min-[900px]:mt-5 min-[900px]:text-lg min-[900px]:leading-8">{description}</p>
-  </div>
-);
-
-const TimetableChoice: React.FC<{ selected: boolean; title: string; description: string; days: string[]; onClick: () => void }> = ({ selected, title, description, days, onClick }) => (
-  <button type="button" onClick={onClick} className={`rounded-2xl border p-4 text-left transition-all min-[900px]:p-5 ${selected ? 'border-primary-500 bg-primary-50 ring-2 ring-primary-500/15 dark:bg-primary-950/40' : 'border-surface-200 bg-white hover:border-primary-300 dark:border-surface-800 dark:bg-surface-900'}`} aria-pressed={selected}>
-    <div className="mb-4 flex gap-1">{days.map((day, index) => <span key={day} className={`flex h-8 min-w-8 flex-1 items-center justify-center rounded-lg text-[9px] font-semibold ${index === 0 ? 'bg-primary-600 text-white' : 'bg-surface-100 text-surface-500 dark:bg-surface-800'}`}>{day}</span>)}</div>
-    <p className="font-semibold">{title}</p>
-    <p className="mt-1 text-sm leading-5 text-surface-500">{description}</p>
-  </button>
-);
-
-export default Onboarding;
+}
