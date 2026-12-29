@@ -156,6 +156,7 @@ function Setup() {
     : !push.supported || push.permissionsBlocked || (!push.loading && !push.configured)
       ? 'Du kannst Benachrichtigungen später in den Einstellungen einrichten.'
     : push.deviceSubscribed ? 'Benachrichtigungen sind auf diesem Gerät aktiv. Deine Themen gelten auf allen Geräten.'
+    : push.prefs?.enabled ? 'Aktiviere Push auf diesem Gerät. Deine Themen gelten auf allen Geräten.'
     : 'Lanis kann dich auch dann informieren, wenn die App geschlossen ist.';
 
   return (
@@ -200,7 +201,7 @@ function Setup() {
             {finalStep && (
               <>
                 <NotificationStep push={push} selection={selection} onChange={setDraft} disabled={push.busy || push.loading} />
-                {push.configured && !push.permissionsBlocked && !push.loading && (
+                {push.configured && !push.permissionsBlocked && !push.loading && !push.error && (
                   <p className="mt-4 text-sm text-surface-600 dark:text-surface-400" role="status">
                     {!hasSelection ? 'Keine Themen ausgewählt. Deine bisherigen Einstellungen bleiben erhalten.'
                       : push.deviceSubscribed ? 'Du kannst deine Auswahl später ändern.' : 'Dein Gerät kann dich beim Aktivieren um Erlaubnis bitten.'}

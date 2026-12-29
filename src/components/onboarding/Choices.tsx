@@ -1,5 +1,6 @@
 import { CheckIcon, ComputerDesktopIcon, MoonIcon, SunIcon, DevicePhoneMobileIcon } from '@heroicons/react/24/outline';
 import type { ReactNode } from 'react';
+import { timetableDatesForMode } from '../../utils/timetableView';
 import { themeColors } from '../settings/themeColors';
 import { TimetableLayoutPreview, TimetableRangePreview } from '../settings/TimetablePreview';
 import type { ThemeColor, ThemeMode, TimetableViewMode, TimetableLayoutMode } from '../../types';
@@ -68,20 +69,26 @@ export function AppearanceChoices({ initialColor, mode, color, onMode, onColor }
   );
 }
 
+// On Mondays and weekends both ranges start on Monday. Use a midweek example.
+const exampleWednesday = new Date(2026, 0, 14, 12);
+
 export function TimetableChoices({ range, layout, onRange, onLayout }: {
   range: TimetableViewMode;
   layout: TimetableLayoutMode;
   onRange: (range: TimetableViewMode) => void;
   onLayout: (layout: TimetableLayoutMode) => void;
 }) {
+  const days = timetableDatesForMode(range, exampleWednesday)
+    .map(day => day.toLocaleDateString('de-DE', { weekday: 'short' }).replace('.', ''));
   return (
     <>
       <fieldset>
-        <legend className="label">Zeitraum</legend>
+        <legend className="label">Zeitraum <span className="ml-1 font-normal text-surface-600 dark:text-surface-400">Beispiel für Mittwoch</span></legend>
         <div className="segmented-control mt-2 grid-cols-2">
           {([['rolling', 'Nächste 7 Tage'], ['week', 'Schulwoche']] as const).map(([value, label]) => (
             <Choice key={value} name="range" checked={range === value} onChange={() => onRange(value)} preview>
-              <TimetableRangePreview mode={value} />{label}
+              <TimetableRangePreview mode={value} today={exampleWednesday} />{label}
+              <span className="sr-only">{value === 'rolling' ? 'Ab heute, ohne Wochenenden' : 'Montag bis Freitag'}</span>
             </Choice>
           ))}
         </div>
@@ -91,7 +98,7 @@ export function TimetableChoices({ range, layout, onRange, onLayout }: {
         <div className="segmented-control mt-2 grid-cols-2">
           {([['cards', 'Karten'], ['compact', 'Kompakt']] as const).map(([value, label]) => (
             <Choice key={value} name="layout" checked={layout === value} onChange={() => onLayout(value)} preview>
-              <TimetableLayoutPreview mode={value} />{label}
+              <TimetableLayoutPreview mode={value} days={days} />{label}
             </Choice>
           ))}
         </div>

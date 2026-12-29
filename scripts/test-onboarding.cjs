@@ -31,21 +31,27 @@ async function run() {
       const mock = (filter, contents) => build.onLoad({ filter }, () => ({ contents, loader: 'js' }));
       mock(/analytics\/client.ts$/, 'export const capture = () => {}, analyticsEnabled = () => false, analyticsEpoch = () => 0, analyticsSessionId = capture, captureSanitizedException = capture, storeDiagnostic = capture;');
       mock(/contexts\/AuthContext.tsx$/, "export const useAuth = () => ({token:'test', user:{username:'Mia'}});");
-      mock(/services\/api.ts$/, 'export const settingsAPI = {};');
-      mock(/settings\/NotificationSettings.tsx$/, `
-        export const usePushNotifications = () => ({
-          supported: !location.search.includes('unsupported'),
-          configured: !/unsupported|offline|loading/.test(location.search),
-          deviceSubscribed: location.search.includes('subscribed'),
-          prefs: location.search.includes('subscribed') ? {
-            enabled: true, messages_enabled: true, vertretungsplan_enabled: false,
-          } : null,
-          loading: location.search.includes('loading'),
-          error: location.search.includes('offline') ? 'Keine Verbindung' : '',
-          retry: () => { window.retried = true; },
-          permissionsBlocked: location.search.includes('blocked'),
-          activate: async selection => { window.activation = selection; return true; }
-        });
+      mock(/services\/api.ts$/, `
+        export const settingsAPI = {};
+        export const notificationsAPI = {
+          getConfig: async () => ({ success: true, configured: true, public_key: window.testKey }),
+          getPreferences: async () => {
+            if (location.search.includes('loading')) return new Promise(() => {});
+            if (location.search.includes('offline')) {
+              window.loadCount = (window.loadCount || 0) + 1;
+              throw Error('offline');
+            }
+            return { success: true, preferences: {
+              enabled: location.search.includes('subscribed'), messages_enabled: true, vertretungsplan_enabled: false,
+            }};
+          },
+          registerSubscription: async () => ({ success: true }),
+          updatePreferences: async (_, preferences) => {
+            const { messages_enabled, vertretungsplan_enabled } = preferences;
+            window.activation = { messages_enabled, vertretungsplan_enabled };
+            return { success: true, preferences };
+          },
+        };
       `);
     } }],
   });
@@ -66,6 +72,29 @@ async function run() {
       await page.goto('https://fixture.invalid/?' + query);
       await page.evaluate(last_step => {
         localStorage.clear();
+        // Exercise the real push hook against a local browser and API fixture.
+        const key = new Uint8Array(65);
+        key[0] = 4;
+        window.testKey = btoa(String.fromCharCode(...key));
+        const subscription = {
+          options: { applicationServerKey: key.buffer },
+          endpoint: 'https://fixture.invalid/push',
+          toJSON() { return { endpoint: this.endpoint, keys: { auth: 'test', p256dh: 'test' } }; },
+        };
+        let current = location.search.includes('subscribed') ? subscription : null;
+        const pushManager = {
+          getSubscription: async () => current,
+          subscribe: async () => (current = subscription),
+        };
+        Object.defineProperty(navigator, 'serviceWorker', { value: { getRegistration: async () => ({ active: true, pushManager }) } });
+        Object.defineProperty(window, 'Notification', { configurable: true, value: {
+          permission: current ? 'granted' : location.search.includes('blocked') ? 'denied' : 'default',
+          async requestPermission() {
+            window.prompted = true;
+            return this.permission = location.search.includes('dismiss') ? 'default' : 'granted';
+          },
+        } });
+        if (location.search.includes('unsupported')) delete window.Notification;
         localStorage.setItem('lanis_preferences:school:mia', JSON.stringify({
           preferences: {
             appearance: location.search.includes('custom') ? { theme_mode: 'dark', theme_color: '#ead1ba' } : undefined,
@@ -99,7 +128,10 @@ async function run() {
       await page.click('label:has([aria-label=Saphir])');
       await page.click('.btn-primary');
       await check(2);
+      const firstDay = () => page.$eval('[name=layout] + span .settings-preview', node => node.textContent.slice(0, 2));
+      assert.equal(await firstDay(), 'Mi');
       await page.click('label:has([name=range]):last-child');
+      assert.equal(await firstDay(), 'Mo');
       await page.click('label:has([name=layout]):last-child');
       await page.click('.btn-primary');
       await check(3);
@@ -130,12 +162,19 @@ async function run() {
       }
       if (scenario === 'offline') {
         await page.click('.btn-secondary');
-        assert.equal(await page.evaluate(() => window.retried), true);
+        await page.waitForFunction(() => window.loadCount === 2);
       }
       await page.click(scenario === 'decline' || scenario === 'loading' ? '.card .btn-ghost:nth-child(2)' : '.btn-primary');
       assert.equal((await result()).preferences.onboarding.status, 'completed');
       assert.equal(await page.evaluate(() => window.activation), undefined);
     }
+    await open('dismiss', 'complete');
+    await page.click('.btn-primary');
+    await page.waitForSelector('[role=alert]');
+    assert.equal(await page.evaluate(() => window.prompted), true);
+    await page.click('.card .btn-ghost:nth-child(2)');
+    assert.equal((await result()).preferences.onboarding.status, 'completed');
+    assert.equal(await page.evaluate(() => window.activation), undefined);
     await open('subscribed', 'guide');
     await page.click('[aria-pressed=false]');
     await page.click('.btn-primary');
