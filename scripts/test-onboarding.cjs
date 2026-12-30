@@ -63,10 +63,13 @@ async function run() {
     await page.setRequestInterception(true);
     page.on('request', request => {
       const path = new URL(request.url()).pathname;
+      if (/^\/fonts\/[a-z0-9-]+\.(css|woff2)$/.test(path)) {
+        return request.respond({ contentType: path.endsWith('.css') ? 'text/css' : 'font/woff2', body: fs.readFileSync('public' + path) });
+      }
       if (/^\/favicon\/themes\/[a-z]+\/icon.svg$/.test(path)) {
         return request.respond({ contentType: 'image/svg+xml', body: fs.readFileSync('public' + path) });
       }
-      return request.respond({ contentType: 'text/html', body: '<!doctype html><html lang="de"><body><main></main></body></html>' });
+      return request.respond({ contentType: 'text/html', body: '<!doctype html><html lang="de"><head><link rel="stylesheet" href="/fonts/fonts.css"></head><body><main></main></body></html>' });
     });
     async function open(query = '', step = 'welcome') {
       await page.goto('https://fixture.invalid/?' + query);
@@ -116,6 +119,39 @@ async function run() {
       assert.equal(await page.evaluate(() => document.querySelector('main main').scrollWidth <= innerWidth), true);
       if (process.env.ONBOARDING_SCREENSHOTS) await page.screenshot({ path: '/tmp/onboarding-' + page.viewport().width + '-' + step + '.png', fullPage: true });
     };
+    await page.setViewport({ width: 414, height: 852, deviceScaleFactor: 2 });
+    await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'dark' }]);
+    await open();
+    await page.evaluate(() => document.fonts.ready);
+    await check(1);
+    assert.equal(await page.$eval('.btn-primary', node => node.innerText.trim()), 'Weiter');
+    await page.click('.btn-primary');
+    await check(2);
+    await page.click('.btn-primary');
+    await page.waitForSelector('[aria-pressed=true]');
+    await check(3);
+    await page.emulateMediaFeatures([]);
+    await page.setViewport({ width: 320, height: 568, deviceScaleFactor: 1 });
+    await open();
+    const picker = '[aria-haspopup=dialog]';
+    await page.click(picker);
+    await page.waitForSelector('dialog[open]');
+    await page.evaluate(() => window.dispatchEvent(new Event('lanis:back', { cancelable: true })));
+    await page.waitForFunction(() => !document.querySelector('dialog'));
+    await page.click(picker);
+    await page.waitForSelector('dialog[open]');
+    await page.focus('#onboarding-accent');
+    await page.keyboard.down('Control');
+    await page.keyboard.press('a');
+    await page.keyboard.up('Control');
+    await page.keyboard.type('12ab34');
+    assert.equal(await page.$eval('#onboarding-accent', node => node.value), '#12ab34');
+    await page.click('dialog [type=submit]');
+    await page.waitForSelector('label:has([aria-label="Eigene Farbe"]:checked)');
+    await page.waitForFunction(() => !document.querySelector('dialog'));
+    await page.click('.btn-primary');
+    await page.click('header button');
+    assert.equal((await result()).preferences.appearance.theme_color, '#12ab34');
     for (const width of [320, 390, 768, 1280]) {
       await page.setViewport({ width, height: width === 320 ? 568 : 844 });
       await open();

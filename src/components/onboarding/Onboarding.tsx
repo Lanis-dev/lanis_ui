@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ArrowLeftIcon, ArrowRightIcon, BellAlertIcon, CalendarDaysIcon, CheckIcon } from '@heroicons/react/24/outline';
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from '@heroicons/react/24/outline';
 import { capture } from '../../analytics/client';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePreferences, CURRENT_ONBOARDING_VERSION } from '../../contexts/PreferencesContext';
@@ -12,6 +12,9 @@ import { contrastingTextColour } from '../../utils/timetableColours';
 import SEO from '../seo/SEO';
 import AppIcon from '../AppIcon';
 import NotificationStep from './NotificationStep';
+import { CUSTOM_THEME_COLOR_KEY, normalizeThemeColor } from '../../utils/themeAssets';
+import { canWriteAccountData, captureAccountDataGeneration } from '../../utils/accountDataWrites';
+import { themeColors } from '../settings/themeColors';
 import { AppearanceChoices, TimetableChoices } from './Choices';
 import { usePushNotifications, type NotificationTopics } from '../settings/NotificationSettings';
 
@@ -49,7 +52,7 @@ function Setup() {
     || (typeof returnTo === 'string' && returnTo.startsWith('/settings/agents?') && agentReturnPath(returnTo))
     || '/dashboard';
   const { user } = useAuth();
-  const { preferences, updatePreferences, syncError } = usePreferences();
+  const { preferences, updatePreferences } = usePreferences();
   const { setThemeColor, setThemeMode, themeColor, themeMode } = useTheme();
   // Reopening setup must never make the next login depend on finishing it again.
   const [replay] = useState(() => preferences.onboarding.version >= CURRENT_ONBOARDING_VERSION
@@ -57,8 +60,9 @@ function Setup() {
   const [stepIndex, setStepIndex] = useState(() => preferences.onboarding.status === 'in_progress'
     ? resumeStepIndex(preferences.onboarding.last_step) : 0);
   const [mode, setMode] = useState(preferences.appearance.theme_mode);
-  const [initialColor] = useState(preferences.appearance.theme_color);
-  const [color, setColor] = useState(initialColor);
+  const [color, setColor] = useState(preferences.appearance.theme_color);
+  const [customColor, setCustomColor] = useState(() => themeColors.some(item => item.hex === color)
+    ? normalizeThemeColor(localStorage.getItem(CUSTOM_THEME_COLOR_KEY)) : color);
   const [range, setRange] = useState(preferences.timetable.view_mode);
   const [layout, setLayout] = useState(preferences.timetable.layout_mode);
   const savedAppearance = useRef(preferences.appearance);
@@ -101,7 +105,12 @@ function Setup() {
     const next = steps[index].id;
     if (forward) void capture('onboarding_step_completed', { step });
     const appearance = { theme_mode: mode, theme_color: color };
-    if (forward && step === 'appearance') savedAppearance.current = { ...savedAppearance.current, ...appearance };
+    if (forward && step === 'appearance') {
+      savedAppearance.current = { ...savedAppearance.current, ...appearance };
+      if (color === customColor && canWriteAccountData(captureAccountDataGeneration())) {
+        localStorage.setItem(CUSTOM_THEME_COLOR_KEY, color);
+      }
+    }
     if (!forward && replay) {
       setStepIndex(index);
       return;
@@ -152,7 +161,7 @@ function Setup() {
   const title = step === 'appearance' ? (name ? `Hallo, ${name}!` : 'Willkommen bei Lanis!')
     : step === 'timetable' ? 'Dein Stundenplan' : 'Was ist dir wichtig?';
   const description = step === 'appearance' ? 'Wähle deinen Look. Du kannst ihn später in den Einstellungen ändern.'
-    : step === 'timetable' ? 'Ab heute oder von Montag bis Freitag?'
+    : !finalStep ? null
     : !push.supported || push.permissionsBlocked || (!push.loading && !push.configured)
       ? 'Du kannst Benachrichtigungen später in den Einstellungen einrichten.'
     : push.deviceSubscribed ? 'Benachrichtigungen sind auf diesem Gerät aktiv. Deine Themen gelten auf allen Geräten.'
@@ -170,7 +179,7 @@ function Setup() {
           </div>
           {!finalStep && <button type="button" onClick={finish} className="btn btn-ghost min-h-11">{replay ? 'Schließen' : 'Überspringen'}</button>}
         </header>
-        <div className="my-auto grid items-center gap-4 py-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-10 md:py-12 lg:gap-20">
+        <div className="md:my-auto grid items-center gap-4 py-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-10 md:py-12 lg:gap-20">
           <section className="min-w-0">
             <ol aria-label="Fortschritt" className="mb-4 flex max-w-sm gap-2 md:mb-8">
               {steps.map(({ id, label }, index) => (
@@ -179,15 +188,10 @@ function Setup() {
                 </li>
               ))}
             </ol>
-            <p className="flex items-center gap-2 text-xs min-[360px]:text-sm font-semibold text-primary-700 dark:text-primary-300">
-              {finalStep && <BellAlertIcon className="h-5 w-5" />}
-              {step === 'timetable' && <CalendarDaysIcon className="h-5 w-5" />}
-              Schritt {stepIndex + 1} von {steps.length} · {steps[stepIndex].label}
-            </p>
-            <h1 key={step} ref={heading} tabIndex={-1} className="mt-2 text-2xl min-[360px]:text-3xl font-bold tracking-tight outline-none [overflow-wrap:anywhere] md:text-4xl lg:text-5xl">
+            <h1 key={step} ref={heading} tabIndex={-1} className="text-2xl min-[360px]:text-3xl font-bold tracking-tight outline-none [overflow-wrap:anywhere] md:text-4xl lg:text-5xl">
               <span className="sr-only">Schritt {stepIndex + 1} von {steps.length}. </span>{title}
             </h1>
-            <p className="mt-2 max-w-md text-sm leading-5 text-surface-600 dark:text-surface-300 md:text-base md:leading-7">{description}</p>
+            {description && <p className="mt-2 max-w-md text-sm leading-5 text-surface-600 dark:text-surface-300 md:text-base md:leading-7">{description}</p>}
             {step === 'appearance' && (
               <div aria-hidden="true" className="mt-6 hidden max-w-sm items-center gap-4 rounded-2xl border border-surface-200 bg-white p-4 dark:border-surface-800 dark:bg-surface-900 md:flex">
                 <span className="rounded-xl bg-primary-100 px-3 py-2 font-semibold tabular-nums text-primary-800 dark:bg-primary-950 dark:text-primary-200">08:00</span>
@@ -196,7 +200,7 @@ function Setup() {
             )}
           </section>
           <div className="card min-w-0 p-3 min-[360px]:p-4 sm:p-6">
-            {step === 'appearance' && <AppearanceChoices initialColor={initialColor} mode={mode} color={color} onMode={setMode} onColor={setColor} />}
+            {step === 'appearance' && <AppearanceChoices customColor={customColor} onCustomColor={setCustomColor} mode={mode} color={color} onMode={setMode} onColor={setColor} />}
             {step === 'timetable' && <TimetableChoices range={range} layout={layout} onRange={setRange} onLayout={setLayout} />}
             {finalStep && (
               <>
@@ -209,7 +213,6 @@ function Setup() {
                 )}
               </>
             )}
-            {syncError && <p role="alert" className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-200">{syncError}</p>}
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-surface-200 pt-3 dark:border-surface-800">
               {stepIndex > 0 && (
                 <button type="button" onClick={() => moveTo(stepIndex - 1)} className="btn btn-ghost min-h-11 gap-1 px-2" disabled={push.busy}>
@@ -231,7 +234,7 @@ function Setup() {
                 </>
               ) : (
                 <button type="button" className={`btn btn-primary min-h-11 gap-2 ${stepIndex === 0 ? 'w-full' : 'px-6'}`} onClick={() => moveTo(stepIndex + 1)}>
-                  {stepIndex === 0 ? 'Zum Stundenplan' : 'Weiter'} <ArrowRightIcon className="h-4 w-4" />
+                  Weiter <ArrowRightIcon className="h-4 w-4" />
                 </button>
               )}
             </div>

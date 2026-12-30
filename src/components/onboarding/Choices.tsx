@@ -1,5 +1,6 @@
-import { CheckIcon, ComputerDesktopIcon, MoonIcon, SunIcon, DevicePhoneMobileIcon } from '@heroicons/react/24/outline';
-import type { ReactNode } from 'react';
+import { PlusIcon, CheckIcon, ComputerDesktopIcon, MoonIcon, SunIcon, DevicePhoneMobileIcon } from '@heroicons/react/24/outline';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ThemeColorPicker } from '../settings/ThemeColorPicker';
 import { timetableDatesForMode } from '../../utils/timetableView';
 import { themeColors } from '../settings/themeColors';
 import { TimetableLayoutPreview, TimetableRangePreview } from '../settings/TimetablePreview';
@@ -30,16 +31,31 @@ function Choice({ name, checked, onChange, children, preview = false }: {
   );
 }
 
-export function AppearanceChoices({ initialColor, mode, color, onMode, onColor }: {
-  initialColor: ThemeColor;
+export function AppearanceChoices({ customColor, onCustomColor, mode, color, onMode, onColor }: {
+  customColor: ThemeColor | null;
+  onCustomColor: (color: ThemeColor) => void;
   mode: ThemeMode;
   color: ThemeColor;
   onMode: (mode: ThemeMode) => void;
   onColor: (color: ThemeColor) => void;
 }) {
   const preset = themeColors.find(item => item.hex === color);
-  const colors = themeColors.some(item => item.hex === initialColor)
-    ? themeColors : [...themeColors, { label: 'Eigene Farbe', hex: initialColor }];
+  const colors = customColor && !themeColors.some(item => item.hex === customColor)
+    ? [...themeColors, { label: 'Eigene Farbe', hex: customColor }] : themeColors;
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [draft, setDraft] = useState<ThemeColor | null>(null);
+  useEffect(() => {
+    if (!dialog.current) return;
+    const picker = dialog.current;
+    picker.showModal();
+    const back = (event: Event) => {
+      event.preventDefault();
+      picker.close();
+    };
+    window.addEventListener('lanis:back', back);
+    return () => window.removeEventListener('lanis:back', back);
+  }, [draft !== null]);
+
   return (
     <>
       <fieldset>
@@ -63,8 +79,29 @@ export function AppearanceChoices({ initialColor, mode, color, onMode, onColor }
               </span>
             </label>
           ))}
+          <button type="button" aria-haspopup="dialog" onClick={() => setDraft(customColor ?? color)}
+            className="flex min-h-11 items-center gap-1.5 rounded-full px-1.5 text-sm font-medium hover:bg-surface-100 dark:hover:bg-surface-800">
+            <PlusIcon aria-hidden="true" className="h-8 w-8 rounded-full border border-dashed border-surface-400 p-1.5" />
+            Eigene Farbe
+          </button>
         </div>
       </fieldset>
+      {draft && (
+        <dialog ref={dialog} aria-labelledby="accent-title" onClose={() => setDraft(null)}
+          className="card w-[calc(100%-2rem)] max-w-md p-0 text-surface-900 backdrop:bg-surface-950/50 dark:text-surface-100 dark:backdrop:bg-black/70">
+          <form method="dialog" className="p-4 sm:p-6" onSubmit={() => {
+            onCustomColor(draft);
+            onColor(draft);
+          }}>
+            <h2 id="accent-title" className="item-title">Eigene Akzentfarbe</h2>
+            <ThemeColorPicker id="onboarding-accent" value={draft} onChange={setDraft} />
+            <div className="mt-5 flex flex-wrap justify-end gap-2">
+              <button type="button" className="btn btn-ghost" onClick={() => dialog.current?.close()}>Abbrechen</button>
+              <button type="submit" className="btn btn-primary">Übernehmen</button>
+            </div>
+          </form>
+        </dialog>
+      )}
     </>
   );
 }
@@ -83,7 +120,7 @@ export function TimetableChoices({ range, layout, onRange, onLayout }: {
   return (
     <>
       <fieldset>
-        <legend className="label">Zeitraum <span className="ml-1 font-normal text-surface-600 dark:text-surface-400">Beispiel für Mittwoch</span></legend>
+        <legend className="label">Zeitraum</legend>
         <div className="segmented-control mt-2 grid-cols-2">
           {([['rolling', 'Nächste 7 Tage'], ['week', 'Schulwoche']] as const).map(([value, label]) => (
             <Choice key={value} name="range" checked={range === value} onChange={() => onRange(value)} preview>
