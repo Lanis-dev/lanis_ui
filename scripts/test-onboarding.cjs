@@ -117,6 +117,17 @@ async function run() {
     const check = async step => {
       await page.waitForFunction(step => document.activeElement?.textContent?.startsWith('Schritt ' + step), {}, step);
       assert.equal(await page.evaluate(() => document.querySelector('main main').scrollWidth <= innerWidth), true);
+      if (page.viewport().width === 414) {
+        const { barTop, balance } = await page.evaluate(() => {
+          const bars = document.querySelector('ol[aria-label="Fortschritt"]').getBoundingClientRect();
+          const title = document.querySelector('h1').getBoundingClientRect();
+          const card = document.querySelector('.card').getBoundingClientRect();
+          const bottom = document.querySelector('main main').getBoundingClientRect().bottom - 16;
+          return { barTop: bars.top, balance: (title.top - bars.bottom) - (bottom - card.bottom) };
+        });
+        assert.equal(barTop, 76, 'Progress stays below the header on every step');
+        assert.ok(Math.abs(balance) < 2, 'Heading and card are centered below progress');
+      }
       if (process.env.ONBOARDING_SCREENSHOTS) await page.screenshot({ path: '/tmp/onboarding-' + page.viewport().width + '-' + step + '.png', fullPage: true });
     };
     await page.setViewport({ width: 414, height: 852, deviceScaleFactor: 2 });

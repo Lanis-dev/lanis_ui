@@ -173,21 +173,21 @@ function Setup() {
       <SEO title={`${steps[stepIndex].label} – Lanis einrichten`} description="Passe Lanis an deinen Schulalltag an." path="/onboarding" noindex />
       <div className="onboarding-ambient pointer-events-none fixed inset-0" />
       <main data-light-accent={contrastingTextColour(color) !== '#ffffff'} className="relative mx-auto flex min-h-[100dvh] max-w-6xl flex-col px-4 py-4 sm:px-8 sm:py-8">
-        <header className="flex items-center justify-between gap-2">
+        <header className="flex min-h-11 items-center justify-between gap-2">
           <div className="flex items-center gap-3 text-xl font-bold tracking-tight">
             <AppIcon alt="" className="h-10 w-10 rounded-xl shadow-soft" />Lanis
           </div>
           {!finalStep && <button type="button" onClick={finish} className="btn btn-ghost min-h-11">{replay ? 'Schließen' : 'Überspringen'}</button>}
         </header>
-        <div className="md:my-auto grid items-center gap-4 py-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-10 md:py-12 lg:gap-20">
+        <ol aria-label="Fortschritt" className="mt-4 flex gap-2">
+          {steps.map(({ id, label }, index) => (
+            <li key={id} aria-current={index === stepIndex ? 'step' : undefined} className={`h-1.5 flex-1 rounded-full ${index <= stepIndex ? 'bg-primary-600 dark:bg-primary-300' : 'bg-surface-200 dark:bg-surface-800'}`}>
+              <span className="sr-only">{label}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="my-auto grid items-center gap-4 py-4 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] md:gap-10 md:py-12 lg:gap-20">
           <section className="min-w-0">
-            <ol aria-label="Fortschritt" className="mb-4 flex max-w-sm gap-2 md:mb-8">
-              {steps.map(({ id, label }, index) => (
-                <li key={id} aria-current={index === stepIndex ? 'step' : undefined} className={`h-1.5 flex-1 rounded-full ${index <= stepIndex ? 'bg-primary-600 dark:bg-primary-300' : 'bg-surface-200 dark:bg-surface-800'}`}>
-                  <span className="sr-only">{label}</span>
-                </li>
-              ))}
-            </ol>
             <h1 key={step} ref={heading} tabIndex={-1} className="text-2xl min-[360px]:text-3xl font-bold tracking-tight outline-none [overflow-wrap:anywhere] md:text-4xl lg:text-5xl">
               <span className="sr-only">Schritt {stepIndex + 1} von {steps.length}. </span>{title}
             </h1>
