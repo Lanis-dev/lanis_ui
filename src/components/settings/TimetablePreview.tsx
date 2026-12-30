@@ -2,8 +2,7 @@ import React from 'react';
 import { TimetableLayoutMode } from '../../types';
 import { timetableDatesForMode, TimetableViewMode } from '../../utils/timetableView';
 
-export const TimetableRangePreview: React.FC<{ mode: TimetableViewMode }> = ({ mode }) => {
-  const today = new Date();
+export const TimetableRangePreview: React.FC<{ mode: TimetableViewMode; today?: Date }> = ({ mode, today = new Date() }) => {
   const days = timetableDatesForMode(mode, today);
   return (
     <span aria-hidden="true" className="settings-preview grid grid-cols-5 gap-1">
@@ -17,18 +16,18 @@ export const TimetableRangePreview: React.FC<{ mode: TimetableViewMode }> = ({ m
   );
 };
 
-export const TimetableLayoutPreview: React.FC<{ mode: TimetableLayoutMode }> = ({ mode }) => (
+export const TimetableLayoutPreview: React.FC<{ mode: TimetableLayoutMode; days?: string[] }> = ({ mode, days = ['Mo', 'Di', 'Mi', 'Do', 'Fr'] }) => (
   <span aria-hidden="true" className="settings-preview">
     {mode === 'cards' ? (
-      <span className="grid grid-cols-2 gap-2">
-        {['Mo', 'Di'].map(day => <span key={day} className="space-y-1">
+      <span className="grid grid-cols-2 gap-1">
+        {days.slice(0, 2).map(day => <span key={day} className="space-y-1">
           <span className="block text-center text-[10px] text-surface-500">{day}</span>
-          {['Mathe', 'Deutsch'].map(subject => <span key={subject} className="block rounded border border-surface-200 bg-surface-50 px-1 py-1 text-[9px] text-surface-700 dark:border-surface-700 dark:bg-surface-800 dark:text-surface-200">{subject}</span>)}
+          {['Mathe', 'Deutsch'].map(subject => <span key={subject} className="block truncate rounded border border-surface-200 bg-surface-50 px-0.5 py-1 text-[9px] text-surface-700 dark:border-surface-700 dark:bg-surface-800 dark:text-surface-200">{subject}</span>)}
         </span>)}
       </span>
     ) : (
       <span className="grid grid-cols-5 gap-1">
-        {['Mo', 'Di', 'Mi', 'Do', 'Fr'].map((day, index) => <span key={day} className="space-y-1">
+        {days.map((day, index) => <span key={day} className="space-y-1">
           <span className="block text-center text-[10px] text-surface-500">{day}</span>
           {[0, 1, 2].map(lesson => <span key={lesson} className={`block h-4 rounded-sm ${['bg-sky-200 dark:bg-sky-900', 'bg-amber-200 dark:bg-amber-900', 'bg-violet-200 dark:bg-violet-900'][(index + lesson) % 3]}`} />)}
         </span>)}

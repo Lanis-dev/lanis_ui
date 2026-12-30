@@ -1,3 +1,4 @@
+import { themeColors } from './themeColors';
 import BackButton from '../BackButton';
 import { ThemeColorPicker } from './ThemeColorPicker';
 import { authStorage, flushAuthStorage } from '../../platform/authStorage';
@@ -72,18 +73,6 @@ import {
   isDivider,
   getSidebarLabel,
 } from '../../utils/sidebarNavigation';
-
-const themeColors: { key: string; label: string; hex: ThemeColor; checkClass?: string }[] = [
-  { key: 'emerald', label: 'Smaragd', hex: '#10b981' },
-  { key: 'sapphire', label: 'Saphir', hex: '#3b82f6' },
-  { key: 'amethyst', label: 'Amethyst', hex: '#a855f7' },
-  { key: 'ruby', label: 'Rubin', hex: '#f43f5e' },
-  { key: 'amber', label: 'Bernstein', hex: '#f59e0b' },
-  { key: 'cyan', label: 'Cyan', hex: '#06b6d4' },
-  { key: 'coral', label: 'Koralle', hex: '#f88379' },
-  { key: 'blush', label: 'Rosé', hex: '#fee3ea', checkClass: 'text-surface-800' },
-  { key: 'moss', label: 'Oliv', hex: '#4b573f' },
-];
 
 const secondaryThemeColors: { key: string; label: string; hex: ThemeColor }[] = [
   { key: 'orange', label: 'Orange', hex: '#c2410c' },
@@ -1006,7 +995,7 @@ const Settings: React.FC = () => {
           <section className="card">
             <h2 className="item-title">Einführung erneut starten</h2>
             <p className="mt-1 text-sm text-surface-500">Gehe die ersten Einrichtungsschritte noch einmal durch.</p>
-            <Link to="/onboarding" className="btn btn-secondary mt-4">Einführung erneut starten</Link>
+            <Link to="/onboarding" state={{ returnTo: '/settings/help' }} className="btn btn-secondary mt-4">Einführung erneut starten</Link>
           </section>
         )}
       </div>

@@ -163,6 +163,9 @@ export function usePushNotifications(loadSettings = true) {
         const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
         setPermissionAllowed(permission === 'granted');
         setPermissionDenied(permission === 'denied');
+        if (permission === 'default') {
+          setError('Keine Erlaubnis erteilt. Du kannst es erneut versuchen oder Benachrichtigungen später aktivieren.');
+        }
         if (permission !== 'granted') return false;
         const manager = await getWebPushManager();
         const key = decodeBrowserPushKey(publicKey);

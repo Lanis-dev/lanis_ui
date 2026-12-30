@@ -1,4 +1,4 @@
-import { CalendarDaysIcon, ChatBubbleLeftIcon } from '@heroicons/react/24/outline';
+import { CheckIcon, CalendarDaysIcon, ChatBubbleLeftIcon } from '@heroicons/react/24/outline';
 import { isAndroid } from '../../platform/native';
 import type { NotificationTopics, usePushNotifications } from '../settings/NotificationSettings';
 
@@ -21,8 +21,8 @@ export default function NotificationStep({ push, selection, onChange, disabled }
   } = push;
 
   return (
-    <div className="mt-7 sm:mt-0">
-      <ul className="grid gap-3 min-[900px]:gap-4">
+    <div aria-busy={loading || busy}>
+      {configured && !permissionsBlocked && <ul className="grid gap-3 min-[900px]:gap-4">
         {topics.map(({ key, title, description, icon: Icon }) => (
           <li key={key}>
             <button
@@ -39,14 +39,17 @@ export default function NotificationStep({ push, selection, onChange, disabled }
                 <span className="block font-medium">{title}</span>
                 <span className="block text-sm text-surface-500 dark:text-surface-400">{description}</span>
               </span>
+              <span aria-hidden="true" className={`ml-auto grid h-5 w-5 shrink-0 place-items-center rounded-md border ${selection[key] ? 'border-primary-700 bg-primary-700 text-white' : 'border-surface-400'}`}>
+                {selection[key] && <CheckIcon className="h-4 w-4" />}
+              </span>
             </button>
           </li>
         ))}
-      </ul>
+      </ul>}
 
       <div className="mt-3 space-y-2 text-sm text-surface-600 empty:mt-0 dark:text-surface-400" aria-live="polite">
         {loading && <p>Benachrichtigungen werden geladen …</p>}
-        {!loading && !supported && <p>Push-Benachrichtigungen sind in diesem Browser nicht verfügbar.</p>}
+        {!loading && !supported && <p>Dieser Browser unterstützt keine Benachrichtigungen. Auf dem iPhone oder iPad kannst du Lanis zum Home-Bildschirm hinzufügen.</p>}
         {!loading && prefs && !configured && <p>Push-Benachrichtigungen sind derzeit nicht verfügbar.</p>}
         {permissionsBlocked && (
           <>

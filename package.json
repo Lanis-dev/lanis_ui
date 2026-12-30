@@ -62,6 +62,7 @@
     "preview": "vite preview",
     "deploy": "wrangler deploy",
     "deploy:preview": "wrangler versions upload",
+    "test:onboarding": "node scripts/test-onboarding.cjs",
     "test:navigation": "node scripts/test-back-navigation.cjs",
     "typecheck": "tsc --noEmit",
     "android:assets": "tsc --noEmit && vite build --mode android",
